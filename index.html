@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Amo Cosméticos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300;1,9..40,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/cart.css">
+<link rel="stylesheet" href="/css/card.css">
+<link rel="shortcut icon" href="/favicon/favicon.ico" type="image/x-icon">
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="nav" id="nav">
+  <!-- LOGO: a imagem é definida pela variável --logo-src em css/style.css -->
+  <a href="#" class="nav-brand" aria-label="Amo Cosméticos — ir para o início">
+    <span class="nav-logo" role="img" aria-label="Amo Cosméticos"></span>
+  </a>
+  <ul class="nav-center" id="navCenter">
+    <li><a href="#">Início</a></li>
+    <li><a href="/catalogo.html">Catálogo</a></li>
+    <li><a href="#">Categorias</a></li>
+    <li><a href="/catalogo.html?ofertas=1">Ofertas</a></li>
+    <li><a href="#">Sobre nós</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="nav-btn" id="navSearchTrigger" aria-label="Buscar" aria-expanded="false">
+  <svg fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+</button>
+    <button class="nav-btn" id="navAccountTrigger" aria-label="Minha conta">
+  <svg fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+</button>
+    <button class="nav-btn nav-bag" aria-label="Sacola">
+      <svg fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      <span class="nav-bag-count is-zero">0</span>
+    </button>
+    <button class="nav-cta">Comprar</button>
+    <button class="nav-toggle" id="navToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="navCenter">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+    <!-- BUSCA EXPANSÍVEL -->
+  <div class="nav-search" id="navSearch" role="search">
+    <svg class="nav-search-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" id="navSearchInput" class="nav-search-input" placeholder="Buscar produtos, categorias, marcas…" aria-label="Buscar" autocomplete="off">
+    <button type="button" class="nav-search-clear" id="navSearchClear" aria-label="Limpar" hidden>
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <button type="button" class="nav-search-close" id="navSearchClose" aria-label="Fechar busca">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="search-panel" id="searchPanel" role="listbox" aria-label="Sugestões de busca"></div>
+  </div>
+</nav>
+
+<!-- HERO SLIDER -->
+<section class="hero" id="hero">
+  <div class="hero-slider" id="heroSlider">
+    <div class="hero-slide active">
+      <img src="assets/modelos/loja-ambiente-01.png" alt="Loja Amo Cosméticos" class="hero-slide-img" loading="eager">
+    </div>
+    <div class="hero-slide">
+      <img src="assets/modelos/modelo-produtos-01.png" alt="Amo Cosméticos — modelo com produtos" class="hero-slide-img" loading="lazy">
+    </div>
+  </div>
+
+  <!-- Tratamento de fundo: color-grade, vinheta, grão e scrim direcional -->
+  <div class="hero-grade" aria-hidden="true"></div>
+  <div class="hero-vignette" aria-hidden="true"></div>
+  <div class="hero-grain" aria-hidden="true"></div>
+  <div class="hero-scrim"></div>
+
+  <div class="hero-content" id="heroContent">
+    <h1 class="hero-headline">
+      <span class="hero-line" data-reveal><span>Beleza que</span></span>
+      <span class="hero-line" data-reveal style="--d:.08s"><span>você <i>ama</i><span class="hero-heart" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></span></span></span>
+    </h1>
+    <p class="hero-desc" data-reveal style="--d:.16s">Skincare, maquiagem e cuidados selecionados um a um — marcas originais, preço honesto e entrega para todo o Brasil. Cuidar de você nunca foi tão simples.</p>
+    <div class="hero-buttons" data-reveal style="--d:.24s">
+      <button class="btn-hero-primary">
+        Explorar produtos
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+      </button>
+      <button class="btn-hero-ghost">
+        <span class="ghost-heart" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        </span>
+        <span class="ghost-label">Ver ofertas da semana</span>
+        <span class="ghost-sparks" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
+    </div>
+    <div class="hero-proof" data-reveal style="--d:.32s">
+      <div class="hero-stars" aria-label="4,9 de 5 estrelas">★★★★★</div>
+      <span class="hero-proof-text"><strong>+2.000</strong> clientes apaixonadas · nota 4,9</span>
+    </div>
+  </div>
+
+  <!-- Deck de cards — categorias em destaque (canto inferior direito) -->
+  <div class="hero-deck" id="heroDeck" data-reveal style="--d:.4s">
+    <div class="deck-cards" id="deckCards">
+
+      <!-- Card 1 — Queridinhos da semana -->
+      <article class="deck-card dc-fav-week" data-card="0" tabindex="0" role="button" aria-label="Queridinhos da semana">
+        <span class="dc-gloss" aria-hidden="true"></span>
+        <header class="dc-top">
+          <span class="dc-badge"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg> Queridinhos da semana</span>
+          <button class="dc-fav" type="button" aria-label="Favoritar" tabindex="-1">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </button>
+        </header>
+        <div class="dc-media">
+          <img src="assets/produtos/kit-newhair.jpeg" alt="Kit Completo New Hair" loading="lazy" draggable="false">
+          <span class="dc-shine" aria-hidden="true"></span>
+        </div>
+        <div class="dc-body">
+          <span class="dc-brand">New Hair</span>
+          <h3 class="dc-name">Kit Completo New Hair</h3>
+          <div class="dc-meta">
+            <span class="dc-stars" aria-label="4,9 de 5">★★★★★ <b>4,9</b></span>
+          </div>
+          <div class="dc-foot">
+            <span class="dc-price">R$129,90 <s>R$189,90</s></span>
+            <span class="dc-cta">Ver <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Card 2 — Mais vendidos -->
+      <article class="deck-card dc-top-sellers" data-card="1" tabindex="0" role="button" aria-label="Mais vendidos">
+        <span class="dc-gloss" aria-hidden="true"></span>
+        <header class="dc-top">
+          <span class="dc-badge"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-1.8 11H4.8z"/></svg> Mais vendidos</span>
+          <button class="dc-fav" type="button" aria-label="Favoritar" tabindex="-1">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </button>
+        </header>
+        <div class="dc-media">
+          <img src="assets/produtos/perfume-capilar.jpeg" alt="Perfume Capilar Encanto" loading="lazy" draggable="false">
+          <span class="dc-shine" aria-hidden="true"></span>
+        </div>
+        <div class="dc-body">
+          <span class="dc-brand">New Hair</span>
+          <h3 class="dc-name">Perfume Capilar Encanto</h3>
+          <div class="dc-meta">
+            <span class="dc-stars" aria-label="4,9 de 5">★★★★★ <b>4,9</b></span>
+          </div>
+          <div class="dc-foot">
+            <span class="dc-price">R$39,90</span>
+            <span class="dc-cta">Ver <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </div>
+        </div>
+      </article>
+
+      <!-- Card 3 — Em oferta -->
+      <article class="deck-card dc-on-sale" data-card="2" tabindex="0" role="button" aria-label="Produtos em oferta">
+        <span class="dc-gloss" aria-hidden="true"></span>
+        <header class="dc-top">
+          <span class="dc-badge"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.41 11.58l-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 .59 1.42l9 9a2 2 0 0 0 2.82 0l7-7a2 2 0 0 0 0-2.84zM6.5 8A1.5 1.5 0 1 1 8 6.5 1.5 1.5 0 0 1 6.5 8z"/></svg> Em oferta · -18%</span>
+          <button class="dc-fav" type="button" aria-label="Favoritar" tabindex="-1">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </button>
+        </header>
+        <div class="dc-media">
+          <img src="assets/produtos/oleos-newhair.jpeg" alt="Óleo Reparador Noturno" loading="lazy" draggable="false">
+          <span class="dc-shine" aria-hidden="true"></span>
+        </div>
+        <div class="dc-body">
+          <span class="dc-brand">New Hair</span>
+          <h3 class="dc-name">Óleo Reparador Noturno</h3>
+          <div class="dc-meta">
+            <span class="dc-stars" aria-label="5 de 5">★★★★★ <b>5,0</b></span>
+          </div>
+          <div class="dc-foot">
+            <span class="dc-price">R$44,90 <s>R$54,90</s></span>
+            <span class="dc-cta">Ver <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+          </div>
+        </div>
+      </article>
+
+    </div>
+    <div class="deck-dots" id="deckDots" role="tablist" aria-label="Alternar destaques">
+      <button class="deck-dot is-on" type="button" data-go="0" role="tab" aria-label="Queridinhos da semana"></button>
+      <button class="deck-dot" type="button" data-go="1" role="tab" aria-label="Mais vendidos"></button>
+      <button class="deck-dot" type="button" data-go="2" role="tab" aria-label="Em oferta"></button>
+    </div>
+</section>
+
+<!-- TRUST STRIP -->
+<div class="trust-strip" aria-label="Nossos diferenciais">
+  <span class="trust-fade trust-fade-l" aria-hidden="true"></span>
+  <span class="trust-fade trust-fade-r" aria-hidden="true"></span>
+  <div class="trust-track">
+    <!-- O grupo abaixo é repetido 2x para o loop ficar perfeito. Edite os DOIS. -->
+    <div class="trust-group">
+      <span class="trust-item"><span class="trust-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h11v8H3z"/><path d="M14 10h4l3 3v2h-7z"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17.5" cy="17.5" r="1.6"/></svg></span>Frete grátis acima de <b>R$149</b></span>
+      <span class="trust-sep" aria-hidden="true"></span>
+      <span class="trust-item"><span class="trust-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span>100% produtos <b>originais</b></span>
+      <span class="trust-sep" aria-hidden="true"></span>
+      <span class="trust-item"><span class="trust-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>Pagamento <b>100% seguro</b></span>
+      <span class="trust-sep" aria-hidden="true"></span>
+      <span class="trust-item"><span class="trust-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h11a5 5 0 0 1 0 10H9"/><path d="M6 4 3 7l3 3"/></svg></span>Troca garantida em <b>30 dias</b></span>
+      <span class="trust-sep" aria-hidden="true"></span>
+      <span class="trust-item"><span class="trust-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l2.6 5.6L21 9.3l-4.5 4.3L17.7 20 12 16.8 6.3 20l1.2-6.4L3 9.3l6.4-.7z"/></svg></span><b>4,9</b> de nota no Google</span>
+      <span class="trust-sep" aria-hidden="true"></span>
+      <span class="trust-item"><span class="trust-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.3A8 8 0 1 1 20 11.5z"/></svg></span>Atendimento via <b>WhatsApp</b></span>
+      <span class="trust-sep" aria-hidden="true"></span>
+    </div>
+    <div class="trust-group" aria-hidden="true">
+      <span class="trust-item"><span class="trust-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h11v8H3z"/><path d="M14 10h4l3 3v2h-7z"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17.5" cy="17.5" r="1.6"/></svg></span>Frete grátis acima de <b>R$149</b></span>
+      <span class="trust-sep" aria-hidden="true"></span>
+      <span class="trust-item"><span class="trust-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span>100% produtos <b>originais</b></span>
+      <span class="trust-sep" aria-hidden="true"></span>
+      <span class="trust-item"><span class="trust-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>Pagamento <b>100% seguro</b></span>
+      <span class="trust-sep" aria-hidden="true"></span>
+      <span class="trust-item"><span class="trust-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 7h11a5 5 0 0 1 0 10H9"/><path d="M6 4 3 7l3 3"/></svg></span>Troca garantida em <b>30 dias</b></span>
+      <span class="trust-sep" aria-hidden="true"></span>
+      <span class="trust-item"><span class="trust-ico"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 3l2.6 5.6L21 9.3l-4.5 4.3L17.7 20 12 16.8 6.3 20l1.2-6.4L3 9.3l6.4-.7z"/></svg></span><b>4,9</b> de nota no Google</span>
+      <span class="trust-sep" aria-hidden="true"></span>
+      <span class="trust-item"><span class="trust-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-4.3A8 8 0 1 1 20 11.5z"/></svg></span>Atendimento via <b>WhatsApp</b></span>
+      <span class="trust-sep" aria-hidden="true"></span>
+    </div>
+  </div>
+</div>
+
+<!-- CATEGORIAS -->
+<section class="categories" id="categorias" aria-labelledby="catTitle">
+  <div class="categories-intro">
+    <span class="categories-eyebrow" data-cat-reveal>Categorias</span>
+    <h2 class="section-title" id="catTitle" data-cat-reveal style="--i:1">Seu cabelo merece<br>esse <i>carinho</i></h2>
+    <p class="categories-sub" data-cat-reveal style="--i:2">Shampoos, óleos, perfumes e kits escolhidos com todo cuidado para deixar seus fios macios, brilhantes e perfumados todos os dias.</p>
+  </div>
+
+  <div class="cat-carousel">
+    <button class="cat-nav cat-nav-prev" type="button" aria-label="Categoria anterior">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M15 6 9 12l6 6"/></svg>
+    </button>
+
+    <div class="cat-grid" id="catGrid" tabindex="0" role="group" aria-roledescription="carrossel" aria-label="Categorias de produtos">
+      <a href="#" class="cat-card cat-1" data-cat-reveal style="--i:3" draggable="false">
+        <div class="cat-card-media">
+          <img src="assets/produtos/shampoo-belkit.jpeg" alt="Shampoo" class="cat-card-img" loading="lazy" draggable="false">
+          <div class="cat-card-overlay"></div>
+          <div class="cat-card-info">
+            <span class="cat-card-text">
+              <span class="cat-card-name">Shampoos</span>
+              <span class="cat-card-count">18 produtos</span>
+            </span>
+            <span class="cat-card-arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </span>
+          </div>
+        </div>
+      </a>
+      <a href="#" class="cat-card cat-2" data-cat-reveal style="--i:4" draggable="false">
+        <div class="cat-card-media">
+          <img src="assets/produtos/oleos-newhair.jpeg" alt="Óleos" class="cat-card-img" loading="lazy" draggable="false">
+          <div class="cat-card-overlay"></div>
+          <div class="cat-card-info">
+            <span class="cat-card-text">
+              <span class="cat-card-name">Óleos</span>
+              <span class="cat-card-count">12 produtos</span>
+            </span>
+            <span class="cat-card-arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </span>
+          </div>
+        </div>
+      </a>
+      <a href="#" class="cat-card cat-3" data-cat-reveal style="--i:5" draggable="false">
+        <div class="cat-card-media">
+          <img src="assets/produtos/perfume-capilar.jpeg" alt="Perfume Capilar" class="cat-card-img" loading="lazy" draggable="false">
+          <div class="cat-card-overlay"></div>
+          <div class="cat-card-info">
+            <span class="cat-card-text">
+              <span class="cat-card-name">Perfumes</span>
+              <span class="cat-card-count">9 produtos</span>
+            </span>
+            <span class="cat-card-arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </span>
+          </div>
+        </div>
+      </a>
+      <a href="#" class="cat-card cat-4" data-cat-reveal style="--i:6" draggable="false">
+        <div class="cat-card-media">
+          <img src="assets/produtos/kit-newhair.jpeg" alt="Kits" class="cat-card-img" loading="lazy" draggable="false">
+          <div class="cat-card-overlay"></div>
+          <div class="cat-card-info">
+            <span class="cat-card-text">
+              <span class="cat-card-name">Kits</span>
+              <span class="cat-card-count">24 produtos</span>
+            </span>
+            <span class="cat-card-arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17 17 7M9 7h8v8"/></svg>
+            </span>
+          </div>
+        </div>
+      </a>
+    </div>
+
+    <button class="cat-nav cat-nav-next" type="button" aria-label="Próxima categoria">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m9 6 6 6-6 6"/></svg>
+    </button>
+  </div>
+
+  <div class="cat-controls" data-cat-reveal style="--i:7">
+    <span class="cat-count cat-count-cur" id="catCurrent" aria-hidden="true">01</span>
+    <div class="cat-dots" id="catDots" role="tablist" aria-label="Escolher categoria"></div>
+    <span class="cat-count" id="catTotal" aria-hidden="true">04</span>
+  </div>
+</section>
+
+<!-- ÍCONES (sprite): definidos uma vez, usados com <svg class="ico"><use href="#i-nome"/></svg> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M19 15l.7 1.8 1.8.7-1.8.7L19 20l-.7-1.8-1.8-.7 1.8-.7z"/></symbol>
+    <symbol id="i-award" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="M8.6 13.8 7 22l5-3 5 3-1.6-8.2"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-1.8 11H4.8z"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.6" cy="7.6" r="1.2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.2 2-4.2.2 1.4 1 2.2 1.8 2.2C11 8.5 11 5.5 12 3z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-wa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#25D366"/><path fill="#fff" transform="translate(5.04 5.04) scale(.58)" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></symbol>
+  </defs>
+</svg>
+
+<!-- DIVISÓRIA entre CATEGORIAS e PRODUTOS -->
+<div class="section-divider" aria-hidden="true">
+  <span class="sd-line"></span>
+  <span class="sd-ornament"><svg class="ico"><use href="#i-heart"/></svg></span>
+  <span class="sd-line"></span>
+</div>
+
+<!-- PRODUTOS -->
+<section class="products" id="produtos" aria-labelledby="prodTitle">
+  <div class="prod-head">
+    <span class="prod-eyebrow">Nossa seleção</span>
+    <h2 class="prod-title" id="prodTitle">Produtos que você<br>vai <i>amar</i></h2>
+    <p class="prod-lead">Os favoritos das nossas clientes, escolhidos a dedo para a sua rotina de cuidado.</p>
+  </div>
+
+  <!-- ░░░ QUERIDINHOS DA SEMANA ░░░
+       Para editar um produto: mude os data-* do botão .fav-pick correspondente.
+       O primeiro (is-active) também precisa estar escrito no HTML do palco. -->
+  <div class="fav" id="favStage">
+    <header class="fav-head">
+      <div>
+        <span class="fav-eyebrow"><svg class="ico"><use href="#i-sparkle"/></svg> Curadoria Amo Cosméticos</span>
+        <h3 class="fav-title">Queridinhos da <i>semana</i></h3>
+      </div>
+      <div class="fav-timer" data-countdown>
+        <span class="fav-timer-label"><svg class="ico"><use href="#i-clock"/></svg> A seleção renova em</span>
+        <div class="fav-clock">
+          <span class="cd-box"><b data-cd="d">00</b><i>dias</i></span>
+          <span class="cd-colon">:</span>
+          <span class="cd-box"><b data-cd="h">00</b><i>horas</i></span>
+          <span class="cd-colon">:</span>
+          <span class="cd-box"><b data-cd="m">00</b><i>min</i></span>
+          <span class="cd-colon">:</span>
+          <span class="cd-box"><b data-cd="s">00</b><i>seg</i></span>
+        </div>
+      </div>
+    </header>
+
+    <div class="fav-main" id="favMain">
+      <!-- Vitrine em arco -->
+      <div class="fav-visual">
+        <div class="fav-frame">
+          <div class="fav-mat">
+            <div class="fav-photo">
+              <img id="favImg" src="assets/produtos/kit-newhair.jpeg" alt="Kit Completo New Hair" draggable="false">
+              <span class="fav-glass" aria-hidden="true"></span>
+            </div>
+          </div>
+        </div>
+        <span class="fav-seal" aria-hidden="true">
+          <svg class="ico"><use href="#i-crown"/></svg>
+          <b id="favRank">Nº 1</b>
+          <small>da semana</small>
+        </span>
+        <span class="fav-plinth" aria-hidden="true"></span>
+      </div>
+
+      <!-- Informações -->
+      <div class="fav-info">
+        <span class="fav-brand" id="favBrand">New Hair</span>
+        <h4 class="fav-name" id="favName">Kit Completo New Hair</h4>
+        <div class="fav-rating" aria-label="Nota 4,9 de 5">
+          <span class="fav-stars">
+            <svg class="ico ico-fill"><use href="#i-star"/></svg><svg class="ico ico-fill"><use href="#i-star"/></svg><svg class="ico ico-fill"><use href="#i-star"/></svg><svg class="ico ico-fill"><use href="#i-star"/></svg><svg class="ico ico-fill"><use href="#i-star"/></svg>
+          </span>
+          <span><b>4,9</b> · queridinho das clientes</span>
+        </div>
+        <p class="fav-desc" id="favDesc">O ritual completo para fios macios, brilhantes e perfumados: shampoo, máscara nutritiva e óleo finalizador reunidos em um só kit.</p>
+        <ul class="fav-perks" id="favPerks">
+          <li><span class="perk-ico"><svg class="ico"><use href="#i-check"/></svg></span><span>Rotina completa em um só kit</span></li>
+          <li><span class="perk-ico"><svg class="ico"><use href="#i-check"/></svg></span><span>Brilho, maciez e perfume que duram</span></li>
+          <li><span class="perk-ico"><svg class="ico"><use href="#i-check"/></svg></span><span>Mais econômico que comprar separado</span></li>
+        </ul>
+        <div class="fav-sold">
+          <div class="fav-sold-head">
+            <span><svg class="ico"><use href="#i-flame"/></svg> <span id="favSoldLabel">Quase esgotando</span></span>
+            <span><b id="favSoldPct">83%</b> já vendido</span>
+          </div>
+          <div class="fav-sold-bar"><span class="fav-sold-fill" id="favSoldFill" data-fill="83"></span></div>
+        </div>
+        <div class="fav-buy">
+          <div class="fav-price">
+            <span class="now" id="favNow">R$129,90</span>
+            <span class="old" id="favOld">R$189,90</span>
+            <span class="save" id="favSave">-32%</span>
+          </div>
+          <button class="fav-cta" type="button">Comprar agora <svg class="ico"><use href="#i-arrow"/></svg></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Seletor: o clique troca o produto em destaque (e avança sozinho) -->
+    <div class="fav-picks" role="group" aria-label="Escolher queridinho">
+      <button class="fav-pick is-active" type="button" aria-current="true"
+        data-img="assets/produtos/kit-newhair.jpeg" data-alt="Kit Completo New Hair"
+        data-rank="Nº 1" data-brand="New Hair" data-name="Kit Completo New Hair"
+        data-desc="O ritual completo para fios macios, brilhantes e perfumados: shampoo, máscara nutritiva e óleo finalizador reunidos em um só kit."
+        data-perks="Rotina completa em um só kit|Brilho, maciez e perfume que duram|Mais econômico que comprar separado"
+        data-price="R$129,90" data-old="R$189,90" data-save="-32%"
+        data-sold="83" data-sold-label="Quase esgotando">
+        <span class="fav-pick-thumb"><img src="assets/produtos/kit-newhair.jpeg" alt="" loading="lazy" draggable="false"></span>
+        <span class="fav-pick-txt"><b>Kit Completo New Hair</b><i>R$129,90</i></span>
+        <span class="fav-pick-bar"><span></span></span>
+      </button>
+
+      <button class="fav-pick" type="button" aria-current="false"
+        data-img="assets/produtos/perfume-capilar.jpeg" data-alt="Perfume Capilar Encanto"
+        data-rank="Nº 2" data-brand="New Hair" data-name="Perfume Capilar Encanto"
+        data-desc="Um cheirinho irresistível que perfuma os fios e fixa por horas, sem pesar e sem deixar oleosidade."
+        data-perks="Fragrância marcante e delicada|Toque leve, sem pesar nos fios|Cabe na bolsa, perfeito para o dia a dia"
+        data-price="R$39,90" data-old="" data-save=""
+        data-sold="76" data-sold-label="Muito procurado">
+        <span class="fav-pick-thumb"><img src="assets/produtos/perfume-capilar.jpeg" alt="" loading="lazy" draggable="false"></span>
+        <span class="fav-pick-txt"><b>Perfume Capilar Encanto</b><i>R$39,90</i></span>
+        <span class="fav-pick-bar"><span></span></span>
+      </button>
+
+      <button class="fav-pick" type="button" aria-current="false"
+        data-img="assets/produtos/oleos-newhair.jpeg" data-alt="Óleo Reparador Noturno"
+        data-rank="Nº 3" data-brand="New Hair" data-name="Óleo Reparador Noturno"
+        data-desc="Tratamento noturno que nutre enquanto você dorme, controla o frizz e devolve o brilho natural dos fios."
+        data-perks="Nutrição intensa durante a noite|Controle de frizz e pontas ressecadas|Textura leve e de rápida absorção"
+        data-price="R$54,90" data-old="" data-save=""
+        data-sold="68" data-sold-label="Favorito da semana">
+        <span class="fav-pick-thumb"><img src="assets/produtos/oleos-newhair.jpeg" alt="" loading="lazy" draggable="false"></span>
+        <span class="fav-pick-txt"><b>Óleo Reparador Noturno</b><i>R$54,90</i></span>
+        <span class="fav-pick-bar"><span></span></span>
+      </button>
+
+      <button class="fav-pick" type="button" aria-current="false"
+        data-img="assets/produtos/shampoo-belkit.jpeg" data-alt="Shampoo Hidratação Intensa"
+        data-rank="Nº 4" data-brand="Belkit" data-name="Shampoo Hidratação Intensa"
+        data-desc="Limpa com suavidade e repõe a hidratação a cada lavagem, deixando os fios leves e fáceis de pentear."
+        data-perks="Limpeza suave, sem agredir|Hidratação a cada lavagem|Ideal para o uso diário"
+        data-price="R$32,90" data-old="" data-save=""
+        data-sold="59" data-sold-label="Em alta">
+        <span class="fav-pick-thumb"><img src="assets/produtos/shampoo-belkit.jpeg" alt="" loading="lazy" draggable="false"></span>
+        <span class="fav-pick-txt"><b>Shampoo Hidratação Intensa</b><i>R$32,90</i></span>
+        <span class="fav-pick-bar"><span></span></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ░░░ MAIS VENDIDOS ░░░ -->
+  <div class="prod-sub">
+    <div class="prod-sub-head">
+      <h3 class="prod-sub-title"><span class="prod-sub-ico"><svg class="ico"><use href="#i-award"/></svg></span> Mais vendidos</h3>
+      <a href="/catalogo.html" class="prod-sub-link">Ver todos <svg class="ico"><use href="#i-arrow"/></svg></a>
+    </div>
+    <!-- Cards gerados por js/produtos.js (base única de produtos).
+         Para mudar o que aparece aqui, edite js/produtos.js, não este HTML. -->
+    <div class="prod-grid" data-vitrine="mais-vendidos" data-limit="4"></div>
+  </div>
+
+  <!-- ░░░ EM OFERTA ░░░ -->
+  <div class="prod-sub prod-sub--sale">
+    <div class="prod-sub-head">
+      <h3 class="prod-sub-title"><span class="prod-sub-ico"><svg class="ico"><use href="#i-tag"/></svg></span> Em oferta</h3>
+      <a href="/catalogo.html?ofertas=1" class="prod-sub-link">Ver todas <svg class="ico"><use href="#i-arrow"/></svg></a>
+    </div>
+    <!-- Cards gerados por js/produtos.js (base única de produtos).
+         Para mudar o que aparece aqui, edite js/produtos.js, não este HTML. -->
+    <div class="prod-grid" data-vitrine="ofertas" data-limit="4"></div>
+  </div>
+</section>
+
+<!-- NOSSA HISTÓRIA -->
+<section class="story" id="nossa-historia" aria-labelledby="storyTitle">
+  <div class="story-inner">
+
+    <!-- Lado visual — camadas -->
+    <div class="story-visual" id="storyVisual">
+      <span class="story-glow" aria-hidden="true"></span>
+
+      <figure class="story-photo">
+        <span class="story-frame" aria-hidden="true"></span>
+        <div class="story-photo-media">
+          <!-- ►►► FOTO: troque o src pelo caminho da imagem (ideal: vertical 4:5, ~1200×1500px) ◄◄◄ -->
+          <img
+            src="assets/modelos/modelo-produtos-02.jpeg"
+            alt="Fundadora da Amo Cosméticos segurando produtos selecionados por ela"
+            class="story-photo-img"
+            width="1200"
+            height="1500"
+            loading="lazy"
+            decoding="async"
+            draggable="false">
+          <span class="story-photo-tint" aria-hidden="true"></span>
+        </div>
+      </figure>
+
+      <!-- Selo giratório -->
+      <div class="story-seal" aria-hidden="true">
+        <div class="story-seal-inner">
+          <svg class="story-seal-ring" viewBox="0 0 100 100">
+            <defs>
+              <path id="storySealPath" d="M50,50 m-38,0 a38,38 0 1,1 76,0 a38,38 0 1,1 -76,0"/>
+            </defs>
+            <text>
+              <textPath href="#storySealPath" textLength="236" lengthAdjust="spacing">AMO COSMÉTICOS · BELEZA COM CARINHO · </textPath>
+            </text>
+          </svg>
+          <span class="story-seal-heart">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </span>
+        </div>
+      </div>
+
+      <!-- Medalhão com o monograma da marca -->
+      <div class="story-badge" aria-hidden="true">
+        <div class="story-badge-inner">
+          <img
+            src="assets/logos/logo-amo-minimalista.jpeg"
+            alt=""
+            class="story-badge-logo"
+            width="314"
+            height="243"
+            loading="lazy"
+            decoding="async"
+            draggable="false">
+        </div>
+      </div>
+
+      <!-- Mini card glass -->
+      <div class="story-card" aria-hidden="true">
+        <div class="story-card-inner">
+          <span class="story-card-icon">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </span>
+          <span class="story-card-text">
+            <strong>Seleção cuidadosa</strong>
+            <small>Item por item, com carinho</small>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lado texto -->
+    <div class="story-text">
+      <span class="story-eyebrow" data-story-reveal style="--d:.1s">Nossa história</span>
+      <h2 class="story-title" id="storyTitle" data-story-reveal style="--d:.2s">Cada produto é escolhido<br>com <i>amor</i></h2>
+      <p class="story-lead" data-story-reveal style="--d:.3s">Beleza de verdade não precisa custar caro.</p>
+      <p class="story-body" data-story-reveal style="--d:.4s">Na Amo Cosméticos, cada item do catálogo é escolhido a dedo, pensando em qualidade, resultado e preço justo — para que se cuidar seja parte do seu dia a dia, e não um luxo.</p>
+
+      <div class="story-stats" data-story-reveal style="--d:.5s">
+        <div class="story-stat">
+          <span class="story-stat-num">+2.000</span>
+          <span class="story-stat-label">clientes apaixonadas</span>
+        </div>
+        <div class="story-stat">
+          <span class="story-stat-num">100%</span>
+          <span class="story-stat-label">produtos originais</span>
+        </div>
+        <div class="story-stat">
+          <span class="story-stat-num">4,9</span>
+          <span class="story-stat-label">avaliação no Google</span>
+        </div>
+      </div>
+
+      <a href="#" class="story-btn" data-story-reveal style="--d:.6s">
+        <span class="story-btn-label">Conheça nossa história</span>
+        <span class="story-btn-icon" aria-hidden="true">
+          <svg class="arr-a" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <svg class="arr-b" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </span>
+      </a>
+    </div>
+
+  </div>
+</section>
+
+<!-- DEPOIMENTOS -->
+<section class="testi" id="depoimentos" aria-labelledby="testiTitle">
+  <div class="testi-head">
+    <span class="testi-eyebrow">Depoimentos</span>
+    <h2 class="testi-title" id="testiTitle">O que elas estão <i>dizendo</i></h2>
+    <div class="testi-rating">
+      <span class="testi-stars">★★★★★</span>
+      <span class="testi-rating-text"><b>4,9</b> de nota · <b>+2.000</b> clientes falando por aí</span>
+    </div>
+  </div>
+
+  <div class="testi-strip" aria-label="Avaliações de clientes">
+    <span class="testi-fade testi-fade-l" aria-hidden="true"></span>
+    <span class="testi-fade testi-fade-r" aria-hidden="true"></span>
+
+    <div class="testi-track" id="testiTrack">
+      <div class="testi-group">
+
+        <article class="testi-card">
+          <header class="testi-card-head">
+            <img class="testi-avatar" src="https://randomuser.me/api/portraits/women/65.jpg" alt="Juliana Alves" loading="lazy">
+            <div class="testi-who">
+              <span class="testi-name">Juliana Alves</span>
+              <span class="testi-verified"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.1 3.1-.5 1 3 2.7 1.7-.9 3 .9 3-2.7 1.7-1 3-3.1-.5L12 22l-2.4-2.1-3.1.5-1-3-2.7-1.7.9-3-.9-3 2.7-1.7 1-3 3.1.5z"/><path d="M9 12.3l2 2 4-4.3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Cliente verificada</span>
+            </div>
+            <!-- selo Instagram (usar nos cards de índice ímpar) -->
+            <span class="testi-social testi-social--ig" aria-label="Avaliação no Instagram">
+              <svg viewBox="0 0 24 24"><defs><linearGradient id="igGrad" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FFDD55"/><stop offset="25%" stop-color="#FF543E"/><stop offset="50%" stop-color="#C837AB"/><stop offset="75%" stop-color="#7366E7"/><stop offset="100%" stop-color="#4F5BD5"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#igGrad)"/><rect x="6.2" y="6.2" width="11.6" height="11.6" rx="3.4" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="17.1" cy="6.9" r="1.1" fill="#fff"/></svg>
+            </span>
+          </header>
+          <div class="testi-stars-row">★★★★★</div>
+          <p class="testi-text">Comprei o kit da New Hair e em duas semanas já vi diferença no brilho. Chegou rapidinho e o cheiro é maravilhoso, virei cliente fiel!</p>
+        </article>
+
+        <article class="testi-card">
+          <header class="testi-card-head">
+            <img class="testi-avatar" src="https://randomuser.me/api/portraits/women/68.jpg" alt="Camila Rezende" loading="lazy">
+            <div class="testi-who">
+              <span class="testi-name">Camila Rezende</span>
+              <span class="testi-verified"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.1 3.1-.5 1 3 2.7 1.7-.9 3 .9 3-2.7 1.7-1 3-3.1-.5L12 22l-2.4-2.1-3.1.5-1-3-2.7-1.7.9-3-.9-3 2.7-1.7 1-3 3.1.5z"/><path d="M9 12.3l2 2 4-4.3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Cliente verificada</span>
+            </div>
+            <span class="testi-social testi-social--wa" aria-label="Avaliação no WhatsApp">
+              <svg viewBox="0 0 24 24"><use href="#i-wa"/></svg>
+            </span>
+          </header>
+          <div class="testi-stars-row">★★★★★</div>
+          <p class="testi-text">Atendimento impecável pelo WhatsApp, tiraram todas as minhas dúvidas antes da compra. O perfume capilar ficou o dia inteiro no cabelo!</p>
+        </article>
+
+        <article class="testi-card">
+          <header class="testi-card-head">
+            <img class="testi-avatar" src="https://randomuser.me/api/portraits/women/44.jpg" alt="Fernanda Lima" loading="lazy">
+            <div class="testi-who">
+              <span class="testi-name">Fernanda Lima</span>
+              <span class="testi-verified"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.1 3.1-.5 1 3 2.7 1.7-.9 3 .9 3-2.7 1.7-1 3-3.1-.5L12 22l-2.4-2.1-3.1.5-1-3-2.7-1.7.9-3-.9-3 2.7-1.7 1-3 3.1.5z"/><path d="M9 12.3l2 2 4-4.3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Cliente verificada</span>
+            </div>
+            <span class="testi-social testi-social--ig" aria-label="Avaliação no Instagram">
+              <svg viewBox="0 0 24 24"><defs><linearGradient id="igGrad3" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FFDD55"/><stop offset="25%" stop-color="#FF543E"/><stop offset="50%" stop-color="#C837AB"/><stop offset="75%" stop-color="#7366E7"/><stop offset="100%" stop-color="#4F5BD5"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#igGrad3)"/><rect x="6.2" y="6.2" width="11.6" height="11.6" rx="3.4" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="17.1" cy="6.9" r="1.1" fill="#fff"/></svg>
+            </span>
+          </header>
+          <div class="testi-stars-row">★★★★★</div>
+          <p class="testi-text">Já testei várias marcas e nada se compara ao óleo reparador. Meu cabelo parou de embaraçar e o brilho é surreal. Recomendo demais!</p>
+        </article>
+
+        <article class="testi-card">
+          <header class="testi-card-head">
+            <img class="testi-avatar" src="https://randomuser.me/api/portraits/women/50.jpg" alt="Patrícia Souza" loading="lazy">
+            <div class="testi-who">
+              <span class="testi-name">Patrícia Souza</span>
+              <span class="testi-verified"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.1 3.1-.5 1 3 2.7 1.7-.9 3 .9 3-2.7 1.7-1 3-3.1-.5L12 22l-2.4-2.1-3.1.5-1-3-2.7-1.7.9-3-.9-3 2.7-1.7 1-3 3.1.5z"/><path d="M9 12.3l2 2 4-4.3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Cliente verificada</span>
+            </div>
+            <span class="testi-social testi-social--wa" aria-label="Avaliação no WhatsApp">
+              <svg viewBox="0 0 24 24"><use href="#i-wa"/></svg>
+            </span>
+          </header>
+          <div class="testi-stars-row">★★★★★</div>
+          <p class="testi-text">O kit completo vale muito a pena, dá pra sentir que os produtos são de qualidade mesmo. Embalagem linda e chegou antes do prazo!</p>
+        </article>
+
+        <article class="testi-card">
+          <header class="testi-card-head">
+            <img class="testi-avatar" src="https://randomuser.me/api/portraits/women/33.jpg" alt="Beatriz Nogueira" loading="lazy">
+            <div class="testi-who">
+              <span class="testi-name">Beatriz Nogueira</span>
+              <span class="testi-verified"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.1 3.1-.5 1 3 2.7 1.7-.9 3 .9 3-2.7 1.7-1 3-3.1-.5L12 22l-2.4-2.1-3.1.5-1-3-2.7-1.7.9-3-.9-3 2.7-1.7 1-3 3.1.5z"/><path d="M9 12.3l2 2 4-4.3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Cliente verificada</span>
+            </div>
+            <span class="testi-social testi-social--ig" aria-label="Avaliação no Instagram">
+              <svg viewBox="0 0 24 24"><defs><linearGradient id="igGrad5" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FFDD55"/><stop offset="25%" stop-color="#FF543E"/><stop offset="50%" stop-color="#C837AB"/><stop offset="75%" stop-color="#7366E7"/><stop offset="100%" stop-color="#4F5BD5"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#igGrad5)"/><rect x="6.2" y="6.2" width="11.6" height="11.6" rx="3.4" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="17.1" cy="6.9" r="1.1" fill="#fff"/></svg>
+            </span>
+          </header>
+          <div class="testi-stars-row">★★★★★</div>
+          <p class="testi-text">Entrega rápida e produto original, exatamente como prometido. O shampoo de hidratação intensa deixou meu cabelo super macio.</p>
+        </article>
+
+        <article class="testi-card">
+          <header class="testi-card-head">
+            <img class="testi-avatar" src="https://randomuser.me/api/portraits/women/72.jpg" alt="Letícia Moraes" loading="lazy">
+            <div class="testi-who">
+              <span class="testi-name">Letícia Moraes</span>
+              <span class="testi-verified"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.1 3.1-.5 1 3 2.7 1.7-.9 3 .9 3-2.7 1.7-1 3-3.1-.5L12 22l-2.4-2.1-3.1.5-1-3-2.7-1.7.9-3-.9-3 2.7-1.7 1-3 3.1.5z"/><path d="M9 12.3l2 2 4-4.3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Cliente verificada</span>
+            </div>
+            <span class="testi-social testi-social--wa" aria-label="Avaliação no WhatsApp">
+              <svg viewBox="0 0 24 24"><use href="#i-wa"/></svg>
+            </span>
+          </header>
+          <div class="testi-stars-row">★★★★☆</div>
+          <p class="testi-text">Gostei muito do óleo noturno, textura leve e não deixa oleoso. Só achei o frete um pouco demorado, mas valeu a pena esperar.</p>
+        </article>
+
+      </div>
+
+      <!-- grupo duplicado (aria-hidden) para o loop infinito ficar perfeito -->
+      <div class="testi-group" aria-hidden="true">
+
+        <article class="testi-card">
+          <header class="testi-card-head">
+            <img class="testi-avatar" src="https://randomuser.me/api/portraits/women/65.jpg" alt="" loading="lazy">
+            <div class="testi-who">
+              <span class="testi-name">Juliana Alves</span>
+              <span class="testi-verified"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.1 3.1-.5 1 3 2.7 1.7-.9 3 .9 3-2.7 1.7-1 3-3.1-.5L12 22l-2.4-2.1-3.1.5-1-3-2.7-1.7.9-3-.9-3 2.7-1.7 1-3 3.1.5z"/><path d="M9 12.3l2 2 4-4.3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Cliente verificada</span>
+            </div>
+            <span class="testi-social testi-social--ig" aria-label="Avaliação no Instagram">
+              <svg viewBox="0 0 24 24"><defs><linearGradient id="igGrad1d" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FFDD55"/><stop offset="25%" stop-color="#FF543E"/><stop offset="50%" stop-color="#C837AB"/><stop offset="75%" stop-color="#7366E7"/><stop offset="100%" stop-color="#4F5BD5"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#igGrad1d)"/><rect x="6.2" y="6.2" width="11.6" height="11.6" rx="3.4" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="17.1" cy="6.9" r="1.1" fill="#fff"/></svg>
+            </span>
+          </header>
+          <div class="testi-stars-row">★★★★★</div>
+          <p class="testi-text">Comprei o kit da New Hair e em duas semanas já vi diferença no brilho. Chegou rapidinho e o cheiro é maravilhoso, virei cliente fiel!</p>
+        </article>
+
+        <article class="testi-card">
+          <header class="testi-card-head">
+            <img class="testi-avatar" src="https://randomuser.me/api/portraits/women/68.jpg" alt="" loading="lazy">
+            <div class="testi-who">
+              <span class="testi-name">Camila Rezende</span>
+              <span class="testi-verified"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.1 3.1-.5 1 3 2.7 1.7-.9 3 .9 3-2.7 1.7-1 3-3.1-.5L12 22l-2.4-2.1-3.1.5-1-3-2.7-1.7.9-3-.9-3 2.7-1.7 1-3 3.1.5z"/><path d="M9 12.3l2 2 4-4.3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Cliente verificada</span>
+            </div>
+            <span class="testi-social testi-social--wa" aria-label="Avaliação no WhatsApp">
+              <svg viewBox="0 0 24 24"><use href="#i-wa"/></svg>
+            </span>
+          </header>
+          <div class="testi-stars-row">★★★★★</div>
+          <p class="testi-text">Atendimento impecável pelo WhatsApp, tiraram todas as minhas dúvidas antes da compra. O perfume capilar ficou o dia inteiro no cabelo!</p>
+        </article>
+
+        <article class="testi-card">
+          <header class="testi-card-head">
+            <img class="testi-avatar" src="https://randomuser.me/api/portraits/women/44.jpg" alt="" loading="lazy">
+            <div class="testi-who">
+              <span class="testi-name">Fernanda Lima</span>
+              <span class="testi-verified"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.1 3.1-.5 1 3 2.7 1.7-.9 3 .9 3-2.7 1.7-1 3-3.1-.5L12 22l-2.4-2.1-3.1.5-1-3-2.7-1.7.9-3-.9-3 2.7-1.7 1-3 3.1.5z"/><path d="M9 12.3l2 2 4-4.3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Cliente verificada</span>
+            </div>
+            <span class="testi-social testi-social--ig" aria-label="Avaliação no Instagram">
+              <svg viewBox="0 0 24 24"><defs><linearGradient id="igGrad3d" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FFDD55"/><stop offset="25%" stop-color="#FF543E"/><stop offset="50%" stop-color="#C837AB"/><stop offset="75%" stop-color="#7366E7"/><stop offset="100%" stop-color="#4F5BD5"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#igGrad3d)"/><rect x="6.2" y="6.2" width="11.6" height="11.6" rx="3.4" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="17.1" cy="6.9" r="1.1" fill="#fff"/></svg>
+            </span>
+          </header>
+          <div class="testi-stars-row">★★★★★</div>
+          <p class="testi-text">Já testei várias marcas e nada se compara ao óleo reparador. Meu cabelo parou de embaraçar e o brilho é surreal. Recomendo demais!</p>
+        </article>
+
+        <article class="testi-card">
+          <header class="testi-card-head">
+            <img class="testi-avatar" src="https://randomuser.me/api/portraits/women/50.jpg" alt="" loading="lazy">
+            <div class="testi-who">
+              <span class="testi-name">Patrícia Souza</span>
+              <span class="testi-verified"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.1 3.1-.5 1 3 2.7 1.7-.9 3 .9 3-2.7 1.7-1 3-3.1-.5L12 22l-2.4-2.1-3.1.5-1-3-2.7-1.7.9-3-.9-3 2.7-1.7 1-3 3.1.5z"/><path d="M9 12.3l2 2 4-4.3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Cliente verificada</span>
+            </div>
+            <span class="testi-social testi-social--wa" aria-label="Avaliação no WhatsApp">
+              <svg viewBox="0 0 24 24"><use href="#i-wa"/></svg>
+            </span>
+          </header>
+          <div class="testi-stars-row">★★★★★</div>
+          <p class="testi-text">O kit completo vale muito a pena, dá pra sentir que os produtos são de qualidade mesmo. Embalagem linda e chegou antes do prazo!</p>
+        </article>
+
+        <article class="testi-card">
+          <header class="testi-card-head">
+            <img class="testi-avatar" src="https://randomuser.me/api/portraits/women/33.jpg" alt="" loading="lazy">
+            <div class="testi-who">
+              <span class="testi-name">Beatriz Nogueira</span>
+              <span class="testi-verified"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.1 3.1-.5 1 3 2.7 1.7-.9 3 .9 3-2.7 1.7-1 3-3.1-.5L12 22l-2.4-2.1-3.1.5-1-3-2.7-1.7.9-3-.9-3 2.7-1.7 1-3 3.1.5z"/><path d="M9 12.3l2 2 4-4.3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Cliente verificada</span>
+            </div>
+            <span class="testi-social testi-social--ig" aria-label="Avaliação no Instagram">
+              <svg viewBox="0 0 24 24"><defs><linearGradient id="igGrad5d" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stop-color="#FFDD55"/><stop offset="25%" stop-color="#FF543E"/><stop offset="50%" stop-color="#C837AB"/><stop offset="75%" stop-color="#7366E7"/><stop offset="100%" stop-color="#4F5BD5"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#igGrad5d)"/><rect x="6.2" y="6.2" width="11.6" height="11.6" rx="3.4" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="#fff" stroke-width="1.6"/><circle cx="17.1" cy="6.9" r="1.1" fill="#fff"/></svg>
+            </span>
+          </header>
+          <div class="testi-stars-row">★★★★★</div>
+          <p class="testi-text">Entrega rápida e produto original, exatamente como prometido. O shampoo de hidratação intensa deixou meu cabelo super macio.</p>
+        </article>
+
+        <article class="testi-card">
+          <header class="testi-card-head">
+            <img class="testi-avatar" src="https://randomuser.me/api/portraits/women/72.jpg" alt="" loading="lazy">
+            <div class="testi-who">
+              <span class="testi-name">Letícia Moraes</span>
+              <span class="testi-verified"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.4 2.1 3.1-.5 1 3 2.7 1.7-.9 3 .9 3-2.7 1.7-1 3-3.1-.5L12 22l-2.4-2.1-3.1.5-1-3-2.7-1.7.9-3-.9-3 2.7-1.7 1-3 3.1.5z"/><path d="M9 12.3l2 2 4-4.3" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>Cliente verificada</span>
+            </div>
+            <span class="testi-social testi-social--wa" aria-label="Avaliação no WhatsApp">
+              <svg viewBox="0 0 24 24"><use href="#i-wa"/></svg>
+            </span>
+          </header>
+          <div class="testi-stars-row">★★★★☆</div>
+          <p class="testi-text">Gostei muito do óleo noturno, textura leve e não deixa oleoso. Só achei o frete um pouco demorado, mas valeu a pena esperar.</p>
+        </article>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- INSTAGRAM -->
+<section class="insta" id="instagram" aria-labelledby="instaTitle">
+
+  <!-- sprite local: ícone do Instagram com o gradiente oficial -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="instaGrad" gradientUnits="userSpaceOnUse" x1="3" y1="21" x2="21" y2="3">
+        <stop offset="0" stop-color="#FFDC80"/>
+        <stop offset=".22" stop-color="#FCAF45"/>
+        <stop offset=".42" stop-color="#F77737"/>
+        <stop offset=".6" stop-color="#E1306C"/>
+        <stop offset=".8" stop-color="#C13584"/>
+        <stop offset="1" stop-color="#833AB4"/>
+      </linearGradient>
+      <symbol id="i-ig-grad" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="5.5" fill="none" stroke="url(#instaGrad)" stroke-width="1.8"/>
+        <circle cx="12" cy="12" r="4.1" fill="none" stroke="url(#instaGrad)" stroke-width="1.8"/>
+        <circle cx="17.3" cy="6.7" r="1.15" fill="url(#instaGrad)"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="insta-inner">
+
+    <!-- Lado texto -->
+    <div class="insta-text">
+      <span class="insta-eyebrow" data-insta-reveal style="--d:.05s">No Instagram<svg class="insta-eyebrow-ico" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ig-grad"/></svg></span>
+      <h2 class="insta-title" id="instaTitle" data-insta-reveal style="--d:.15s">Inspire-se no<br>nosso <i>feed</i></h2>
+      <p class="insta-lead" data-insta-reveal style="--d:.25s">Todo dia tem novidade, dica e carinho.</p>
+      <p class="insta-body" data-insta-reveal style="--d:.35s">Lançamentos, bastidores e dicas de cabelo em primeira mão — direto do nosso perfil para a sua rotina de cuidados.</p>
+
+      <ul class="insta-tags" data-insta-reveal style="--d:.45s" aria-label="O que você encontra no perfil">
+        <li>Lançamentos</li>
+        <li>Bastidores</li>
+        <li>Dicas de cabelo</li>
+        <li>Sorteios</li>
+      </ul>
+
+      <a href="https://www.instagram.com/amocosmeticossc/" target="_blank" rel="noopener noreferrer" class="insta-profile" data-insta-reveal style="--d:.55s" aria-label="Abrir o perfil @amocosmeticossc no Instagram (abre em nova aba)">
+        <span class="insta-avatar" aria-hidden="true">
+          <span class="insta-avatar-in">
+            <img src="assets/logos/logo-amo-minimalista.jpeg" alt="" width="314" height="243" loading="lazy" decoding="async" draggable="false">
+          </span>
+        </span>
+        <span class="insta-profile-txt">
+          <b>@amocosmeticossc</b>
+          <small>Cosméticos &amp; cuidados capilares</small>
+        </span>
+        <span class="insta-profile-follow">Seguir</span>
+      </a>
+
+      <a href="https://www.instagram.com/amocosmeticossc/" target="_blank" rel="noopener noreferrer" class="insta-btn" data-insta-reveal style="--d:.65s">
+        <span class="insta-btn-label">Ver perfil completo</span>
+        <span class="insta-btn-icon" aria-hidden="true">
+          <svg class="arr-a" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <svg class="arr-b" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </span>
+      </a>
+    </div>
+
+    <!-- ═══════════════════════════════════════════════════════════
+         FEED DO INSTAGRAM  (3 colunas escalonadas)
+
+         Coluna 1:  [REEL 1 — moldura em arco]
+                    [POST 1]
+         Coluna 2:  [POST 2]
+                    [REEL 2 — moldura vertical]
+         Coluna 3:  [POST 3]
+                    [POST 4]
+
+         COMO EDITAR (em cada item abaixo, só 2 coisas):
+           1) href="..."  → LINK da publicação no Instagram
+           2) src="..."   → CAMINHO do print (imagem)
+         Opcional: o título da legenda (<b>…</b>) e o alt da imagem.
+
+         Formato ideal dos prints:
+           • REEL → vertical 9:13  (ex.: 1080×1560)
+                    um print 9:16 também serve, só corta um pouco embaixo
+           • POST → retrato 5:6    (ex.: 1080×1296)
+                    1:1 e 4:5 também servem, só cortam um pouco
+         Quer outra proporção? Mude --insta-ratio-reel e --insta-ratio-post
+         no CSS (bloco ".insta").
+         ═══════════════════════════════════════════════════════════ -->
+    <div class="insta-feed" id="instaFeed">
+
+      <span class="insta-live" data-insta-reveal style="--d:.9s" aria-hidden="true">
+        <i></i>Novidades toda semana
+      </span>
+
+      <!-- ░░░░░░░░░░░░░░░ COLUNA 1 ░░░░░░░░░░░░░░░ -->
+      <div class="insta-col">
+
+        <!-- ╔═══════════════ REEL 1 ═══════════════╗ -->
+        <a class="insta-post insta-post--tall insta-post--arch" data-insta-reveal style="--i:1"
+           target="_blank" rel="noopener noreferrer"
+
+           href="https://www.instagram.com/p/Df2MxxMxwsE/"
+           
+
+           aria-label="Reel 1: ver no Instagram (abre em nova aba)">
+          <span class="insta-post-media">
+
+            <img src="assets/modelos/reel01.jpeg"
+                 
+                 alt="Reel 1 do Instagram da Amo Cosméticos" loading="lazy" decoding="async" draggable="false">
+
+            <span class="insta-post-tint" aria-hidden="true"></span>
+          </span>
+          <span class="insta-post-type" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none"/></svg>
+          </span>
+          <span class="insta-post-ig" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-ig-grad"/></svg></span>
+          <span class="insta-post-cap">
+            <span class="insta-post-txt"><small>Reels</small><b>Título do Reel 1</b></span>
+            <span class="insta-post-go" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
+          </span>
+        </a>
+        <!-- ╚═════════════ FIM REEL 1 ═════════════╝ -->
+
+        <!-- ╔═══════════════ POST 1 ═══════════════╗ -->
+        <a class="insta-post insta-post--sq" data-insta-reveal style="--i:4"
+           target="_blank" rel="noopener noreferrer"
+
+           href="https://www.instagram.com/p/DfrzY8hFdiB/?img_index=1"
+           
+
+           aria-label="Post 1: ver no Instagram (abre em nova aba)">
+          <span class="insta-post-media">
+
+            <img src="assets/modelos/post01.jpeg"
+                 
+                 alt="Post 1 do Instagram da Amo Cosméticos" loading="lazy" decoding="async" draggable="false">
+
+            <span class="insta-post-tint" aria-hidden="true"></span>
+          </span>
+          <span class="insta-post-ig" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-ig-grad"/></svg></span>
+          <span class="insta-post-cap">
+            <span class="insta-post-txt"><small>Post</small><b>Título do Post 1</b></span>
+            <span class="insta-post-go" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
+          </span>
+        </a>
+        <!-- ╚═════════════ FIM POST 1 ═════════════╝ -->
+
+      </div>
+
+
+      <!-- ░░░░░░░░░░░░░░░ COLUNA 2 ░░░░░░░░░░░░░░░ -->
+      <div class="insta-col">
+
+        <!-- ╔═══════════════ POST 2 ═══════════════╗ -->
+        <a class="insta-post insta-post--sq" data-insta-reveal style="--i:2"
+           target="_blank" rel="noopener noreferrer"
+
+           href="https://www.instagram.com/p/DfIQodkFXbW/?img_index=1"
+           
+
+           aria-label="Post 2: ver no Instagram (abre em nova aba)">
+          <span class="insta-post-media">
+
+            <img src="assets/modelos/post02.jpeg"
+                 
+                 alt="Post 2 do Instagram da Amo Cosméticos" loading="lazy" decoding="async" draggable="false">
+
+            <span class="insta-post-tint" aria-hidden="true"></span>
+          </span>
+          <span class="insta-post-ig" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-ig-grad"/></svg></span>
+          <span class="insta-post-cap">
+            <span class="insta-post-txt"><small>Post</small><b>Título do Post 2</b></span>
+            <span class="insta-post-go" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
+          </span>
+        </a>
+        <!-- ╚═════════════ FIM POST 2 ═════════════╝ -->
+
+        <!-- ╔═══════════════ REEL 2 ═══════════════╗ -->
+        <a class="insta-post insta-post--tall" data-insta-reveal style="--i:5"
+           target="_blank" rel="noopener noreferrer"
+
+           href="https://www.instagram.com/p/Dfud1rqxvDJ/"
+           
+
+           aria-label="Reel 2: ver no Instagram (abre em nova aba)">
+          <span class="insta-post-media">
+
+            <img src="assets/modelos/reel02.jpeg"
+                 
+                 alt="Reel 2 do Instagram da Amo Cosméticos" loading="lazy" decoding="async" draggable="false">
+
+            <span class="insta-post-tint" aria-hidden="true"></span>
+          </span>
+          <span class="insta-post-type" aria-hidden="true">
+            <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M10 8.5v7l5.5-3.5z" fill="currentColor" stroke="none"/></svg>
+          </span>
+          <span class="insta-post-ig" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-ig-grad"/></svg></span>
+          <span class="insta-post-cap">
+            <span class="insta-post-txt"><small>Reels</small><b>Título do Reel 2</b></span>
+            <span class="insta-post-go" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
+          </span>
+        </a>
+        <!-- ╚═════════════ FIM REEL 2 ═════════════╝ -->
+
+      </div>
+
+
+      <!-- ░░░░░░░░░░░░░░░ COLUNA 3 ░░░░░░░░░░░░░░░ -->
+      <div class="insta-col">
+
+        <!-- ╔═══════════════ POST 3 ═══════════════╗ -->
+        <a class="insta-post insta-post--sq" data-insta-reveal style="--i:3"
+           target="_blank" rel="noopener noreferrer"
+
+           href="https://www.instagram.com/p/DfAKIGOx9qf/"
+           
+
+           aria-label="Post 3: ver no Instagram (abre em nova aba)">
+          <span class="insta-post-media">
+
+            <img src="assets/modelos/post03.jpeg"
+                 
+                 alt="Post 3 do Instagram da Amo Cosméticos" loading="lazy" decoding="async" draggable="false">
+
+            <span class="insta-post-tint" aria-hidden="true"></span>
+          </span>
+          <span class="insta-post-ig" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-ig-grad"/></svg></span>
+          <span class="insta-post-cap">
+            <span class="insta-post-txt"><small>Post</small><b>Título do Post 3</b></span>
+            <span class="insta-post-go" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
+          </span>
+        </a>
+        <!-- ╚═════════════ FIM POST 3 ═════════════╝ -->
+
+        <!-- ╔═══════════════ POST 4 ═══════════════╗ -->
+        <a class="insta-post insta-post--sq" data-insta-reveal style="--i:6"
+           target="_blank" rel="noopener noreferrer"
+
+           href="https://www.instagram.com/p/DerlG5EERDj/?img_index=1"
+           
+
+           aria-label="Post 4: ver no Instagram (abre em nova aba)">
+          <span class="insta-post-media">
+
+            <img src="assets/modelos/post04.jpeg"
+                 
+                 alt="Post 4 do Instagram da Amo Cosméticos" loading="lazy" decoding="async" draggable="false">
+
+            <span class="insta-post-tint" aria-hidden="true"></span>
+          </span>
+          <span class="insta-post-ig" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#i-ig-grad"/></svg></span>
+          <span class="insta-post-cap">
+            <span class="insta-post-txt"><small>Post</small><b>Título do Post 4</b></span>
+            <span class="insta-post-go" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
+          </span>
+        </a>
+        <!-- ╚═════════════ FIM POST 4 ═════════════╝ -->
+
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <div class="ft-inner">
+
+    <div class="ft-top">
+      <div class="ft-brand">
+        <a href="#" class="ft-logo" aria-label="Amo Cosméticos — ir para o início"></a>
+        <p class="ft-tagline">Cosméticos selecionados com amor para você. Beleza acessível, de qualidade, entregue na sua porta.</p>
+        <a href="https://www.instagram.com/amocosmeticossc/" target="_blank" rel="noopener noreferrer" class="ft-social" aria-label="Instagram @amocosmeticossc (abre em nova aba)">
+          <span class="ft-social-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.1"/><circle class="ft-social-dot" cx="17.3" cy="6.7" r="1.1"/></svg>
+          </span>
+          <span>@amocosmeticossc</span>
+        </a>
+      </div>
+
+      <nav class="ft-col" aria-label="Loja">
+        <h3 class="ft-title">Loja</h3>
+        <ul class="ft-links">
+          <li><a href="#">Todos os produtos</a></li>
+          <li><a href="#">Ofertas</a></li>
+          <li><a href="#">Lançamentos</a></li>
+          <li><a href="#">Kits e combos</a></li>
+        </ul>
+      </nav>
+
+      <nav class="ft-col" aria-label="Ajuda">
+        <h3 class="ft-title">Ajuda</h3>
+        <ul class="ft-links">
+          <li><a href="#">Meus pedidos</a></li>
+          <li><a href="#">Trocas e devoluções</a></li>
+          <li><a href="#">Frete e prazos</a></li>
+          <li><a href="#">Fale conosco</a></li>
+        </ul>
+      </nav>
+
+      <nav class="ft-col" aria-label="Institucional">
+        <h3 class="ft-title">Institucional</h3>
+        <ul class="ft-links">
+          <li><a href="#">Sobre nós</a></li>
+          <li><a href="#">Política de privacidade</a></li>
+          <li><a href="#">Termos de uso</a></li>
+        </ul>
+      </nav>
+    </div>
+
+    <div class="ft-bottom">
+      <span class="ft-copy">© 2026 Amo Cosméticos. Todos os direitos reservados.</span>
+
+      <div class="ft-payments" aria-label="Formas de pagamento">
+        <span class="ft-pay">Pix</span>
+        <span class="ft-pay">Visa</span>
+        <span class="ft-pay">Master</span>
+        <span class="ft-pay">Elo</span>
+        <span class="ft-pay">Boleto</span>
+      </div>
+
+      <div class="ft-credit">
+        <span class="ft-credit-txt">Desenvolvido por</span>
+        <a href="#" class="ft-credit-link" target="_blank" rel="noopener noreferrer" aria-label="InCode">
+        
+          <img src="assets/logos/logo_incode.png" alt="InCode" class="ft-credit-logo" loading="lazy" decoding="async" draggable="false">
+        </a>
+      </div>
+    </div>
+
+  </div>
+</footer>
+
+<!-- WHATSAPP -->
+<a class="whatsapp-float" href="https://wa.me/5584981291807?text=Ol%C3%A1%2C%20Amo%20Cosm%C3%A9ticos%21%20%F0%9F%92%9C%20Vim%20pelo%20site%20e%20gostaria%20de%20tirar%20uma%20d%C3%BAvida%20sobre%20os%20produtos." target="_blank" rel="noopener" aria-label="Falar no WhatsApp">
+  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></svg>
+</a>
+
+<script src="/js/produtos.js"></script>
+<script src="/js/script.js"></script>
+<script src="/js/cart.js"></script>
+<script src="/js/search.js" defer></script>
+<script src="/js/account.js" defer></script>
+</body>
+</html>
