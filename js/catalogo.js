@@ -11,9 +11,11 @@
 (function () {
   'use strict';
 
-  /* Os produtos agora vêm de js/produtos.js (base única).
-     Edite-os lá — landing, catálogo e página de produto atualizam juntos. */
-  const PRODUCTS = window.AMO_PRODUCTS || [];
+  /* Os produtos estáticos (com foto) ainda vêm de js/produtos.js.
+     Os demais vêm do backend via fetch (ver loadProducts, mais abaixo).
+     PRODUCTS começa vazio e é preenchido antes do primeiro render —
+     por isso é `let`, não `const`: é reatribuído quando a API responde. */
+  let PRODUCTS = [];
 
   const PER_PAGE = 12;
 
@@ -23,7 +25,9 @@
   const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
   const PRICE_MIN = 0;
-  const PRICE_MAX = Math.ceil(Math.max(...PRODUCTS.map((p) => p.price)) / 10) * 10;
+  // PRICE_MAX depende dos produtos já carregados — por isso vira `let` e
+  // só é calculado de verdade dentro de init(), depois do fetch terminar.
+  let PRICE_MAX = 200;
 
   const filters = {
     cat: 'Todos',
@@ -33,6 +37,20 @@
     priceMax: PRICE_MAX
   };
   let shown = PER_PAGE;
+
+  /**
+   * Busca os produtos reais do backend (GET /api/products, via
+   * Amo.fetchRemoteProducts) e junta com os estáticos de produtos.js.
+   *
+   * ►► Quando os estáticos forem removidos de produtos.js, troque a
+   * linha de retorno por `return remoteProducts;` — nada mais nesta
+   * função precisa mudar.
+   */
+  async function loadProducts() {
+    const staticProducts = window.AMO_PRODUCTS || [];
+    const remoteProducts = await window.Amo.fetchRemoteProducts();
+    return staticProducts.concat(remoteProducts);
+  }
 
   /* ──────────────── categorias + contagem ──────────────── */
   function categories() {
@@ -174,7 +192,13 @@
     if (q) filters.search = q;
   }
 
-  function init() {
+  async function init() {
+    // Busca produtos (estáticos + API) antes de montar filtros e grid,
+    // já que categorias, faixa de preço e listagem dependem deles.
+    PRODUCTS = await loadProducts();
+    PRICE_MAX = Math.ceil(Math.max(...PRODUCTS.map((p) => p.price), 0) / 10) * 10;
+    filters.priceMax = PRICE_MAX;
+
     readURL();
     renderCategories();
     bind();

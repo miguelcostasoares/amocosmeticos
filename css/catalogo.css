@@ -5,7 +5,7 @@
    ══════════════════════════════════════════════ */
 
 /* espaço para a navbar fixa */
-.catalog-page { padding-top: 132px; }
+.catalog-page { padding-top: 96px; }
 
 /* ── Cabeçalho da página ── */
 .catalog-hero {
@@ -403,7 +403,7 @@
   .catalog-aside-head, .catalog-aside-close { display: none; }
 }
 @media (max-width: 560px) {
-  .catalog-page { padding-top: 104px; }
+  .catalog-page { padding-top: 68px; }
   .catalog-wrap { padding: 10px 16px 70px; }
   .catalog-hero { padding: 6px 16px 22px; }
   .catalog-search input { width: 150px; }

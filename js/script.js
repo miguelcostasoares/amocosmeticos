@@ -20,7 +20,6 @@
     if (!hero) return;
 
     const slides  = $$('.hero-slide', hero);
-    const content = $('#heroContent');
     const total   = slides.length;
     if (!total) return;
 
@@ -30,15 +29,6 @@
     function render(i) {
       slides[current].classList.remove('active');
       current = (i + total) % total;
-
-      // re-dispara o Ken Burns da imagem que entra
-      const img = $('.hero-slide-img', slides[current]);
-      if (img && !prefersReduced) {
-        img.style.animation = 'none';
-        void img.offsetWidth;          // força reflow
-        img.style.animation = '';
-      }
-
       slides[current].classList.add('active');
     }
 
@@ -82,7 +72,6 @@
     // swipe / arrastar (mouse e toque via Pointer Events)
     let startX = null;
     hero.addEventListener('pointerdown', (e) => {
-      if (e.target.closest('.hero-content, .hero-deck')) return;
       startX = e.clientX;
     });
     window.addEventListener('pointerup', (e) => {
@@ -92,28 +81,8 @@
       startX = null;
     });
 
-    // parallax suave do conteúdo ao rolar
-    if (content && !prefersReduced) {
-      let ticking = false;
-      window.addEventListener('scroll', () => {
-        if (ticking) return;
-        ticking = true;
-        requestAnimationFrame(() => {
-          const y = window.scrollY;
-          if (y < window.innerHeight) {
-            content.style.transform = 'translateY(' + (y * 0.18) + 'px)';
-            content.style.opacity = String(Math.max(1 - y / 620, 0));
-          }
-          ticking = false;
-        });
-      }, { passive: true });
-    }
-
     render(0);
     start();
-
-    // entrada animada do conteúdo
-    requestAnimationFrame(() => hero.classList.add('is-loaded'));
   }
 
   /* ════════════════════════════════════════════
@@ -357,6 +326,15 @@
      direito que alternam entre si. Clicáveis (trazem
      a carta para a frente) e com entrada "distribuída".
      ════════════════════════════════════════════ */
+  /* sessionStorage protegido: alguns navegadores bloqueiam o acesso */
+  function readSession(key) {
+    try { return sessionStorage.getItem(key); } catch (e) { return null; }
+  }
+
+  function writeSession(key, value) {
+    try { sessionStorage.setItem(key, value); } catch (e) { /* sem persistência */ }
+  }
+
   function initHeroDeck() {
     const deck = $('#heroDeck');
     if (!deck) return;
@@ -366,9 +344,17 @@
     const total = cards.length;
     if (!total) return;
 
-    const INTERVAL = 3800;   // tempo entre trocas (ms)
-    let front = 0;
-    let timer = null;
+    const INTERVAL   = 3800;               // tempo entre trocas (ms)
+    const CLOSED_KEY = 'amo-deck-fechado';  // chave da sessão para "fechado"
+    let front  = 0;
+    let timer  = null;
+    let closed = false;
+
+    // se a cliente já fechou nesta sessão, o deck nem aparece
+    if (readSession(CLOSED_KEY)) {
+      deck.hidden = true;
+      return;
+    }
 
     function layout() {
       cards.forEach((card, i) => {
@@ -390,7 +376,7 @@
     }
     const advance = () => goTo(front + 1);
 
-    const play    = () => { if (!timer && !prefersReduced) timer = setInterval(advance, INTERVAL); };
+    const play    = () => { if (!closed && !timer && !prefersReduced) timer = setInterval(advance, INTERVAL); };
     const pause   = () => { clearInterval(timer); timer = null; };
     const restart = () => { pause(); play(); };
 
@@ -415,6 +401,19 @@
 
     // bolinhas
     dots.forEach((d, i) => d.addEventListener('click', () => goTo(i, true)));
+
+    // botão de fechar: esconde todas as cartas com animação e lembra na sessão
+    const closeBtn = $('#deckClose', deck);
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        closed = true;
+        pause();
+        deck.classList.add('is-closed');
+        writeSession(CLOSED_KEY, '1');
+        // depois da animação, tira do fluxo de foco/leitores de tela
+        setTimeout(() => { deck.hidden = true; }, prefersReduced ? 0 : 400);
+      });
+    }
 
     // pausa ao passar o mouse (para dar tempo de ler/clicar) e ao sair da aba
     deck.addEventListener('mouseenter', pause);

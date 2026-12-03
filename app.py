@@ -1,0 +1,533 @@
+"""
+app.py
+
+API REST do catálogo — Amo Cosméticos.
+
+Tudo concentrado neste arquivo por decisão do time (projeto em fase
+inicial, poucos arquivos). Conforme o projeto crescer (novas telas:
+carrinho, pedidos, usuários), isso deve ser quebrado em módulos —
+o próprio código já está organizado em seções pensando nessa divisão
+futura (CONFIG / MODELS / SCHEMAS / SERVIÇOS / ROTAS / FACTORY).
+
+Stack: Flask + SQLAlchemy 2.0 (Flask-SQLAlchemy) + Flask-Migrate +
+PyMySQL + Pydantic v2. Tudo síncrono — sem async/await em lugar nenhum.
+
+Como rodar (desenvolvimento):
+    export FLASK_APP=app.py
+    export DATABASE_URL="mysql+pymysql://usuario:senha@localhost:3306/amo_cosmeticos?charset=utf8mb4"
+    flask run
+
+Autenticação (OAuth2/JWT): ainda NÃO implementada. Os pontos onde ela
+vai entrar estão marcados com "►► JWT" ao longo do arquivo, e os
+placeholders de criptografia/token ficam em security.py (módulo à parte).
+"""
+
+import os
+from decimal import Decimal
+from typing import Optional, List
+
+from flask import Flask, Blueprint, request, jsonify
+from flask_sqlalchemy import SQLAlchemy
+from flask_migrate import Migrate
+from sqlalchemy import select, func
+from pydantic import BaseModel, Field, ConfigDict
+
+from security import jwt_required  # ►► JWT: decorator placeholder, ver security.py
+
+
+# ══════════════════════════════════════════════════════════════
+# CONFIG
+# ══════════════════════════════════════════════════════════════
+
+class Config:
+    """
+    Configuração da aplicação. Em projeto maior isto viraria
+    Dev/Test/Prod separados; por ora, uma classe só, com os valores
+    sensíveis sempre vindos de variável de ambiente (nunca hardcoded).
+    """
+
+    SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-change-me")
+    JSON_SORT_KEYS = False
+
+    # Formato esperado: mysql+pymysql://usuario:senha@host:porta/banco?charset=utf8mb4
+    SQLALCHEMY_DATABASE_URI = os.environ.get(
+        "DATABASE_URL",
+        "mysql+pymysql://root:root@localhost:3306/amo_cosmeticos?charset=utf8mb4",
+    )
+    SQLALCHEMY_TRACK_MODIFICATIONS = False
+    SQLALCHEMY_ENGINE_OPTIONS = {
+        "pool_pre_ping": True,  # evita erro "MySQL server has gone away" em conexões ociosas
+        "pool_recycle": 280,
+    }
+
+    # Paginação padrão da listagem de produtos (mesmo PER_PAGE do catalogo.js)
+    DEFAULT_PAGE_SIZE = 12
+    MAX_PAGE_SIZE = 60
+
+    # ►► JWT: configs futuras do token ficam aqui quando implementarmos
+    # (ex.: JWT_SECRET_KEY, JWT_ACCESS_TOKEN_EXPIRES). Ver security.py.
+
+
+# ══════════════════════════════════════════════════════════════
+# EXTENSÕES (instâncias únicas)
+# ══════════════════════════════════════════════════════════════
+
+db = SQLAlchemy()
+migrate = Migrate()
+
+
+# ══════════════════════════════════════════════════════════════
+# MODELS (SQLAlchemy 2.0) — espelham database/schema.sql
+# ══════════════════════════════════════════════════════════════
+
+class Category(db.Model):
+    """Categoria do produto (Shampoos, Óleos, Perfumes, etc.)."""
+
+    __tablename__ = "categories"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(80), nullable=False, unique=True)
+    slug = db.Column(db.String(80), nullable=False, unique=True)
+    display_order = db.Column(db.SmallInteger, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, server_default=func.now())
+    updated_at = db.Column(db.DateTime, server_default=func.now(), onupdate=func.now())
+
+    products = db.relationship("Product", back_populates="category")
+
+
+class Product(db.Model):
+    """
+    Produto do catálogo. price/old_price/stock_quantity aqui são os
+    valores "de vitrine" — usados diretamente quando o produto não
+    tem variantes, e como fallback/exibição de card quando tem.
+    """
+
+    __tablename__ = "products"
+
+    id = db.Column(db.Integer, primary_key=True)
+    slug = db.Column(db.String(140), nullable=False, unique=True)
+    name = db.Column(db.String(160), nullable=False)
+    brand = db.Column(db.String(100), nullable=False)
+    category_id = db.Column(db.Integer, db.ForeignKey("categories.id"), nullable=False)
+
+    price = db.Column(db.Numeric(10, 2), nullable=False)
+    old_price = db.Column(db.Numeric(10, 2), nullable=True)  # NULL = sem promoção
+
+    short_description = db.Column(db.String(255), nullable=False)
+    full_description = db.Column(db.Text, nullable=True)
+    how_to_use = db.Column(db.Text, nullable=True)
+    content_size = db.Column(db.String(120), nullable=True)
+
+    main_image_url = db.Column(db.String(255), nullable=False)
+
+    rating = db.Column(db.Numeric(2, 1), nullable=False, default=0)
+    popularity = db.Column(db.Integer, nullable=False, default=0)
+    stock_quantity = db.Column(db.Integer, nullable=False, default=0)
+
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, server_default=func.now())
+    updated_at = db.Column(db.DateTime, server_default=func.now(), onupdate=func.now())
+
+    category = db.relationship("Category", back_populates="products")
+    images = db.relationship(
+        "ProductImage", back_populates="product",
+        order_by="ProductImage.display_order", cascade="all, delete-orphan",
+    )
+    benefits = db.relationship(
+        "ProductBenefit", back_populates="product",
+        order_by="ProductBenefit.display_order", cascade="all, delete-orphan",
+    )
+    variants = db.relationship(
+        "ProductVariant", back_populates="product",
+        order_by="ProductVariant.display_order", cascade="all, delete-orphan",
+    )
+
+    @property
+    def effective_stock(self) -> int:
+        """
+        Estoque "efetivo" do produto, replicando a regra do stockOf()
+        do frontend (produtos.js): se há variantes, soma o estoque de
+        todas elas; senão, usa o stock_quantity do próprio produto.
+        """
+        if self.variants:
+            return sum(v.stock_quantity for v in self.variants)
+        return self.stock_quantity
+
+    @property
+    def is_on_sale(self) -> bool:
+        """Replica onSale(p) do frontend: só é oferta se old_price > price."""
+        return self.old_price is not None and self.old_price > self.price
+
+
+class ProductImage(db.Model):
+    """Fotos extras da galeria do produto (campo `imgs` no frontend)."""
+
+    __tablename__ = "product_images"
+
+    id = db.Column(db.Integer, primary_key=True)
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=False)
+    image_url = db.Column(db.String(255), nullable=False)
+    display_order = db.Column(db.SmallInteger, nullable=False, default=0)
+
+    product = db.relationship("Product", back_populates="images")
+
+
+class ProductBenefit(db.Model):
+    """Itens da lista de benefícios (campo `benefits` no frontend)."""
+
+    __tablename__ = "product_benefits"
+
+    id = db.Column(db.Integer, primary_key=True)
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=False)
+    description = db.Column(db.String(255), nullable=False)
+    display_order = db.Column(db.SmallInteger, nullable=False, default=0)
+
+    product = db.relationship("Product", back_populates="benefits")
+
+
+class ProductVariant(db.Model):
+    """
+    Variante do produto (ex.: 'Tamanho' → 60 ml / 120 ml), cada uma
+    com price/old_price/stock_quantity próprios e independentes do
+    produto "pai" — confirmado pelo comportamento de produto.js.
+    """
+
+    __tablename__ = "product_variants"
+
+    id = db.Column(db.Integer, primary_key=True)
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=False)
+    variant_group_label = db.Column(db.String(60), nullable=False)  # ex: 'Tamanho'
+    name = db.Column(db.String(80), nullable=False)  # ex: '120 ml'
+    price = db.Column(db.Numeric(10, 2), nullable=False)
+    old_price = db.Column(db.Numeric(10, 2), nullable=True)
+    stock_quantity = db.Column(db.Integer, nullable=False, default=0)
+    display_order = db.Column(db.SmallInteger, nullable=False, default=0)
+
+    product = db.relationship("Product", back_populates="variants")
+
+    @property
+    def is_on_sale(self) -> bool:
+        return self.old_price is not None and self.old_price > self.price
+
+
+# ══════════════════════════════════════════════════════════════
+# SCHEMAS (Pydantic v2) — validação de saída da API
+# Mantidos separados dos models: o ORM nunca é serializado direto.
+# ══════════════════════════════════════════════════════════════
+
+class CategoryOut(BaseModel):
+    """Representação de categoria devolvida pela API."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    slug: str
+
+
+class ProductVariantOut(BaseModel):
+    """Representação de uma variante dentro do detalhe do produto."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    variant_group_label: str
+    name: str
+    price: Decimal
+    old_price: Optional[Decimal] = None
+    stock_quantity: int
+
+
+class ProductCardOut(BaseModel):
+    """
+    Shape enxuto usado na LISTAGEM (grid do catálogo) — só o que o
+    card (.pcard) realmente precisa, evitando payload desnecessário.
+    """
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    slug: str
+    name: str
+    brand: str
+    category: str  # nome da categoria, já "achatado" (ver serialização no service)
+    price: Decimal
+    old_price: Optional[Decimal] = None
+    short_description: str
+    main_image_url: str
+    rating: Decimal
+    popularity: int
+    stock_quantity: int  # já é o effective_stock (considera variantes)
+
+
+class ProductDetailOut(BaseModel):
+    """Shape completo usado na página de produto (produto.html)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    slug: str
+    name: str
+    brand: str
+    category: str
+    price: Decimal
+    old_price: Optional[Decimal] = None
+    short_description: str
+    full_description: Optional[str] = None
+    how_to_use: Optional[str] = None
+    content_size: Optional[str] = None
+    main_image_url: str
+    gallery: List[str] = Field(default_factory=list)
+    benefits: List[str] = Field(default_factory=list)
+    rating: Decimal
+    popularity: int
+    stock_quantity: int
+    variants: List[ProductVariantOut] = Field(default_factory=list)
+
+
+class ProductListQuery(BaseModel):
+    """
+    Valida os query params de GET /api/products, espelhando os
+    filtros já existentes no catalogo.js (cat, q, preço, ofertas,
+    ordenação e paginação).
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    cat: Optional[str] = None          # nome da categoria (ex.: 'Óleos') ou slug
+    q: Optional[str] = None            # busca livre (nome, marca, categoria, descrição)
+    price_max: Optional[Decimal] = Field(default=None, ge=0)
+    sale_only: bool = False
+    sort: str = Field(default="relevance")  # relevance | rating | price-asc | price-desc | name
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=12, ge=1, le=60)
+
+
+# ══════════════════════════════════════════════════════════════
+# SERVIÇOS — regra de negócio da listagem (fica fora da rota para
+# ser testável sem precisar simular um request HTTP)
+# ══════════════════════════════════════════════════════════════
+
+def _apply_product_filters(stmt, params: ProductListQuery):
+    """Aplica, em cadeia, os filtros vindos de ProductListQuery."""
+    stmt = stmt.where(Product.is_active.is_(True))
+
+    if params.cat and params.cat.lower() != "todos":
+        stmt = stmt.join(Category).where(
+            (Category.name == params.cat) | (Category.slug == params.cat.lower())
+        )
+
+    if params.price_max is not None:
+        stmt = stmt.where(Product.price <= params.price_max)
+
+    if params.sale_only:
+        stmt = stmt.where(Product.old_price.isnot(None)).where(Product.old_price > Product.price)
+
+    if params.q:
+        like = f"%{params.q}%"
+        stmt = stmt.where(
+            Product.name.ilike(like)
+            | Product.brand.ilike(like)
+            | Product.short_description.ilike(like)
+        )
+
+    sort_map = {
+        "price-asc": Product.price.asc(),
+        "price-desc": Product.price.desc(),
+        "name": Product.name.asc(),
+        "rating": Product.rating.desc(),
+        "relevance": Product.popularity.desc(),
+    }
+    stmt = stmt.order_by(sort_map.get(params.sort, Product.popularity.desc()))
+
+    return stmt
+
+
+def _product_to_card(product: Product) -> ProductCardOut:
+    """Achata o relacionamento `category` para string, como o frontend espera."""
+    return ProductCardOut(
+        id=product.id,
+        slug=product.slug,
+        name=product.name,
+        brand=product.brand,
+        category=product.category.name,
+        price=product.price,
+        old_price=product.old_price,
+        short_description=product.short_description,
+        main_image_url=product.main_image_url,
+        rating=product.rating,
+        popularity=product.popularity,
+        stock_quantity=product.effective_stock,
+    )
+
+
+def _product_to_detail(product: Product) -> ProductDetailOut:
+    """Monta o shape completo da página de produto a partir do model."""
+    return ProductDetailOut(
+        id=product.id,
+        slug=product.slug,
+        name=product.name,
+        brand=product.brand,
+        category=product.category.name,
+        price=product.price,
+        old_price=product.old_price,
+        short_description=product.short_description,
+        full_description=product.full_description,
+        how_to_use=product.how_to_use,
+        content_size=product.content_size,
+        main_image_url=product.main_image_url,
+        gallery=[img.image_url for img in product.images],
+        benefits=[b.description for b in product.benefits],
+        rating=product.rating,
+        popularity=product.popularity,
+        stock_quantity=product.effective_stock,
+        variants=[ProductVariantOut.model_validate(v) for v in product.variants],
+    )
+
+
+# ══════════════════════════════════════════════════════════════
+# ROTAS — Blueprints
+# ══════════════════════════════════════════════════════════════
+
+catalog_bp = Blueprint("catalog", __name__)
+categories_bp = Blueprint("categories", __name__)
+
+
+@catalog_bp.get("")
+def list_products():
+    """
+    GET /api/products
+
+    Listagem com filtros, busca, ordenação e paginação — cobre tudo
+    que catalogo.js hoje faz client-side com o array estático.
+
+    Query params aceitos: cat, q, price_max, sale_only, sort, page, page_size.
+    Sem autenticação (rota pública). ►► JWT: não se aplica aqui — catálogo
+    é público; autenticação só fará sentido em rotas de escrita (admin).
+    """
+    try:
+        params = ProductListQuery(
+            cat=request.args.get("cat"),
+            q=request.args.get("q"),
+            price_max=request.args.get("price_max"),
+            sale_only=request.args.get("ofertas") == "1" or request.args.get("sale_only") == "true",
+            sort=request.args.get("sort", "relevance"),
+            page=request.args.get("page", 1),
+            page_size=request.args.get("page_size", Config.DEFAULT_PAGE_SIZE),
+        )
+    except Exception as exc:
+        return jsonify({"error": "invalid_query_params", "details": str(exc)}), 400
+
+    base_stmt = select(Product)
+    filtered_stmt = _apply_product_filters(base_stmt, params)
+
+    total = db.session.scalar(
+        select(func.count()).select_from(filtered_stmt.subquery())
+    )
+
+    paginated_stmt = filtered_stmt.offset((params.page - 1) * params.page_size).limit(params.page_size)
+    products = db.session.scalars(paginated_stmt).all()
+
+    return jsonify({
+        "items": [_product_to_card(p).model_dump(mode="json") for p in products],
+        "pagination": {
+            "page": params.page,
+            "page_size": params.page_size,
+            "total_items": total,
+            "total_pages": (total + params.page_size - 1) // params.page_size if total else 0,
+        },
+    })
+
+
+@catalog_bp.get("/<string:slug>")
+def get_product_detail(slug: str):
+    """
+    GET /api/products/<slug>
+
+    Detalhe completo de um produto (página produto.html), incluindo
+    galeria, benefícios e variantes. Rota pública.
+    """
+    product = db.session.scalar(
+        select(Product).where(Product.slug == slug, Product.is_active.is_(True))
+    )
+    if product is None:
+        return jsonify({"error": "product_not_found"}), 404
+
+    return jsonify(_product_to_detail(product).model_dump(mode="json"))
+
+
+@catalog_bp.post("")
+@jwt_required  # ►► JWT: placeholder hoje (não bloqueia nada ainda, ver security.py).
+def create_product():
+    """
+    POST /api/products
+
+    Criação de produto — rota de ESCRITA, por isso já nasce marcada
+    com @jwt_required. Ainda não implementada (ficará para quando o
+    CRUD administrativo do catálogo for definido); por ora, retorna
+    501 para deixar claro que o endpoint existe mas não faz nada.
+    """
+    return jsonify({"error": "not_implemented"}), 501
+
+
+@categories_bp.get("")
+def list_categories():
+    """
+    GET /api/categories
+
+    Lista as categorias com a contagem de produtos ativos em cada
+    uma — mesma informação que o filtro lateral do catálogo mostra
+    (ex.: "Óleos (3)"), hoje calculada no catalogo.js no frontend.
+    """
+    stmt = (
+        select(Category, func.count(Product.id).label("product_count"))
+        .outerjoin(Product, (Product.category_id == Category.id) & (Product.is_active.is_(True)))
+        .group_by(Category.id)
+        .order_by(Category.display_order.asc())
+    )
+    rows = db.session.execute(stmt).all()
+
+    return jsonify([
+        {
+            **CategoryOut.model_validate(category).model_dump(mode="json"),
+            "product_count": product_count,
+        }
+        for category, product_count in rows
+    ])
+
+
+# ══════════════════════════════════════════════════════════════
+# APPLICATION FACTORY
+# ══════════════════════════════════════════════════════════════
+
+def create_app(config_object: type = Config) -> Flask:
+    """Cria e configura a instância do Flask (padrão application factory)."""
+    app = Flask(__name__)
+    app.config.from_object(config_object)
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+
+    app.register_blueprint(catalog_bp, url_prefix="/api/products")
+    app.register_blueprint(categories_bp, url_prefix="/api/categories")
+
+    @app.get("/api/health")
+    def health_check():
+        """Healthcheck simples, útil para monitoramento/deploy."""
+        return {"status": "ok", "service": "amo-cosmeticos-api"}, 200
+
+    @app.errorhandler(404)
+    def handle_404(_err):
+        return jsonify({"error": "not_found"}), 404
+
+    @app.errorhandler(500)
+    def handle_500(_err):
+        return jsonify({"error": "internal_server_error"}), 500
+
+    return app
+
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=True)
