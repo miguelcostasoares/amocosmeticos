@@ -742,6 +742,51 @@
     });
   }
 
+  /* ════════════════════════════════════════════
+     Barra de cupom — copia o código ao clicar
+     Mostra "Copiar" no hover e "Copiado!" ao copiar.
+     ════════════════════════════════════════════ */
+  function initCouponCopy() {
+    const btn = $('#couponBtn');
+    if (!btn) return;
+
+    const label = $('.coupon-btn-back-label', btn);
+    const codigo = btn.dataset.coupon || '';
+    let resetId = null;
+
+    async function copiar(texto) {
+      // caminho moderno; cai para o método antigo se indisponível
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(texto);
+        return;
+      }
+      const area = document.createElement('textarea');
+      area.value = texto;
+      area.setAttribute('readonly', '');
+      area.style.position = 'absolute';
+      area.style.left = '-9999px';
+      document.body.appendChild(area);
+      area.select();
+      document.execCommand('copy');
+      document.body.removeChild(area);
+    }
+
+    btn.addEventListener('click', async () => {
+      try {
+        await copiar(codigo);
+        btn.classList.add('is-copied');
+        if (label) label.textContent = 'Copiado!';
+        clearTimeout(resetId);
+        resetId = setTimeout(() => {
+          btn.classList.remove('is-copied');
+          if (label) label.textContent = 'Copiar';
+        }, 1800);
+      } catch (err) {
+        if (label) label.textContent = 'Erro ao copiar';
+      }
+    });
+  }
+
   /* ── bootstrap ── */
   function init() {
     initHero();
@@ -754,6 +799,7 @@
     initProductFav();
     initFavorites();
     initInstagram();
+    initCouponCopy();
   }
 
   if (document.readyState === 'loading') {

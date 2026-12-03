@@ -30,6 +30,9 @@
   --rose-soft: #e8bfc4;
   --rose-whisper: #faeef0;
   --gold: #c9a96e;
+  --gold-deep: #b89256;
+  --gold-light: #e0c88f;
+  --green-success: #3f8661;
 
   /* Ink */
   --ink: #2d2130;
@@ -65,7 +68,7 @@ body {
    ══════════════════════════════════════════════ */
 .nav {
   position: fixed;
-  top: 22px;
+  top: 104px; /* 46px cupom + 36px promo + 22px margem original */
   left: 50%;
   transform: translateX(-50%);
   z-index: 1000;
@@ -89,7 +92,7 @@ body {
 
 /* estado "rolou um pouco": navbar encolhe e ganha mais contraste */
 .nav.scrolled {
-  top: 12px;
+  top: 94px; /* 46px cupom + 36px promo + 12px margem scrolled */
   padding: 7px 26px;
   background: rgba(255, 255, 255, 0.90);
   box-shadow: 0 10px 44px rgba(45, 33, 48, 0.12);
@@ -1117,78 +1120,175 @@ body {
 /* ══════════════════════════════════════════════
    TRUST STRIP — marquee
    ══════════════════════════════════════════════ */
-.trust-strip {
-  position: relative;
-  background: linear-gradient(180deg, var(--white), var(--lilas-whisper));
-  padding: 15px 0;
-  overflow: hidden;
-  border-top: 1px solid var(--lilas-ghost);
-  border-bottom: 1px solid var(--lilas-ghost);
-}
-
-/* véus laterais: a fita "nasce" e "some" nas bordas */
-.trust-fade {
-  position: absolute;
-  top: 0; bottom: 0;
-  width: clamp(40px, 9vw, 130px);
-  z-index: 2;
-  pointer-events: none;
-}
-.trust-fade-l { left: 0;  background: linear-gradient(90deg,  var(--lilas-whisper), rgba(248,242,249,0)); }
-.trust-fade-r { right: 0; background: linear-gradient(270deg, var(--lilas-whisper), rgba(248,242,249,0)); }
-
-.trust-track {
-  display: flex;
-  width: max-content;
-  animation: trust-scroll 42s linear infinite;
-}
-.trust-strip:hover .trust-track { animation-play-state: paused; }
-
-.trust-group {
+/* ── Barra de cupom (topo, tom dourado — acima das promoções) ── */
+.coupon-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 1002;
+  height: 46px;
+  background: linear-gradient(90deg, var(--gold-deep), var(--gold) 50%, var(--gold-light));
   display: flex;
   align-items: center;
-  gap: 24px;
-  padding-right: 24px;   /* mantém o ritmo perfeito na emenda do loop */
+  justify-content: center;
+  gap: 14px;
+  padding: 0 16px;
 }
 
-.trust-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 11px;
-  white-space: nowrap;
+.coupon-bar-text {
   font-family: var(--sans);
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 400;
-  color: var(--ink-secondary);
+  color: var(--plum);
+  letter-spacing: 0.2px;
+  white-space: nowrap;
 }
-.trust-item b { font-weight: 600; color: var(--ink); }
+.coupon-bar-text b { font-weight: 600; }
 
-.trust-ico {
+/* botão/ticket do cupom — card que gira no hover (flip 3D) */
+.coupon-btn {
+  display: inline-block;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  perspective: 700px;              /* profundidade da rotação */
+  font-family: var(--sans);
+}
+.coupon-btn:focus-visible {
+  outline: 2px solid var(--plum);
+  outline-offset: 3px;
+  border-radius: var(--raio-full, 999px);
+}
+
+/* o elemento que realmente gira */
+.coupon-btn-inner {
+  position: relative;
+  display: block;
+  height: 29px;
+  transform-style: preserve-3d;
+  transition: transform 0.55s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.coupon-btn:hover .coupon-btn-inner,
+.coupon-btn:focus-visible .coupon-btn-inner {
+  transform: rotateX(180deg);
+}
+
+/* as duas faces do card */
+.coupon-btn-face {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 30px; height: 30px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--white);
-  border: 1px solid var(--lilas-ghost);
-  box-shadow: 0 2px 9px rgba(180,142,183,.12);
-  color: var(--lilas-deep);
-}
-.trust-ico svg { width: 15px; height: 15px; }
-
-.trust-sep {
-  width: 6px; height: 6px;
-  flex: none;
-  transform: rotate(45deg);
-  border-radius: 1.5px;
-  background: var(--lilas-light);
+  gap: 7px;
+  height: 29px;
+  padding: 0 15px;
+  border-radius: var(--raio-full, 999px);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  color: var(--white);
+  background: var(--plum);
+  white-space: nowrap;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transition: background 0.25s ease;
 }
 
-@keyframes trust-scroll {
-  from { transform: translateX(0); }
-  to   { transform: translateX(-50%); }
+/* a frente fica no fluxo (define a largura); o verso sobrepõe */
+.coupon-btn-back {
+  position: absolute;
+  inset: 0;
+  transform: rotateX(180deg);
+  background: var(--plum-soft);
 }
+
+.coupon-btn-ico {
+  width: 13px;
+  height: 13px;
+  flex: none;
+  opacity: 0.85;
+}
+
+/* estado "copiado" — pinta o verso de verde */
+.coupon-btn.is-copied .coupon-btn-back {
+  background: var(--green-success);
+}
+
+/* em telas estreitas, mantém só o botão do cupom */
+@media (max-width: 440px) {
+  .coupon-bar-text { display: none; }
+}
+
+/* ── Barra de promoções (topo fixo, animação vertical) ── */
+.promo-bar {
+  position: fixed;
+  top: 46px; /* abaixo da barra de cupom */
+  left: 0;
+  right: 0;
+  z-index: 1001;
+  height: 36px;
+  background: var(--plum);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: default;
+}
+
+.promo-track {
+  position: relative;
+  height: 36px;
+  display: flex;
+  flex-direction: column;
+  animation: promo-slide 9s ease-in-out infinite;
+}
+
+/* Pausa a animação quando o mouse está sobre a barra */
+.promo-bar:hover .promo-track {
+  animation-play-state: paused;
+}
+
+.promo-msg {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 36px;
+  flex: none;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.9);
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  padding: 0 16px;
+  user-select: text;
+}
+
+.promo-msg b {
+  font-weight: 600;
+  color: #fff;
+  margin: 0 3px;
+}
+
+/* ícone de linha discreto à esquerda de cada mensagem */
+.promo-ico {
+  width: 15px;
+  height: 15px;
+  margin-right: 8px;
+  flex: none;
+  color: var(--lilas-light);
+}
+
+/* Animação: cada mensagem fica ~2.5s visível, transiciona suave
+   4 passos: msg1 → msg2 → msg3 → msg1(clone) → reset invisível */
+@keyframes promo-slide {
+  0%, 26%   { transform: translateY(0); }
+  30%, 56%  { transform: translateY(-36px); }
+  60%, 86%  { transform: translateY(-72px); }
+  90%, 100% { transform: translateY(-108px); }
+}
+
 
 
 /* ══════════════════════════════════════════════
@@ -4623,7 +4723,7 @@ body {
 
 @media (max-width: 560px) {
   .nav {
-    top: 8px;
+    top: 90px; /* 46px cupom + 36px promo + 8px */
     width: calc(100% - 24px);
     padding: 12px 16px;
     border-radius: 26px;
@@ -4720,7 +4820,7 @@ body {
   [data-reveal],
   .hero-line > span { transition: none; }
 
-  .trust-track {
+  .promo-track {
     animation: none;
   }
 
