@@ -145,179 +145,139 @@
   }
 
   /* ════════════════════════════════════════════
-     3. CATEGORIAS — carrossel premium
-     Setas laterais, bolinhas sincronizadas, contador,
-     arrastar com o mouse, teclado e entrada escalonada.
+     3. TIPOS DE CABELO — painéis que se expandem
+     Abre o guia do tipo escolhido, preenche os
+     produtos indicados, liga o WhatsApp e o teste
+     rápido de duas perguntas.
      ════════════════════════════════════════════ */
-  function initCategories() {
-    const section  = $('.categories');
-    const grid     = $('#catGrid');
-    const prevBtn  = $('.cat-nav-prev');
-    const nextBtn  = $('.cat-nav-next');
-    const dotsWrap = $('#catDots');
-    const curEl    = $('#catCurrent');
-    const totEl    = $('#catTotal');
-    if (!section || !grid || !prevBtn || !nextBtn) return;
+  function initHairGuide() {
+    const stage = $('#hairStage');
+    if (!stage) return;
+    const panels = $$('.hair-panel', stage);
+    if (!panels.length) return;
 
-    const cards = $$('.cat-card', grid);
-    const total = cards.length;
-    if (!total) return;
+    fillHairPicks(panels);
+    wireHairWhatsapp(panels);
 
-    const pad   = (n) => String(n).padStart(2, '0');
-    const clamp = (n, min, max) => Math.min(Math.max(n, min), max);
-    const behavior = prefersReduced ? 'auto' : 'smooth';
-
-    /* ── entrada escalonada ── */
-    section.classList.add('is-armed');
-    if (prefersReduced || !('IntersectionObserver' in window)) {
-      section.classList.add('is-in');
-    } else {
-      const io = new IntersectionObserver((entries) => {
-        if (entries[0].isIntersecting) {
-          section.classList.add('is-in');
-          io.disconnect();
-        }
-      }, { threshold: 0.12, rootMargin: '0px 0px -10% 0px' });
-      io.observe(section);
-    }
-
-    /* ── medidas ── */
-    const padLeft  = () => parseFloat(getComputedStyle(grid).paddingLeft) || 0;
-    const padRight = () => parseFloat(getComputedStyle(grid).paddingRight) || 0;
-    const maxScroll = () => Math.max(grid.scrollWidth - grid.clientWidth, 0);
-
-    function getStep() {
-      if (cards.length > 1) return cards[1].offsetLeft - cards[0].offsetLeft;
-      return cards[0].getBoundingClientRect().width;
-    }
-
-    function goToIndex(i) {
-      const idx = clamp(i, 0, total - 1);
-      const left = Math.min(cards[idx].offsetLeft - padLeft(), maxScroll());
-      grid.scrollTo({ left: Math.max(left, 0), behavior });
-    }
-
-    /* ── bolinhas ── */
-    const dots = [];
-    if (dotsWrap) {
-      cards.forEach((card, i) => {
-        const nameEl = $('.cat-card-name', card);
-        const label  = nameEl ? nameEl.textContent.trim() : 'categoria ' + (i + 1);
-        const dot = document.createElement('button');
-        dot.type = 'button';
-        dot.className = 'cat-dot';
-        dot.setAttribute('role', 'tab');
-        dot.setAttribute('aria-label', 'Ir para ' + label);
-        dot.addEventListener('click', () => goToIndex(i));
-        dotsWrap.appendChild(dot);
-        dots.push(dot);
-      });
-    }
-    if (totEl) totEl.textContent = pad(total);
-
-    /* ── estado (setas, bolinhas, contador, cards fora da vista) ── */
-    let ticking = false;
-
-    function update() {
-      ticking = false;
-      const max = maxScroll();
-      const x = grid.scrollLeft;
-      const atStart = x <= 2;
-      const atEnd = x >= max - 2;
-
-      section.classList.toggle('is-static', max <= 2);
-      prevBtn.disabled = atStart;
-      nextBtn.disabled = atEnd;
-
-      let active = Math.round(x / (getStep() || 1));
-      if (atEnd) active = total - 1;
-      if (atStart) active = 0;
-      active = clamp(active, 0, total - 1);
-
-      const vr = grid.getBoundingClientRect();
-      const viewLeft  = vr.left + padLeft();
-      const viewRight = vr.right - padRight();
-
-      cards.forEach((card, i) => {
-        const r = card.getBoundingClientRect();
-        const overlap = Math.min(r.right, viewRight) - Math.max(r.left, viewLeft);
-        const visible = overlap / r.width > 0.6;
-        card.classList.toggle('is-out', !visible);
-        if (dots[i]) {
-          dots[i].classList.toggle('is-visible', visible && i !== active);
-          dots[i].classList.toggle('is-active', i === active);
-          dots[i].setAttribute('aria-selected', String(i === active));
-        }
-      });
-
-      if (curEl) curEl.textContent = pad(active + 1);
-    }
-
-    function requestUpdate() {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(update);
-    }
-
-    /* ── controles ── */
-    prevBtn.addEventListener('click', () => grid.scrollBy({ left: -getStep(), behavior }));
-    nextBtn.addEventListener('click', () => grid.scrollBy({ left:  getStep(), behavior }));
-
-    grid.addEventListener('scroll', requestUpdate, { passive: true });
-    window.addEventListener('resize', requestUpdate);
-    if ('ResizeObserver' in window) new ResizeObserver(requestUpdate).observe(grid);
-
-    grid.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight') { e.preventDefault(); grid.scrollBy({ left:  getStep(), behavior }); }
-      if (e.key === 'ArrowLeft')  { e.preventDefault(); grid.scrollBy({ left: -getStep(), behavior }); }
+    panels.forEach((panel) => {
+      const btn = $('.hair-toggle', panel);
+      btn.addEventListener('click', () => openHairPanel(panels, panel));
+      btn.addEventListener('keydown', (e) => moveHairFocus(e, panels, panel));
     });
 
-    /* ── arrastar com o mouse (toque usa a rolagem nativa) ── */
-    let down = false, moved = false;
-    let startX = 0, startLeft = 0, lastX = 0, lastT = 0, vx = 0;
+    initHairQuiz(panels);
+  }
 
-    grid.addEventListener('dragstart', (e) => e.preventDefault());
-
-    grid.addEventListener('pointerdown', (e) => {
-      if (e.pointerType !== 'mouse' || e.button !== 0) return;
-      down = true;
-      moved = false;
-      startX = lastX = e.clientX;
-      startLeft = grid.scrollLeft;
-      lastT = performance.now();
-      vx = 0;
+  /* abre um painel e fecha os demais */
+  function openHairPanel(panels, target) {
+    if (target.classList.contains('is-active')) return;
+    panels.forEach((panel) => {
+      const wasOpen = panel.classList.contains('is-active');
+      const open = panel === target;
+      panel.classList.toggle('is-active', open);
+      panel.classList.remove('is-just-opened', 'is-just-closed');
+      if (open) panel.classList.add('is-just-opened');
+      if (wasOpen && !open) panel.classList.add('is-just-closed');
+      $('.hair-toggle', panel).setAttribute('aria-expanded', String(open));
     });
+  }
 
-    window.addEventListener('pointermove', (e) => {
-      if (!down) return;
-      const dx = e.clientX - startX;
-      if (!moved && Math.abs(dx) > 6) {
-        moved = true;
-        grid.classList.add('is-dragging');
+  /* setas do teclado passam de um tipo para o outro */
+  function moveHairFocus(e, panels, panel) {
+    const keys = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+    if (!(e.key in keys)) return;
+    e.preventDefault();
+    const i = (panels.indexOf(panel) + keys[e.key] + panels.length) % panels.length;
+    $('.hair-toggle', panels[i]).focus();
+  }
+
+  /* produtos indicados: lê os ids do HTML e busca em produtos.js */
+  function fillHairPicks(panels) {
+    const A = window.Amo;
+    const all = window.AMO_PRODUCTS;
+    if (!A || !Array.isArray(all)) return;
+
+    panels.forEach((panel) => {
+      const box = $('.hair-picks', panel);
+      const list = box && $('.hair-picks-list', box);
+      if (!list) return;
+      const ids = (box.dataset.products || '').split(',').map((s) => s.trim());
+      const items = ids.map((id) => all.find((p) => p.id === id)).filter(Boolean);
+      if (!items.length) return;
+      list.innerHTML = items.map(hairPickHTML).join('');
+      box.hidden = false;
+    });
+  }
+
+  function hairPickHTML(p) {
+    const A = window.Amo;
+    return `
+      <li>
+        <a class="hair-pick" href="${A.url(p)}">
+          <img src="${A.esc(p.img)}" alt="${A.esc(p.name)}" loading="lazy" width="52" height="52">
+          <span>
+            <span class="hair-pick-name">${A.esc(p.name)}</span>
+            <span class="hair-pick-price">${A.BRL(p.price)}</span>
+          </span>
+        </a>
+      </li>`;
+  }
+
+  /* link do WhatsApp já com o tipo de cabelo na mensagem */
+  function wireHairWhatsapp(panels) {
+    const number = window.Amo && window.Amo.WHATSAPP;
+    panels.forEach((panel) => {
+      const link = $('[data-hair-wa]', panel);
+      if (!link) return;
+      if (!number) { link.remove(); return; }
+      const tipo = panel.dataset.hairName.toLowerCase();
+      const msg = encodeURIComponent(`Olá! Meu cabelo é ${tipo} e quero ajuda para escolher os produtos.`);
+      link.href = `https://wa.me/${number}?text=${msg}`;
+    });
+  }
+
+  /* teste rápido: duas perguntas que abrem o painel certo */
+  function initHairQuiz(panels) {
+    const quiz = $('#hairQuiz');
+    if (!quiz) return;
+    const steps = $$('.hair-quiz-step', quiz);
+    const resultEl = $('.hair-quiz-result', quiz);
+
+    function showStep(name) {
+      steps.forEach((step) => {
+        const on = step.dataset.quizStep === name;
+        step.hidden = !on;
+        step.classList.toggle('is-current', on);
+      });
+    }
+
+    function showResult(slug) {
+      const panel = panels.find((p) => p.dataset.hair === slug);
+      if (!panel) return;
+      resultEl.textContent = panel.dataset.hairName;
+      showStep('result');
+      $('.hair-quiz-reset', quiz).focus({ preventScroll: true });
+      openHairPanel(panels, panel);
+      panel.scrollIntoView({ behavior: prefersReduced ? 'auto' : 'smooth', block: 'center' });
+    }
+
+    quiz.addEventListener('click', (e) => {
+      const opt = e.target.closest('[data-quiz-go]');
+      if (opt) {
+        const go = opt.dataset.quizGo;
+        if (/^\d+$/.test(go)) {
+          showStep(go);
+          $('.hair-quiz-opt', steps.find((s) => s.dataset.quizStep === go)).focus();
+        } else {
+          showResult(go);
+        }
+        return;
       }
-      if (!moved) return;
-      const now = performance.now();
-      vx = (e.clientX - lastX) / Math.max(now - lastT, 1);
-      lastX = e.clientX;
-      lastT = now;
-      grid.scrollLeft = startLeft - dx;
+      if (e.target.closest('.hair-quiz-reset')) {
+        showStep('1');
+        $('.hair-quiz-opt', quiz).focus();
+      }
     });
-
-    window.addEventListener('pointerup', () => {
-      if (!down) return;
-      down = false;
-      if (!moved) return;
-      grid.classList.remove('is-dragging');
-      goToIndex(Math.round((grid.scrollLeft - vx * 220) / (getStep() || 1)));
-      setTimeout(() => { moved = false; }, 60);
-    });
-
-    // evita abrir o link ao soltar depois de arrastar
-    grid.addEventListener('click', (e) => {
-      if (moved) { e.preventDefault(); e.stopPropagation(); }
-    }, true);
-
-    update();
   }
 
   /* ════════════════════════════════════════════
@@ -790,7 +750,7 @@
   function init() {
     initHero();
     initNav();
-    initCategories();
+    initHairGuide();
     initHeroDeck();
     initBrandStory();
     initWeekCountdown();

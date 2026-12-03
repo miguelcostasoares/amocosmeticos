@@ -91,91 +91,186 @@
 </section>
 
 
-<!-- CATEGORIAS -->
-<section class="categories" id="categorias" aria-labelledby="catTitle">
-  <div class="categories-intro">
-    <span class="categories-eyebrow" data-cat-reveal>Categorias</span>
-    <h2 class="section-title" id="catTitle" data-cat-reveal style="--i:1">Seu cabelo merece<br>esse <i>carinho</i></h2>
-    <p class="categories-sub" data-cat-reveal style="--i:2">Shampoos, óleos, perfumes e kits escolhidos com todo cuidado para deixar seus fios macios, brilhantes e perfumados todos os dias.</p>
-  </div>
-
-  <div class="cat-carousel">
-    <button class="cat-nav cat-nav-prev" type="button" aria-label="Categoria anterior">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M15 6 9 12l6 6"/></svg>
-    </button>
-
-    <div class="cat-grid" id="catGrid" tabindex="0" role="group" aria-roledescription="carrossel" aria-label="Categorias de produtos">
-      <a href="#" class="cat-card cat-1" data-cat-reveal style="--i:3" draggable="false">
-        <div class="cat-card-media">
-          <img src="assets/produtos/shampoo-belkit.jpeg" alt="Shampoo" class="cat-card-img" loading="lazy" draggable="false">
-          <div class="cat-card-overlay"></div>
-          <div class="cat-card-info">
-            <span class="cat-card-text">
-              <span class="cat-card-name">Shampoos</span>
-              <span class="cat-card-count">18 produtos</span>
-            </span>
-            <span class="cat-card-arrow" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17 17 7M9 7h8v8"/></svg>
-            </span>
-          </div>
-        </div>
-      </a>
-      <a href="#" class="cat-card cat-2" data-cat-reveal style="--i:4" draggable="false">
-        <div class="cat-card-media">
-          <img src="assets/produtos/oleos-newhair.jpeg" alt="Óleos" class="cat-card-img" loading="lazy" draggable="false">
-          <div class="cat-card-overlay"></div>
-          <div class="cat-card-info">
-            <span class="cat-card-text">
-              <span class="cat-card-name">Óleos</span>
-              <span class="cat-card-count">12 produtos</span>
-            </span>
-            <span class="cat-card-arrow" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17 17 7M9 7h8v8"/></svg>
-            </span>
-          </div>
-        </div>
-      </a>
-      <a href="#" class="cat-card cat-3" data-cat-reveal style="--i:5" draggable="false">
-        <div class="cat-card-media">
-          <img src="assets/produtos/perfume-capilar.jpeg" alt="Perfume Capilar" class="cat-card-img" loading="lazy" draggable="false">
-          <div class="cat-card-overlay"></div>
-          <div class="cat-card-info">
-            <span class="cat-card-text">
-              <span class="cat-card-name">Perfumes</span>
-              <span class="cat-card-count">9 produtos</span>
-            </span>
-            <span class="cat-card-arrow" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17 17 7M9 7h8v8"/></svg>
-            </span>
-          </div>
-        </div>
-      </a>
-      <a href="#" class="cat-card cat-4" data-cat-reveal style="--i:6" draggable="false">
-        <div class="cat-card-media">
-          <img src="assets/produtos/kit-newhair.jpeg" alt="Kits" class="cat-card-img" loading="lazy" draggable="false">
-          <div class="cat-card-overlay"></div>
-          <div class="cat-card-info">
-            <span class="cat-card-text">
-              <span class="cat-card-name">Kits</span>
-              <span class="cat-card-count">24 produtos</span>
-            </span>
-            <span class="cat-card-arrow" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 17 17 7M9 7h8v8"/></svg>
-            </span>
-          </div>
-        </div>
-      </a>
+<!-- TIPOS DE CABELO (substitui as antigas "Categorias") -->
+<section class="hair" id="categorias" aria-labelledby="hairTitle">
+  <div class="hair-head">
+    <div class="hair-intro">
+      <h2 class="hair-title" id="hairTitle">Qual é o seu tipo de cabelo?</h2>
+      <p class="hair-sub">Escolha o seu e veja como reconhecer, que cronograma seguir e por quais produtos começar.</p>
     </div>
 
-    <button class="cat-nav cat-nav-next" type="button" aria-label="Próxima categoria">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="m9 6 6 6-6 6"/></svg>
-    </button>
+    <!-- Teste rápido: duas perguntas e o guia certo abre sozinho -->
+    <div class="hair-quiz" id="hairQuiz">
+      <p class="hair-quiz-title">Não sabe qual é o seu?</p>
+
+      <div class="hair-quiz-step is-current" data-quiz-step="1">
+        <p class="hair-quiz-q" id="hairQ1">Já fez progressiva, alisamento, coloração ou descoloração?</p>
+        <div class="hair-quiz-opts" role="group" aria-labelledby="hairQ1">
+          <button class="hair-quiz-opt" type="button" data-quiz-go="quimicamente-tratado">Sim</button>
+          <button class="hair-quiz-opt" type="button" data-quiz-go="2">Não, é natural</button>
+        </div>
+      </div>
+
+      <div class="hair-quiz-step" data-quiz-step="2" hidden>
+        <p class="hair-quiz-q" id="hairQ2">Depois de secar sozinho, sem escova, seu cabelo fica…</p>
+        <div class="hair-quiz-opts" role="group" aria-labelledby="hairQ2">
+          <button class="hair-quiz-opt" type="button" data-quiz-go="liso">Reto</button>
+          <button class="hair-quiz-opt" type="button" data-quiz-go="cacheado">Com ondas ou cachos</button>
+        </div>
+      </div>
+
+      <div class="hair-quiz-step" data-quiz-step="result" hidden>
+        <p class="hair-quiz-q" role="status">Seu tipo é <b class="hair-quiz-result"></b>. Abrimos o guia para você.</p>
+        <button class="hair-quiz-reset" type="button">Refazer o teste</button>
+      </div>
+    </div>
   </div>
 
-  <div class="cat-controls" data-cat-reveal style="--i:7">
-    <span class="cat-count cat-count-cur" id="catCurrent" aria-hidden="true">01</span>
-    <div class="cat-dots" id="catDots" role="tablist" aria-label="Escolher categoria"></div>
-    <span class="cat-count" id="catTotal" aria-hidden="true">04</span>
+  <div class="hair-stage" id="hairStage">
+    <!-- ── CACHEADO ── -->
+    <article class="hair-panel is-active" data-hair="cacheado" data-hair-name="Cacheado">
+      <button class="hair-toggle" type="button" id="hair-cacheado-btn" aria-expanded="true" aria-controls="hair-cacheado-body">
+        <svg class="hair-strand" aria-hidden="true" focusable="false"><use href="#i-strand-coil"/></svg>
+        <span class="hair-toggle-name">Cacheado</span>
+        <span class="hair-toggle-hint" aria-hidden="true">Ver guia</span>
+      </button>
+
+      <div class="hair-media">
+        <!-- ►► FOTO: troque o arquivo em assets/modelos/cabelo-cacheado.webp ◄◄ -->
+        <img src="assets/modelos/cabelo-cacheado.webp" alt="Modelo com cabelo cacheado e volumoso" class="hair-img" loading="lazy" width="800" height="1000">
+      </div>
+
+      <div class="hair-body" id="hair-cacheado-body" role="region" aria-labelledby="hair-cacheado-btn">
+        <div class="hair-body-inner">
+          <h3 class="hair-name">Cacheado</h3>
+          <p class="hair-lead">Cachos pedem água, nutrição e produtos leves que definem sem tirar o movimento.</p>
+
+          <h4 class="hair-label">Você se reconhece se</h4>
+          <ul class="hair-traits">
+            <li>Seca sozinho formando cachos ou ondas marcadas</li>
+            <li>As pontas ressecam com facilidade</li>
+            <li>Ganha frizz em dias úmidos</li>
+          </ul>
+
+          <h4 class="hair-label">Cronograma capilar de 4 semanas</h4>
+          <ol class="hair-plan">
+            <li class="hair-week hair-week--h"><span class="hair-week-n">Semana 1</span><span class="hair-week-step">Hidratação</span></li>
+            <li class="hair-week hair-week--n"><span class="hair-week-n">Semana 2</span><span class="hair-week-step">Nutrição</span></li>
+            <li class="hair-week hair-week--h"><span class="hair-week-n">Semana 3</span><span class="hair-week-step">Hidratação</span></li>
+            <li class="hair-week hair-week--r"><span class="hair-week-n">Semana 4</span><span class="hair-week-step">Reconstrução</span></li>
+          </ol>
+
+          <!-- produtos indicados: ids de js/produtos.js (preenchido pelo script.js) -->
+          <div class="hair-picks" data-products="oleo-noturno,kit-newhair" hidden>
+            <h4 class="hair-label">Comece por aqui</h4>
+            <ul class="hair-picks-list"></ul>
+          </div>
+
+          <div class="hair-actions">
+            <a class="hair-cta" href="/catalogo.html">Ver catálogo completo</a>
+            <a class="hair-help" href="#" data-hair-wa target="_blank" rel="noopener">
+              <svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg>Tirar dúvida no WhatsApp
+            </a>
+          </div>
+        </div>
+      </div>
+    </article>
+    <!-- ── LISO ── -->
+    <article class="hair-panel" data-hair="liso" data-hair-name="Liso">
+      <button class="hair-toggle" type="button" id="hair-liso-btn" aria-expanded="false" aria-controls="hair-liso-body">
+        <svg class="hair-strand" aria-hidden="true" focusable="false"><use href="#i-strand-straight"/></svg>
+        <span class="hair-toggle-name">Liso</span>
+        <span class="hair-toggle-hint" aria-hidden="true">Ver guia</span>
+      </button>
+
+      <div class="hair-media">
+        <!-- ►► FOTO: troque o arquivo em assets/modelos/cabelo-liso.webp ◄◄ -->
+        <img src="assets/modelos/cabelo-liso.webp" alt="Modelo com cabelo liso, longo e brilhante" class="hair-img" loading="lazy" width="800" height="1000">
+      </div>
+
+      <div class="hair-body" id="hair-liso-body" role="region" aria-labelledby="hair-liso-btn">
+        <div class="hair-body-inner">
+          <h3 class="hair-name">Liso</h3>
+          <p class="hair-lead">Fios lisos pedem leveza: limpeza equilibrada, brilho e nada que pese na raiz.</p>
+
+          <h4 class="hair-label">Você se reconhece se</h4>
+          <ul class="hair-traits">
+            <li>Seca reto, sem ondas</li>
+            <li>A raiz fica oleosa mais rápido</li>
+            <li>Perde o volume com produtos pesados</li>
+          </ul>
+
+          <h4 class="hair-label">Cronograma capilar de 4 semanas</h4>
+          <ol class="hair-plan">
+            <li class="hair-week hair-week--h"><span class="hair-week-n">Semana 1</span><span class="hair-week-step">Hidratação</span></li>
+            <li class="hair-week hair-week--r"><span class="hair-week-n">Semana 2</span><span class="hair-week-step">Reconstrução</span></li>
+            <li class="hair-week hair-week--h"><span class="hair-week-n">Semana 3</span><span class="hair-week-step">Hidratação</span></li>
+            <li class="hair-week hair-week--n"><span class="hair-week-n">Semana 4</span><span class="hair-week-step">Nutrição</span></li>
+          </ol>
+
+          <!-- produtos indicados: ids de js/produtos.js (preenchido pelo script.js) -->
+          <div class="hair-picks" data-products="perfume-encanto,oleo-noturno" hidden>
+            <h4 class="hair-label">Comece por aqui</h4>
+            <ul class="hair-picks-list"></ul>
+          </div>
+
+          <div class="hair-actions">
+            <a class="hair-cta" href="/catalogo.html">Ver catálogo completo</a>
+            <a class="hair-help" href="#" data-hair-wa target="_blank" rel="noopener">
+              <svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg>Tirar dúvida no WhatsApp
+            </a>
+          </div>
+        </div>
+      </div>
+    </article>
+    <!-- ── QUIMICAMENTE TRATADO ── -->
+    <article class="hair-panel" data-hair="quimicamente-tratado" data-hair-name="Quimicamente tratado">
+      <button class="hair-toggle" type="button" id="hair-quimicamente-tratado-btn" aria-expanded="false" aria-controls="hair-quimicamente-tratado-body">
+        <svg class="hair-strand" aria-hidden="true" focusable="false"><use href="#i-strand-treated"/></svg>
+        <span class="hair-toggle-name">Quimicamente tratado</span>
+        <span class="hair-toggle-hint" aria-hidden="true">Ver guia</span>
+      </button>
+
+      <div class="hair-media">
+        <!-- ►► FOTO: troque o arquivo em assets/modelos/cabelo-quimicamente-tratado.webp ◄◄ -->
+        <img src="assets/modelos/cabelo-quimicamente-tratado.webp" alt="Modelo com cabelo longo, com coloração e mechas" class="hair-img" loading="lazy" width="800" height="1000">
+      </div>
+
+      <div class="hair-body" id="hair-quimicamente-tratado-body" role="region" aria-labelledby="hair-quimicamente-tratado-btn">
+        <div class="hair-body-inner">
+          <h3 class="hair-name">Quimicamente tratado</h3>
+          <p class="hair-lead">Progressiva, coloração e descoloração mudam a estrutura do fio. Ele precisa repor massa e força.</p>
+
+          <h4 class="hair-label">Você se reconhece se</h4>
+          <ul class="hair-traits">
+            <li>Já fez alisamento, coloração ou descoloração</li>
+            <li>O fio estica ou quebra quando está molhado</li>
+            <li>As pontas ficam porosas e sem brilho</li>
+          </ul>
+
+          <h4 class="hair-label">Cronograma capilar de 4 semanas</h4>
+          <ol class="hair-plan">
+            <li class="hair-week hair-week--h"><span class="hair-week-n">Semana 1</span><span class="hair-week-step">Hidratação</span></li>
+            <li class="hair-week hair-week--r"><span class="hair-week-n">Semana 2</span><span class="hair-week-step">Reconstrução</span></li>
+            <li class="hair-week hair-week--n"><span class="hair-week-n">Semana 3</span><span class="hair-week-step">Nutrição</span></li>
+            <li class="hair-week hair-week--r"><span class="hair-week-n">Semana 4</span><span class="hair-week-step">Reconstrução</span></li>
+          </ol>
+
+          <!-- produtos indicados: ids de js/produtos.js (preenchido pelo script.js) -->
+          <div class="hair-picks" data-products="kit-newhair,oleo-noturno" hidden>
+            <h4 class="hair-label">Comece por aqui</h4>
+            <ul class="hair-picks-list"></ul>
+          </div>
+
+          <div class="hair-actions">
+            <a class="hair-cta" href="/catalogo.html">Ver catálogo completo</a>
+            <a class="hair-help" href="#" data-hair-wa target="_blank" rel="noopener">
+              <svg class="ico" aria-hidden="true"><use href="#i-wa"/></svg>Tirar dúvida no WhatsApp
+            </a>
+          </div>
+        </div>
+      </div>
+    </article>
   </div>
 </section>
 
@@ -194,6 +289,15 @@
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
     <symbol id="i-wa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#25D366"/><path fill="#fff" transform="translate(5.04 5.04) scale(.58)" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></symbol>
+    <!-- fios desenhados dos tipos de cabelo -->
+    <linearGradient id="g-strand-treated" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" style="stop-color: var(--white)"/>
+      <stop offset="0.5" style="stop-color: var(--white)"/>
+      <stop offset="1" style="stop-color: var(--gold-light)"/>
+    </linearGradient>
+    <symbol id="i-strand-coil" viewBox="0 0 24 100"><path pathLength="1" d="M18.0 6.0 17.8 5.6 17.2 5.3 16.2 5.1 14.9 5.1 13.4 5.4 11.9 5.9 10.3 6.8 8.8 8.0 7.6 9.4 6.7 11.0 6.1 12.7 6.0 14.5 6.3 16.3 7.0 18.0 8.0 19.5 9.3 20.8 10.8 21.9 12.4 22.6 14.0 23.1 15.4 23.3 16.6 23.2 17.4 23.0 17.9 22.6 18.0 22.2 17.6 21.8 16.9 21.5 15.8 21.4 14.4 21.5 12.9 21.9 11.3 22.6 9.7 23.5 8.4 24.8 7.2 26.3 6.4 27.9 6.0 29.7 6.1 31.5 6.5 33.2 7.3 34.9 8.5 36.4 9.9 37.6 11.4 38.5 13.0 39.2 14.5 39.5 15.9 39.6 16.9 39.5 17.7 39.2 18.0 38.8 17.9 38.4 17.4 38.0 16.5 37.8 15.3 37.7 13.9 37.9 12.3 38.4 10.7 39.2 9.2 40.3 7.9 41.6 6.9 43.2 6.3 44.9 6.0 46.7 6.2 48.5 6.8 50.2 7.7 51.8 9.0 53.2 10.4 54.3 12.0 55.1 13.6 55.7 15.0 55.9 16.3 55.9 17.2 55.7 17.8 55.4 18.0 55.0 17.7 54.6 17.1 54.2 16.1 54.1 14.8 54.1 13.3 54.4 11.7 55.0 10.1 55.9 8.7 57.1 7.5 58.5 6.6 60.1 6.1 61.9 6.0 63.7 6.3 65.5 7.1 67.1 8.1 68.6 9.5 69.9 11.0 71.0 12.6 71.7 14.1 72.1 15.5 72.3 16.7 72.2 17.5 72.0 17.9 71.6 18.0 71.2 17.6 70.8 16.8 70.5 15.6 70.4 14.3 70.5 12.7 70.9 11.1 71.7 9.6 72.6 8.2 73.9 7.1 75.4 6.4 77.1 6.0 78.9 6.1 80.7 6.6 82.4 7.4 84.0 8.6 85.5 10.0 86.7 11.6 87.6 13.2 88.2 14.7 88.6 16.0 88.6 17.0 88.5 17.7 88.2 18.0 87.8 17.9 87.3 17.3 87.0 16.4 86.8 15.2 86.8 13.7 87.0 12.1 87.5 10.6 88.3 9.1 89.4 7.8 90.8 6.8 92.3 6.2 94.1 6.0 95.8"/></symbol>
+    <symbol id="i-strand-straight" viewBox="0 0 24 100"><path pathLength="1" d="M12 4 C12.6 30 11.4 62 12 96"/></symbol>
+    <symbol id="i-strand-treated" viewBox="0 0 24 100"><path pathLength="1" stroke="url(#g-strand-treated)" d="M12 4 C12.8 28 11.2 52 12 70 C12.6 82 13.6 90 15 96"/></symbol>
   </defs>
 </svg>
 
