@@ -165,6 +165,12 @@
       btn.addEventListener('keydown', (e) => moveHairFocus(e, panels, panel));
     });
 
+    /* setas de navegação fora dos cards */
+    const prevBtn = $('[data-hair-prev]');
+    const nextBtn = $('[data-hair-next]');
+    if (prevBtn) prevBtn.addEventListener('click', () => stepHairPanel(panels, -1));
+    if (nextBtn) nextBtn.addEventListener('click', () => stepHairPanel(panels, 1));
+
     initHairQuiz(panels);
   }
 
@@ -180,6 +186,13 @@
       if (wasOpen && !open) panel.classList.add('is-just-closed');
       $('.hair-toggle', panel).setAttribute('aria-expanded', String(open));
     });
+  }
+
+  /* avança ou volta um painel pelas setas externas */
+  function stepHairPanel(panels, dir) {
+    const current = panels.findIndex((p) => p.classList.contains('is-active'));
+    const next = (current + dir + panels.length) % panels.length;
+    openHairPanel(panels, panels[next]);
   }
 
   /* setas do teclado passam de um tipo para o outro */
