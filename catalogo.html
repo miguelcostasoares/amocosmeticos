@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Catálogo — Amo Cosméticos</title>
-<meta name="description" content="Explore o catálogo completo da Amo Cosméticos: shampoos, óleos, perfumes capilares, máscaras e kits selecionados com carinho.">
+<meta name="description" content="Catálogo da Amo Cosméticos: linha capilar, linha corporal, acessórios e combos. Encontre produtos por necessidade, como cabelos ressecados, frizz e transição capilar.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300;1,9..40,400&display=swap" rel="stylesheet">
@@ -82,75 +82,94 @@
 
 <main class="catalog-page">
 
-  <!-- CABEÇALHO -->
+  <!-- CABEÇALHO: trilha, título e texto mudam conforme a linha/categoria escolhida (catalogo.js) -->
   <header class="catalog-hero">
-    <nav class="catalog-crumbs" aria-label="Você está em">
-      <a href="/index.html">Início</a> / <span>Catálogo</span>
+    <nav class="catalog-crumbs" id="catalogCrumbs" aria-label="Você está em">
+      <a href="/index.html">Início</a><span class="crumb-sep" aria-hidden="true">/</span><span aria-current="page">Catálogo</span>
     </nav>
-    <span class="catalog-eyebrow">
-      <svg viewBox="0 0 24 24"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg>
-      Nossa curadoria
-    </span>
-    <h1 class="catalog-title">Tudo que seu cabelo <i>ama</i></h1>
-    <p class="catalog-sub">Shampoos, óleos, perfumes, máscaras e kits escolhidos item a item — marcas originais, preço justo e aquele carinho de sempre.</p>
+    <h1 class="catalog-title" id="catalogTitle">Catálogo</h1>
+    <p class="catalog-sub" id="catalogSub">Cabelo, corpo e acessórios escolhidos item a item, de marcas originais. Navegue por linha ou filtre pelo que seu cabelo precisa.</p>
   </header>
 
-  <div class="catalog-wrap">
+  <!-- LINHAS: os quatro arcos levam direto para cada linha -->
+  <nav class="lines" aria-label="Linhas de produtos">
+    <ul class="lines-list" id="linesList"></ul>
+  </nav>
 
-    <!-- SIDEBAR DE FILTROS -->
+  <div class="catalog-wrap" id="catalogo">
+
+    <!-- SIDEBAR DE FILTROS (vira gaveta no mobile) -->
     <aside class="catalog-aside" id="catalogAside" aria-label="Filtros">
       <div class="catalog-aside-head">
         <h2>Filtros</h2>
-        <button class="catalog-aside-close" id="catalogAsideClose" aria-label="Fechar filtros">
-          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        <button class="catalog-aside-close" id="catalogAsideClose" type="button" aria-label="Fechar filtros">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
         </button>
       </div>
 
       <div class="filter-group">
-        <h3>Categorias</h3>
-        <div class="filter-cats" id="filterCats"></div>
+        <h3><button class="filter-head" type="button" aria-expanded="true" aria-controls="fgLinhas">Linhas e categorias<svg class="filter-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+        <div class="filter-body" id="fgLinhas"><div class="filter-body-inner">
+          <ul class="filter-tree" id="filterTree"></ul>
+        </div></div>
       </div>
 
       <div class="filter-group">
-        <h3>Preço até</h3>
-        <div class="filter-price-vals">
-          <span id="filterPriceMinLabel">R$0,00</span>
-          <span id="filterPriceMaxLabel">R$0,00</span>
-        </div>
-        <div class="filter-range">
-          <span class="filter-range-track"></span>
-          <span class="filter-range-fill" id="filterRangeFill"></span>
-          <input type="range" id="filterPrice" min="0" max="200" step="5" value="200" aria-label="Preço máximo">
-        </div>
+        <h3><button class="filter-head" type="button" aria-expanded="true" aria-controls="fgNecessidade">Por necessidade<svg class="filter-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+        <div class="filter-body" id="fgNecessidade"><div class="filter-body-inner">
+          <ul class="filter-needs" id="filterNeeds"></ul>
+        </div></div>
       </div>
 
       <div class="filter-group">
-        <h3>Ofertas</h3>
+        <h3><button class="filter-head" type="button" aria-expanded="true" aria-controls="fgMarcas">Marcas<svg class="filter-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+        <div class="filter-body" id="fgMarcas"><div class="filter-body-inner">
+          <ul class="filter-brands" id="filterBrands"></ul>
+        </div></div>
+      </div>
+
+      <div class="filter-group">
+        <h3><button class="filter-head" type="button" id="priceLabel" aria-expanded="true" aria-controls="fgPreco">Preço até<svg class="filter-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h3>
+        <div class="filter-body" id="fgPreco"><div class="filter-body-inner">
+          <div class="filter-price-vals">
+            <span id="filterPriceMinLabel">R$0,00</span>
+            <span id="filterPriceMaxLabel">R$0,00</span>
+          </div>
+          <div class="filter-range">
+            <span class="filter-range-track"></span>
+            <span class="filter-range-fill" id="filterRangeFill"></span>
+            <input type="range" id="filterPrice" min="0" max="200" step="5" value="200" aria-labelledby="priceLabel">
+          </div>
+        </div></div>
+      </div>
+
+      <div class="filter-group">
         <label class="filter-toggle">
           <input type="checkbox" id="filterSale">
-          <span class="filter-switch"></span>
-          Mostrar só produtos em oferta
+          <span class="filter-switch" aria-hidden="true"></span>
+          Só produtos em oferta
         </label>
       </div>
 
-      <div class="filter-group">
+      <div class="filter-group filter-group--actions">
         <button class="filter-clear" id="filterClear" type="button">Limpar filtros</button>
+        <button class="filter-apply" id="filterApply" type="button">Ver produtos</button>
       </div>
     </aside>
     <div class="catalog-aside-overlay" id="catalogAsideOverlay"></div>
 
     <!-- CONTEÚDO -->
-    <section>
+    <section class="catalog-main" aria-labelledby="catalogTitle">
       <div class="catalog-toolbar">
-        <p class="catalog-count" id="catalogCount"></p>
+        <p class="catalog-count" id="catalogCount" aria-live="polite"></p>
         <div class="catalog-tools">
-          <button class="catalog-filter-btn" id="catalogFilterBtn" type="button">
-            <svg viewBox="0 0 24 24"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
-            Filtros
+          <button class="catalog-filter-btn" id="catalogFilterBtn" type="button" aria-controls="catalogAside" aria-expanded="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+            Filtros<span class="catalog-filter-n" id="catalogFilterN" hidden></span>
           </button>
           <div class="catalog-search">
-            <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input type="search" id="catalogSearch" placeholder="Buscar produto..." aria-label="Buscar produto">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input type="search" id="catalogSearch" placeholder="Buscar no catálogo" aria-label="Buscar no catálogo">
           </div>
           <div class="catalog-sort">
             <select id="catalogSort" aria-label="Ordenar por">
@@ -164,16 +183,24 @@
         </div>
       </div>
 
+      <!-- subcategorias da linha escolhida -->
+      <div class="subcats" id="subcats" role="group" aria-label="Categorias da linha" hidden></div>
+
+      <!-- filtros ativos, removíveis um a um -->
+      <ul class="active-filters" id="activeFilters" aria-label="Filtros ativos" hidden></ul>
+
       <div class="prod-grid catalog-grid" id="catalogGrid"></div>
 
-      <div class="catalog-empty">
-        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-        <h3>Nenhum produto encontrado</h3>
-        <p>Tente ajustar os filtros ou buscar por outro termo.</p>
+      <!-- vazio: categoria ainda sem produtos OU filtros sem resultado (texto montado no catalogo.js) -->
+      <div class="catalog-empty" id="catalogEmpty" hidden>
+        <svg class="catalog-empty-ico" viewBox="0 0 48 60" aria-hidden="true"><path d="M4 58V24a20 20 0 0 1 40 0v34z"/><path d="M24 22v14M17 29h14"/></svg>
+        <h3 id="catalogEmptyTitle"></h3>
+        <p id="catalogEmptyText"></p>
+        <div class="catalog-empty-actions" id="catalogEmptyActions"></div>
       </div>
 
-      <div class="catalog-more" id="catalogMore">
-        <button id="catalogMoreBtn" type="button">Carregar mais produtos</button>
+      <div class="catalog-more" id="catalogMore" hidden>
+        <button id="catalogMoreBtn" type="button">Mostrar mais produtos</button>
       </div>
     </section>
 
@@ -212,7 +239,8 @@
           <li><a href="/catalogo.html">Todos os produtos</a></li>
           <li><a href="/catalogo.html?ofertas=1">Ofertas</a></li>
           <li><a href="/catalogo.html">Lançamentos</a></li>
-          <li><a href="/catalogo.html?cat=Kits">Kits e combos</a></li>
+          <li><a href="/catalogo.html?cat=Kits">Kits</a></li>
+          <li><a href="/catalogo.html?linha=combos">Combos</a></li>
         </ul>
       </nav>
 

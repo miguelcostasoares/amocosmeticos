@@ -8,7 +8,9 @@
    Campos de cada produto:
      id        identificador único (vira o endereço: produto.html?id=...)
      name      nome           brand   marca
-     cat       Shampoos | Condicionadores | Óleos | Perfumes | Máscaras | Kits
+     line      linha (id em LINES: capilar | corporal | acessorios | combos)
+     cat       subcategoria (um dos nomes em LINES[].subs)
+     needs     necessidades atendidas (ids em NEEDS)
      price     preço atual    old     preço antigo (0 = sem oferta)
      img       foto principal imgs    [opcional] fotos extras da galeria
      desc      frase curta do card
@@ -24,15 +26,52 @@
 (function () {
   'use strict';
 
+  /* ►► TAXONOMIA DO CATÁLOGO ◄◄
+     LINES: linhas principais e suas subcategorias (o campo `cat` de cada
+     produto precisa ser exatamente um dos nomes em `subs`).
+     Linhas sem subcategoria (Combos) usam o próprio nome em `cat`.
+     Para criar uma subcategoria nova, acrescente o nome aqui. */
+  const LINES = [
+    { id: 'capilar', name: 'Linha capilar', blurb: 'Do banho à finalização',
+      subs: ['Kits', 'Shampoos', 'Máscaras', 'Óleos', 'Protetores térmicos', 'Perfumes capilares'] },
+    { id: 'corporal', name: 'Linha corporal', blurb: 'Pele macia e perfumada',
+      subs: ['Hidratantes', 'Esfoliantes', 'Body splashes'] },
+    { id: 'acessorios', name: 'Acessórios', blurb: 'Cuidado que continua fora do banho',
+      subs: ['Itens de cetim', 'Escovas', 'Toucas'] },
+    { id: 'combos', name: 'Combos', blurb: 'Produtos que se completam, por um preço melhor',
+      subs: [] }
+  ];
+
+  /* NEEDS: categoria "por necessidade". Cada produto lista os ids em `needs`.
+     `tone` liga a necessidade à cor do cronograma capilar da home:
+     h = hidratação (lilás) · n = nutrição (rosé) · r = reconstrução (dourado).
+     Necessidades sem nenhum produto não aparecem no catálogo. */
+  const NEEDS = [
+    { id: 'ressecados', name: 'Cabelos ressecados', tone: 'n', hint: 'Fios ásperos, pontas secas e sem maciez' },
+    { id: 'frizz', name: 'Controle de frizz', tone: 'h', hint: 'Fios arrepiados, principalmente em dias úmidos' },
+    { id: 'danificados', name: 'Danificados e quebradiços', tone: 'r', hint: 'Fio elástico, que quebra ao pentear' },
+    { id: 'quimica', name: 'Quimicamente tratados', tone: 'r', hint: 'Progressiva, coloração ou descoloração' },
+    { id: 'transicao', name: 'Transição capilar', tone: 'h', hint: 'Duas texturas convivendo no mesmo fio' },
+    { id: 'cacheados', name: 'Cachos e ondas', tone: 'h', hint: 'Definição e movimento sem pesar' },
+    { id: 'liso', name: 'Liso alinhado', tone: 'n', hint: 'Menos volume e mais brilho no liso' },
+    { id: 'perfume', name: 'Fios perfumados', tone: 'n', hint: 'Perfume que dura o dia todo' }
+  ];
+
   /* ►► PRODUTOS ESTÁTICOS (temporários) ◄◄
      Mantidos só enquanto o upload de imagem não existe no backend/admin.
      Independentes do fetch da API (ver fetchRemoteProducts, mais abaixo):
      quando a tela de admin estiver pronta com upload de foto, apague
      este array inteiro e troque STATIC_PRODUCTS.concat(remoteProducts)
-     por remoteProducts puro em catalogo.js. Nada mais precisa mudar. */
+     por remoteProducts puro em catalogo.js. Nada mais precisa mudar.
+
+     Campos novos: line (id em LINES) e needs (ids em NEEDS).
+     ►► CONFIRMAR COM A LOJA: preço e estoque dos itens marcados com
+        "CONFIRMAR" foram estimados a partir de produtos equivalentes. */
   const PRODUCTS = [
+    /* ── KITS ── */
     {
-      id: 'kit-newhair', name: 'Kit Completo New Hair', brand: 'New Hair', cat: 'Kits',
+      id: 'kit-newhair', name: 'Kit Completo New Hair', brand: 'New Hair', line: 'capilar', cat: 'Kits',
+      needs: ['danificados', 'quimica'],
       price: 129.90, old: 189.90, img: 'assets/produtos/kit-newhair.jpeg',
       imgs: ['assets/modelos/modelo-produtos-02.jpeg'],
       desc: 'O ritual completo: shampoo, máscara e óleo em um só kit.',
@@ -42,7 +81,112 @@
       size: 'Shampoo 300 ml · Máscara 300 g · Óleo 60 ml', rating: 4.9, pop: 98, stock: 14
     },
     {
-      id: 'perfume-encanto', name: 'Perfume Capilar Encanto', brand: 'New Hair', cat: 'Perfumes',
+      // CONFIRMAR preço e estoque
+      id: 'kit-nutricao-newhair', name: 'Kit Nutrição Óleo Extraordinário', brand: 'New Hair', line: 'capilar', cat: 'Kits',
+      needs: ['ressecados', 'frizz'],
+      price: 119.90, old: 139.90, img: 'assets/produtos/kit-nutricao-newhair.webp',
+      desc: 'Shampoo, condicionador e máscara para cabelos secos.',
+      about: 'Linha Tratamento Sublime com óleo de flores preciosas e manteiga de murumuru. Nutre na hora, sem pesar, e devolve o brilho aos cabelos secos. Shampoo sem sulfato.',
+      benefits: ['Nutrição instantânea, sem pesar', 'Shampoo sem sulfato', 'Brilho extraordinário'],
+      howTo: 'Lave com o shampoo, aplique o condicionador e enxágue. Uma ou duas vezes por semana, troque o condicionador pela máscara e deixe agir de 3 a 5 minutos.',
+      size: 'Shampoo 300 ml · Condicionador 300 ml · Máscara 300 g', rating: 4.8, pop: 86, stock: 8
+    },
+    {
+      // CONFIRMAR preço e estoque
+      id: 'kit-liso-obrigatorio', name: 'Kit Liso Obrigatório', brand: 'Belkit', line: 'capilar', cat: 'Kits',
+      needs: ['liso', 'quimica', 'frizz'],
+      price: 139.90, old: 0, img: 'assets/produtos/kit-liso-obrigatorio.webp',
+      desc: 'Manutenção do liso com controle de volume e brilho intenso.',
+      about: 'Shampoo, condicionador, leave-in e máscara com efeito memória para manter o liso por mais tempo, controlar o volume e alinhar os fios. Ideal depois da progressiva.',
+      benefits: ['Prolonga o efeito do alisamento', 'Controle de volume e frizz', 'Brilho intenso e fios alinhados'],
+      howTo: 'Lave com o shampoo e aplique o condicionador. Uma vez por semana, use a máscara. Finalize com o leave-in nos fios úmidos, do meio às pontas.',
+      size: 'Shampoo · Condicionador · Leave-in 200 ml · Máscara 300 g', rating: 4.8, pop: 84, stock: 6
+    },
+    {
+      // CONFIRMAR preço e estoque
+      id: 'kit-se-liberte-bonita', name: 'Kit Se Liberte Bonita', brand: 'Belkit', line: 'capilar', cat: 'Kits',
+      needs: ['transicao', 'cacheados', 'ressecados'],
+      price: 109.90, old: 0, img: 'assets/produtos/kit-se-liberte-bonita.webp',
+      desc: 'Shampoo, condicionador e máscara para a transição capilar.',
+      about: 'Linha ativadora de cachos pensada para a transição capilar: limpa com suavidade, renova as curvas e hidrata as duas texturas do fio ao mesmo tempo.',
+      benefits: ['Ativa e define os cachos', 'Hidrata e dá maciez', 'Cuida das duas texturas na transição'],
+      howTo: 'Lave com o shampoo, aplique o condicionador e enxágue. Use a máscara de 1 a 2 vezes por semana, deixando agir de 5 a 10 minutos.',
+      size: 'Shampoo 300 ml · Condicionador 300 ml · Máscara 300 g', rating: 4.9, pop: 82, stock: 7
+    },
+
+    /* ── SHAMPOOS ── */
+    {
+      id: 'shampoo-hidra', name: 'Shampoo Hidratação Intensa', brand: 'Belkit', line: 'capilar', cat: 'Shampoos',
+      needs: ['ressecados', 'frizz'],
+      price: 32.90, old: 0, img: 'assets/produtos/shampoo-belkit.jpeg',
+      desc: 'Limpa com suavidade e hidrata a cada lavagem.',
+      about: 'Limpa com suavidade e repõe a hidratação a cada lavagem, deixando os fios leves e fáceis de pentear.',
+      benefits: ['Limpeza suave, sem agredir', 'Hidratação a cada lavagem', 'Ideal para o uso diário'],
+      howTo: 'Aplique no couro cabeludo molhado, massageie até formar espuma e enxágue. Repita se necessário.',
+      size: '500 ml', rating: 4.8, pop: 88, stock: 12
+    },
+
+    /* ── MÁSCARAS ── */
+    {
+      id: 'mascara-reconstrutora', name: 'Máscara Reconstrução New Hair', brand: 'New Hair', line: 'capilar', cat: 'Máscaras',
+      needs: ['danificados', 'quimica'],
+      price: 49.90, old: 59.90, img: 'assets/produtos/mascara-reconstrucao-newhair.webp',
+      desc: 'Repõe massa e força nos fios fragilizados.',
+      about: 'Complexo de aminoácidos e ativos especiais que repõem a massa do fio, devolvendo força, brilho e resistência aos cabelos danificados ou quimicamente tratados.',
+      benefits: ['Repõe massa capilar', 'Força e resistência à quebra', 'Brilho desde a primeira aplicação'],
+      howTo: 'Após o shampoo, retire o excesso de água e aplique mecha a mecha. Deixe agir de 5 a 10 minutos e enxágue. Use no máximo uma vez por semana.',
+      size: '300 g', rating: 4.9, pop: 80, stock: 9
+    },
+    {
+      // CONFIRMAR preço e estoque
+      id: 'mascara-nutricao-newhair', name: 'Máscara Nutrição Óleo Extraordinário', brand: 'New Hair', line: 'capilar', cat: 'Máscaras',
+      needs: ['ressecados', 'frizz'],
+      price: 44.90, old: 0, img: 'assets/produtos/mascara-nutricao-newhair.webp',
+      desc: 'Nutrição sem pesar para cabelos secos.',
+      about: 'Com óleo de flores preciosas e manteiga de murumuru, nutre instantaneamente sem pesar e devolve o brilho aos cabelos secos.',
+      benefits: ['Nutrição instantânea', 'Não pesa nos fios', 'Brilho extraordinário'],
+      howTo: 'Após o shampoo, aplique do comprimento às pontas, deixe agir de 3 a 5 minutos e enxágue.',
+      size: '300 g', rating: 4.8, pop: 76, stock: 10
+    },
+    {
+      // CONFIRMAR preço e estoque
+      id: 'mascara-liso-obrigatorio', name: 'Máscara Liso Obrigatório', brand: 'Belkit', line: 'capilar', cat: 'Máscaras',
+      needs: ['liso', 'quimica'],
+      price: 46.90, old: 0, img: 'assets/produtos/mascara-liso-obrigatorio.webp',
+      desc: 'Efeito memória para um liso de longa duração.',
+      about: 'Máscara com ativos inteligentes e efeito memória: mantém o liso por mais tempo e deixa os fios mais alinhados e brilhantes.',
+      benefits: ['Efeito memória no liso', 'Fios mais alinhados', 'Ajuda a reparar após a química'],
+      howTo: 'Após o shampoo, aplique mecha a mecha, deixe agir de 5 minutos e enxágue.',
+      size: '300 g', rating: 4.7, pop: 72, stock: 8
+    },
+    {
+      // CONFIRMAR preço e estoque
+      id: 'mascara-se-liberte-bonita', name: 'Máscara Se Liberte Bonita', brand: 'Belkit', line: 'capilar', cat: 'Máscaras',
+      needs: ['transicao', 'cacheados', 'ressecados'],
+      price: 39.90, old: 0, img: 'assets/produtos/mascara-se-liberte-bonita.webp',
+      desc: 'Hidratação e maciez para cachos em transição.',
+      about: 'Máscara de hidratação e maciez da linha ativadora de cachos, feita para a transição capilar: deixa as duas texturas macias e mais fáceis de definir.',
+      benefits: ['Hidratação e maciez', 'Ajuda a definir os cachos', 'Para todas as curvaturas'],
+      howTo: 'Após o shampoo, aplique mecha a mecha, deixe agir de 5 a 10 minutos e enxágue.',
+      size: '300 g', rating: 4.8, pop: 70, stock: 11
+    },
+
+    /* ── ÓLEOS ── */
+    {
+      id: 'oleo-noturno', name: 'Óleo Reparador Noturno', brand: 'New Hair', line: 'capilar', cat: 'Óleos',
+      needs: ['ressecados', 'frizz'],
+      price: 44.90, old: 54.90, img: 'assets/produtos/oleos-newhair.jpeg',
+      desc: 'Nutre enquanto você dorme e controla o frizz.',
+      about: 'Tratamento noturno que nutre enquanto você dorme, controla o frizz e devolve o brilho natural dos fios. Textura leve, de rápida absorção.',
+      benefits: ['Nutrição intensa durante a noite', 'Controle de frizz e pontas ressecadas', 'Textura leve, não mancha o travesseiro'],
+      howTo: 'À noite, espalhe 3 a 4 gotas nas palmas e aplique do meio às pontas. Pela manhã, finalize normalmente.',
+      size: '60 ml', rating: 5.0, pop: 90, stock: 4
+    },
+
+    /* ── PERFUMES CAPILARES ── */
+    {
+      id: 'perfume-encanto', name: 'Perfume Capilar Encanto', brand: 'New Hair', line: 'capilar', cat: 'Perfumes capilares',
+      needs: ['perfume'],
       price: 39.90, old: 0, img: 'assets/produtos/perfume-capilar.jpeg',
       desc: 'Cheirinho irresistível que perfuma e fixa por horas.',
       about: 'Um cheirinho irresistível que perfuma os fios e fixa por horas, sem pesar e sem deixar oleosidade. Cabe na bolsa para retocar ao longo do dia.',
@@ -53,17 +197,15 @@
         { name: '60 ml', price: 24.90, old: 0, stock: 10 },
         { name: '120 ml', price: 39.90, old: 0, stock: 22 }
       ] }
-    },
-    {
-      id: 'oleo-noturno', name: 'Óleo Reparador Noturno', brand: 'New Hair', cat: 'Óleos',
-      price: 44.90, old: 54.90, img: 'assets/produtos/oleos-newhair.jpeg',
-      desc: 'Nutre enquanto você dorme e controla o frizz.',
-      about: 'Tratamento noturno que nutre enquanto você dorme, controla o frizz e devolve o brilho natural dos fios. Textura leve, de rápida absorção.',
-      benefits: ['Nutrição intensa durante a noite', 'Controle de frizz e pontas ressecadas', 'Textura leve, não mancha o travesseiro'],
-      howTo: 'À noite, espalhe 3 a 4 gotas nas palmas e aplique do meio às pontas. Pela manhã, finalize normalmente.',
-      size: '60 ml', rating: 5.0, pop: 90, stock: 4
     }
   ];
+
+  /* linha a que uma subcategoria pertence (útil para produtos da API,
+     que só trazem a categoria) */
+  function lineOfCat(cat) {
+    const line = LINES.find((l) => l.subs.includes(cat) || l.name === cat);
+    return line ? line.id : '';
+  }
 
   /* ══════════════════════════════════════════════
      INTEGRAÇÃO COM A API (backend Flask)
@@ -89,6 +231,8 @@
       name: apiProduct.name,
       brand: apiProduct.brand,
       cat: apiProduct.category,
+      line: lineOfCat(apiProduct.category),
+      needs: Array.isArray(apiProduct.needs) ? apiProduct.needs : [],
       price: Number(apiProduct.price),
       old: apiProduct.old_price != null ? Number(apiProduct.old_price) : 0,
       img: apiProduct.main_image_url,
@@ -232,6 +376,7 @@
   window.AMO_PRODUCTS = PRODUCTS; // ainda só os estáticos — script.js e produto.js seguem lendo isto sem mudança
   window.Amo = {
     BRL, esc, find, url, onSale, off, stockOf, LOW_STOCK, WHATSAPP, cardHTML, renderInto, lists, likedNames,
+    LINES, NEEDS, lineOfCat,
     fetchRemoteProducts // ►► usado pelo catalogo.js para puxar produtos reais do banco (GET /api/products)
   };
 

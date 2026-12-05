@@ -8,24 +8,11 @@
 (function () {
   'use strict';
 
-  /* PRODUTOS — mesma base do catálogo (js/catalogo.js).
-     Se um dia você centralizar em window.AMO_PRODUCTS,
-     este módulo passa a usar essa lista automaticamente. */
-  const FALLBACK = [
-    { id:'kit-newhair',          name:'Kit Completo New Hair',       brand:'New Hair',       cat:'Kits',            price:129.90, old:189.90, img:'assets/produtos/kit-newhair.jpeg',   pop:98 },
-    { id:'perfume-encanto',      name:'Perfume Capilar Encanto',     brand:'New Hair',       cat:'Perfumes',        price:39.90,  old:0,      img:'assets/produtos/perfume-capilar.jpeg', pop:95 },
-    { id:'oleo-noturno',         name:'Óleo Reparador Noturno',      brand:'New Hair',       cat:'Óleos',           price:44.90,  old:54.90,  img:'assets/produtos/oleos-newhair.jpeg', pop:90 },
-    { id:'shampoo-hidra',        name:'Shampoo Hidratação Intensa',  brand:'Belkit',         cat:'Shampoos',        price:32.90,  old:0,      img:'assets/produtos/shampoo-belkit.jpeg', pop:88 },
-    { id:'kit-presente',         name:'Kit Presente Amo Você',       brand:'Amo Cosméticos', cat:'Kits',            price:149.90, old:199.90, img:'assets/produtos/kit-newhair.jpeg',   pop:85 },
-    { id:'oleo-finalizador',     name:'Óleo Finalizador Brilho',     brand:'New Hair',       cat:'Óleos',           price:36.90,  old:42.90,  img:'assets/produtos/oleos-newhair.jpeg', pop:74 },
-    { id:'perfume-doce',         name:'Perfume Capilar Doce Flor',   brand:'New Hair',       cat:'Perfumes',        price:42.90,  old:0,      img:'assets/produtos/perfume-capilar.jpeg', pop:70 },
-    { id:'shampoo-fortalece',    name:'Shampoo Fortalecedor',        brand:'Belkit',         cat:'Shampoos',        price:34.90,  old:39.90,  img:'assets/produtos/shampoo-belkit.jpeg', pop:66 },
-    { id:'cond-nutritivo',       name:'Condicionador Nutritivo',     brand:'Belkit',         cat:'Condicionadores', price:29.90,  old:0,      img:'assets/produtos/IMG_0407.jpg',       pop:64 },
-    { id:'mascara-reconstrutora',name:'Máscara Reconstrutora',       brand:'New Hair',       cat:'Máscaras',        price:49.90,  old:59.90,  img:'assets/produtos/IMG_0408.jpg',       pop:60 }
-  ];
+  /* PRODUTOS — vêm da base única (js/produtos.js → window.AMO_PRODUCTS). */
+  const FALLBACK = [];
   const PRODUCTS = (Array.isArray(window.AMO_PRODUCTS) && window.AMO_PRODUCTS.length) ? window.AMO_PRODUCTS : FALLBACK;
 
-  const QUICK       = ['Kits', 'Shampoos', 'Óleos', 'Perfumes', 'Máscaras'];
+  const QUICK       = ['Kits', 'Shampoos', 'Máscaras', 'Óleos', 'Perfumes capilares'];
   const CATALOG_URL = 'catalogo.html';   // ajuste se o catálogo tiver outro caminho
   const RECENT_KEY  = 'amo_recent_v1';
   const MAX_RECENT  = 6;

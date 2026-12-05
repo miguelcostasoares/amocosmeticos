@@ -7,7 +7,7 @@
 .pdp {
   max-width: 1240px;
   margin: 0 auto;
-  padding: 96px 28px 90px;
+  padding: calc(var(--topbar-h) + var(--nav-space)) 28px 90px;
 }
 
 /* ── Trilha ── */
@@ -397,7 +397,7 @@
   .pdp-reviews { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
-  .pdp { padding: 68px 16px 110px; }
+  .pdp { padding: calc(var(--topbar-h) + var(--nav-space)) 16px 110px; }
   .pdp-photo { padding: 6px; border-radius: 20px; }
   .pdp-photo img { border-radius: 15px; }
   .pdp-badge { top: 16px; left: 16px; }
