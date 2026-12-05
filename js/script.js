@@ -10,26 +10,38 @@
   const $$ = (sel, ctx) => Array.from((ctx || document).querySelectorAll(sel));
 
   /* ════════════════════════════════════════════
-     1. HERO — slider de fundo (crossfade)
-     Autoplay simples com 2 fotos. Pausa apenas
-     quando a aba sai de foco (sem pausar no hover).
-     Navegação por teclado, swipe e parallax na rolagem.
+     1. HERO — slider lateral com dots e partículas festivas
+     Transição horizontal (translateX). Dots clicáveis.
+     Partículas de ano novo + inauguração descendo.
      ════════════════════════════════════════════ */
   function initHero() {
-    const hero    = $('#hero');
+    const hero   = $('#hero');
     if (!hero) return;
 
-    const slides  = $$('.hero-slide', hero);
-    const total   = slides.length;
+    const slider = $('#heroSlider');
+    const slides = $$('.hero-slide', hero);
+    const total  = slides.length;
     if (!total) return;
 
-    const DURATION = 6000;           // tempo de cada slide (ms)
+    const dotsWrap = $('#heroDots');
+    const DURATION = 6000;
     let current = 0, paused = false, elapsed = 0, last = 0, rafId = null;
 
+    /* ── Criar dots ── */
+    slides.forEach((_, i) => {
+      const dot = document.createElement('button');
+      dot.className = 'hero-dot' + (i === 0 ? ' active' : '');
+      dot.setAttribute('aria-label', `Slide ${i + 1}`);
+      dot.addEventListener('click', () => goTo(i));
+      dotsWrap.appendChild(dot);
+    });
+    const dots = $$('.hero-dot', dotsWrap);
+
+    /* ── Movimentar slider (translateX) ── */
     function render(i) {
-      slides[current].classList.remove('active');
-      current = (i + total) % total;
-      slides[current].classList.add('active');
+      current = ((i % total) + total) % total;
+      slider.style.transform = `translateX(-${current * 100}%)`;
+      dots.forEach((d, idx) => d.classList.toggle('active', idx === current));
     }
 
     function goTo(i) { elapsed = 0; render(i); }
@@ -40,7 +52,6 @@
       if (!last) last = now;
       const dt = now - last;
       last = now;
-
       if (!paused) {
         elapsed += dt;
         if (elapsed >= DURATION) { elapsed = 0; render(current + 1); }
@@ -49,19 +60,19 @@
     }
 
     function start() {
-      if (prefersReduced) return;      // sem autoplay se o usuário pediu menos movimento
+      if (prefersReduced) return;
       if (rafId) return;
       last = 0;
       rafId = requestAnimationFrame(tick);
     }
 
-    // pausa somente quando a aba perde o foco (economiza bateria)
+    // pausa quando a aba perde o foco
     document.addEventListener('visibilitychange', () => {
       paused = document.hidden;
       last = 0;
     });
 
-    // teclado (quando o hero está visível)
+    // teclado
     document.addEventListener('keydown', (e) => {
       const r = hero.getBoundingClientRect();
       if (r.bottom < 0 || r.top > window.innerHeight) return;
@@ -69,11 +80,9 @@
       if (e.key === 'ArrowLeft')  prev();
     });
 
-    // swipe / arrastar (mouse e toque via Pointer Events)
+    // swipe
     let startX = null;
-    hero.addEventListener('pointerdown', (e) => {
-      startX = e.clientX;
-    });
+    hero.addEventListener('pointerdown', (e) => { startX = e.clientX; });
     window.addEventListener('pointerup', (e) => {
       if (startX === null) return;
       const dx = e.clientX - startX;
@@ -83,6 +92,7 @@
 
     render(0);
     start();
+
   }
 
   /* ════════════════════════════════════════════
@@ -294,10 +304,10 @@
   }
 
   /* ════════════════════════════════════════════
-     3b. HERO — deck de cards (destaques em "cartas")
-     3 cards de categoria em leque no canto inferior
-     direito que alternam entre si. Clicáveis (trazem
-     a carta para a frente) e com entrada "distribuída".
+     3b. ASSISTENTE VIRTUAL — "chatbot" visual
+     Estado 1: assistente em pé com balão de ofertas.
+     Estado 2 (minimizado): só a cabeça aparecendo
+     com pergunta sobre promoções.
      ════════════════════════════════════════════ */
   /* sessionStorage protegido: alguns navegadores bloqueiam o acesso */
   function readSession(key) {
@@ -308,101 +318,75 @@
     try { sessionStorage.setItem(key, value); } catch (e) { /* sem persistência */ }
   }
 
-  function initHeroDeck() {
-    const deck = $('#heroDeck');
-    if (!deck) return;
+  function initChatbot() {
+    const chatbot  = $('#chatbot');
+    if (!chatbot) return;
 
-    const cards = $$('.deck-card', deck);
-    const dots  = $$('.deck-dot', deck);
-    const total = cards.length;
-    if (!total) return;
+    const full      = $('#chatbotFull');
+    const peek      = $('#chatbotPeek');
+    const closeBtn  = $('#chatbotClose');
+    const peekClose = $('#chatbotPeekClose');
+    const CLOSED_KEY      = 'amo-chatbot-fechado';
+    const PEEK_CLOSED_KEY = 'amo-chatbot-peek-fechado';
+    const PEEK_DELAY      = 4000; // ms até a cabeça reaparecer
 
-    const INTERVAL   = 3800;               // tempo entre trocas (ms)
-    const CLOSED_KEY = 'amo-deck-fechado';  // chave da sessão para "fechado"
-    let front  = 0;
-    let timer  = null;
-    let closed = false;
+    // funções auxiliares para mostrar/esconder
+    const hide = (el) => el.classList.add('chatbot-hidden');
+    const show = (el) => el.classList.remove('chatbot-hidden');
 
-    // se a cliente já fechou nesta sessão, o deck nem aparece
-    if (readSession(CLOSED_KEY)) {
-      deck.hidden = true;
+    // se já fechou o peek, esconde tudo
+    if (readSession(PEEK_CLOSED_KEY)) {
+      hide(full);
       return;
     }
 
-    function layout() {
-      cards.forEach((card, i) => {
-        const pos = (i - front + total) % total;   // 0 = frente
-        card.classList.remove('pos-0', 'pos-1', 'pos-2');
-        card.classList.add('pos-' + pos);
-        card.setAttribute('aria-hidden', String(pos !== 0));
-      });
-      dots.forEach((d, i) => {
-        d.classList.toggle('is-on', i === front);
-        d.setAttribute('aria-selected', String(i === front));
-      });
+    // se já fechou o full nesta sessão, mostra o peek após o delay
+    if (readSession(CLOSED_KEY)) {
+      hide(full);
+      setTimeout(() => { show(peek); }, PEEK_DELAY);
+      return;
     }
 
-    function goTo(i, byUser) {
-      front = ((i % total) + total) % total;
-      layout();
-      if (byUser) restart();
-    }
-    const advance = () => goTo(front + 1);
-
-    const play    = () => { if (!closed && !timer && !prefersReduced) timer = setInterval(advance, INTERVAL); };
-    const pause   = () => { clearInterval(timer); timer = null; };
-    const restart = () => { pause(); play(); };
-
-    // clique/teclado no card → traz para a frente (sem link por enquanto)
-    cards.forEach((card, i) => {
-      card.addEventListener('click', (e) => {
-        if (e.target.closest('.dc-fav')) return;   // favoritar não navega
-        goTo(i, true);
-      });
-      card.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goTo(i, true); }
-      });
-    });
-
-    // favoritar (coração) sem disparar a navegação da carta
-    $$('.dc-fav', deck).forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        btn.classList.toggle('is-liked');
-      });
-    });
-
-    // bolinhas
-    dots.forEach((d, i) => d.addEventListener('click', () => goTo(i, true)));
-
-    // botão de fechar: esconde todas as cartas com animação e lembra na sessão
-    const closeBtn = $('#deckClose', deck);
+    // fechar o estado aberto → some tudo, depois a cabeça reaparece
     if (closeBtn) {
-      closeBtn.addEventListener('click', () => {
-        closed = true;
-        pause();
-        deck.classList.add('is-closed');
+      closeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        full.style.animation = 'none';
+        full.style.opacity = '0';
+        full.style.transform = 'translateY(40px)';
+        full.style.transition = 'opacity 0.3s, transform 0.3s';
         writeSession(CLOSED_KEY, '1');
-        // depois da animação, tira do fluxo de foco/leitores de tela
-        setTimeout(() => { deck.hidden = true; }, prefersReduced ? 0 : 400);
+        setTimeout(() => { hide(full); }, 300);
+        setTimeout(() => { show(peek); }, PEEK_DELAY);
       });
     }
 
-    // pausa ao passar o mouse (para dar tempo de ler/clicar) e ao sair da aba
-    deck.addEventListener('mouseenter', pause);
-    deck.addEventListener('mouseleave', play);
-    document.addEventListener('visibilitychange', () => (document.hidden ? pause() : play()));
-
-    layout();
-
-    // "distribuir as cartas" — entrada do leque
-    if (prefersReduced) {
-      deck.classList.add('is-dealt');
-    } else {
-      setTimeout(() => deck.classList.add('is-dealt'), 650);
+    // fechar o peek → desaparece de vez
+    if (peekClose) {
+      peekClose.addEventListener('click', (e) => {
+        e.stopPropagation();
+        peek.style.opacity = '0';
+        peek.style.transform = 'translateY(30px)';
+        peek.style.transition = 'opacity 0.3s, transform 0.3s';
+        writeSession(PEEK_CLOSED_KEY, '1');
+        setTimeout(() => { hide(peek); }, 300);
+      });
     }
 
-    play();
+    // clicar no peek (fora do botão fechar) → reabre a assistente em pé
+    if (peek) {
+      peek.addEventListener('click', () => {
+        hide(peek);
+        // reseta estilos inline aplicados ao fechar o full
+        full.style.opacity = '';
+        full.style.transform = '';
+        full.style.transition = '';
+        full.style.animation = 'chatbot-enter 0.4s cubic-bezier(.2,.8,.2,1) both';
+        show(full);
+        // limpa o estado de "fechado" para o fluxo recomeçar
+        writeSession(CLOSED_KEY, '');
+      });
+    }
   }
 
   /* ════════════════════════════════════════════
@@ -764,7 +748,7 @@
     initHero();
     initNav();
     initHairGuide();
-    initHeroDeck();
+    initChatbot();
     initBrandStory();
     initWeekCountdown();
     initStockBars();

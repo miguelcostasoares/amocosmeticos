@@ -309,18 +309,48 @@ body {
 .hero-slider {
   position: absolute;
   inset: 0;
+  display: flex;
+  transition: transform 0.65s cubic-bezier(.4, 0, .2, 1);
+  will-change: transform;
 }
 
 .hero-slide {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  transition: opacity 1.2s ease;
-  will-change: opacity;
+  position: relative;
+  min-width: 100%;
+  flex-shrink: 0;
 }
 
-.hero-slide.active {
-  opacity: 1;
+/* ── Dots de navegação ── */
+.hero-dots {
+  position: absolute;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  z-index: 10;
+}
+
+.hero-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  background: transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.3s, border-color 0.3s, transform 0.3s;
+}
+
+.hero-dot:hover {
+  border-color: #fff;
+  transform: scale(1.2);
+}
+
+.hero-dot.active {
+  background: #fff;
+  border-color: #fff;
+  transform: scale(1.15);
 }
 
 .hero-slide-bg,
@@ -389,7 +419,237 @@ body {
 }
 
 /* ══════════════════════════════════════════════
-   DECK DE CARDS — destaques flutuantes no canto inferior direito
+   ASSISTENTE VIRTUAL (chatbot visual)
+   ══════════════════════════════════════════════ */
+.chatbot {
+  position: fixed;
+  right: 20px;
+  bottom: 0;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+/* ── Estado aberto (em pé) ── */
+.chatbot-full {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: chatbot-enter 0.5s cubic-bezier(.2,.8,.2,1) both;
+  animation-delay: 1.5s;
+}
+
+@keyframes chatbot-enter {
+  from { opacity: 0; transform: translateY(40px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.chatbot-full-img {
+  width: 180px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 4px 16px rgba(45, 33, 48, 0.18));
+}
+
+/* balão de fala */
+.chatbot-bubble {
+  position: relative;
+  background: var(--white);
+  border: 1px solid var(--lilas-light);
+  border-radius: 20px 20px 6px 20px;
+  padding: 16px 20px 16px 20px;
+  margin-bottom: 10px;
+  box-shadow: 0 8px 32px rgba(45, 33, 48, 0.14);
+  max-width: 230px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* botão fechar dentro do balão */
+.chatbot-close {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 2px solid var(--white);
+  background: var(--lilas);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+  transition: background 0.2s, transform 0.2s;
+  box-shadow: 0 2px 8px rgba(45, 33, 48, 0.2);
+}
+
+.chatbot-close svg {
+  width: 12px;
+  height: 12px;
+}
+
+.chatbot-close:hover {
+  background: var(--lilas-deep);
+  transform: scale(1.1);
+}
+
+.chatbot-bubble span {
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.chatbot-bubble-btn {
+  display: inline-block;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--white);
+  background: var(--lilas);
+  padding: 8px 18px;
+  border-radius: 24px;
+  text-decoration: none;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.chatbot-bubble-btn:hover {
+  background: var(--lilas-deep);
+  transform: translateY(-1px);
+}
+
+/* setinha do balão */
+.chatbot-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -8px;
+  right: 24px;
+  width: 0;
+  height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-top: 8px solid var(--white);
+}
+
+/* ── Classe genérica para esconder elementos do chatbot ── */
+.chatbot-hidden {
+  display: none !important;
+}
+
+/* ── Estado minimizado (peek) ── */
+
+.chatbot-peek {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  animation: chatbot-peek-enter 0.4s cubic-bezier(.2,.8,.2,1) both;
+}
+
+@keyframes chatbot-peek-enter {
+  from { opacity: 0; transform: translateY(40px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.chatbot-peek-img {
+  width: 150px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 4px 14px rgba(45, 33, 48, 0.18));
+  transition: transform 0.3s cubic-bezier(.2,.8,.2,1);
+  margin-bottom: -14px; /* afunda levemente a base para colar no fundo da tela */
+}
+
+.chatbot-peek:hover .chatbot-peek-img {
+  transform: translateY(-8px);
+}
+
+.chatbot-peek-bubble {
+  position: relative;
+  background: var(--white);
+  border: 1px solid var(--lilas-light);
+  border-radius: 16px 16px 4px 16px;
+  padding: 12px 18px;
+  padding-right: 28px; /* espaço para o botão fechar */
+  margin-bottom: 8px;
+  box-shadow: 0 6px 20px rgba(45, 33, 48, 0.12);
+  font-family: var(--sans);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+  max-width: 220px;
+  text-align: center;
+  line-height: 1.4;
+  animation: chatbot-bubble-bounce 2s ease-in-out infinite;
+}
+
+/* setinha do balão peek */
+.chatbot-peek-bubble::after {
+  content: "";
+  position: absolute;
+  bottom: -7px;
+  right: 20px;
+  width: 0;
+  height: 0;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
+  border-top: 7px solid var(--white);
+}
+
+/* botão fechar do peek */
+.chatbot-peek-close {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid var(--white);
+  background: var(--lilas);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+  transition: background 0.2s, transform 0.2s;
+  box-shadow: 0 2px 6px rgba(45, 33, 48, 0.2);
+}
+
+.chatbot-peek-close svg {
+  width: 10px;
+  height: 10px;
+}
+
+.chatbot-peek-close:hover {
+  background: var(--lilas-deep);
+  transform: scale(1.15);
+}
+
+@keyframes chatbot-bubble-bounce {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-4px); }
+}
+
+/* ── Responsivo ── */
+@media (max-width: 560px) {
+  .chatbot { right: 12px; }
+  .chatbot-full-img { width: 140px; }
+  .chatbot-bubble { max-width: 180px; padding: 12px 14px; }
+  .chatbot-bubble span { font-size: 13px; }
+  .chatbot-peek-img { width: 110px; margin-bottom: -10px; }
+  .chatbot-peek-bubble { font-size: 12px; max-width: 180px; }
+}
+
+/* ══════════════════════════════════════════════
+   DECK DE CARDS — desativado (HTML removido)
    ══════════════════════════════════════════════ */
 .hero-deck {
   --deck-scale: 1;
@@ -4520,8 +4780,8 @@ body {
 
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  .hero-slide {
-    transition: opacity 0.3s;
+  .hero-slider {
+    transition: transform 0.3s;
   }
 
   .hero-slide.active .hero-slide-placeholder { animation: none; }

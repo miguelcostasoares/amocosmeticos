@@ -81,13 +81,16 @@
 <!-- HERO SLIDER -->
 <section class="hero" id="hero">
   <div class="hero-slider" id="heroSlider">
-    <div class="hero-slide active">
+    <div class="hero-slide">
       <img src="assets/banners/banner-home-01.PNG" alt="Loja Amo Cosméticos" class="hero-slide-img" loading="eager">
     </div>
     <div class="hero-slide">
       <img src="assets/banners/banner-home-02.jpg" alt="Amo Cosméticos — modelo com produtos" class="hero-slide-img" loading="lazy">
     </div>
   </div>
+
+  <!-- Dots de navegação -->
+  <div class="hero-dots" id="heroDots"></div>
 </section>
 
 
@@ -1121,97 +1124,32 @@
   </div>
 </footer>
 
-<!-- DESTAQUES FLUTUANTES (canto inferior direito) -->
-<aside class="hero-deck" id="heroDeck" aria-label="Destaques da loja">
-  <button class="deck-close" id="deckClose" type="button" aria-label="Fechar destaques">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
-  </button>
-  <div class="deck-cards" id="deckCards">
+<!-- ASSISTENTE VIRTUAL (canto inferior direito) -->
+<aside class="chatbot" id="chatbot" aria-label="Assistente virtual">
 
-    <!-- Card 1 — Queridinhos da semana -->
-    <article class="deck-card dc-fav-week" data-card="0" tabindex="0" role="button" aria-label="Queridinhos da semana">
-      <span class="dc-gloss" aria-hidden="true"></span>
-      <header class="dc-top">
-        <span class="dc-badge"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l2.4 6.6L21 11l-6.6 2.4L12 20l-2.4-6.6L3 11l6.6-2.4z"/></svg> Queridinhos da semana</span>
-        <button class="dc-fav" type="button" aria-label="Favoritar" tabindex="-1">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-        </button>
-      </header>
-      <div class="dc-media">
-        <img src="assets/produtos/kit-newhair.jpeg" alt="Kit Completo New Hair" loading="lazy" draggable="false">
-        <span class="dc-shine" aria-hidden="true"></span>
-      </div>
-      <div class="dc-body">
-        <span class="dc-brand">New Hair</span>
-        <h3 class="dc-name">Kit Completo New Hair</h3>
-        <div class="dc-meta">
-          <span class="dc-stars" aria-label="4,9 de 5">★★★★★ <b>4,9</b></span>
-        </div>
-        <div class="dc-foot">
-          <span class="dc-price">R$129,90 <s>R$189,90</s></span>
-          <span class="dc-cta">Ver <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-        </div>
-      </div>
-    </article>
-
-    <!-- Card 2 — Mais vendidos -->
-    <article class="deck-card dc-top-sellers" data-card="1" tabindex="0" role="button" aria-label="Mais vendidos">
-      <span class="dc-gloss" aria-hidden="true"></span>
-      <header class="dc-top">
-        <span class="dc-badge"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-1.8 11H4.8z"/></svg> Mais vendidos</span>
-        <button class="dc-fav" type="button" aria-label="Favoritar" tabindex="-1">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-        </button>
-      </header>
-      <div class="dc-media">
-        <img src="assets/produtos/perfume-capilar.jpeg" alt="Perfume Capilar Encanto" loading="lazy" draggable="false">
-        <span class="dc-shine" aria-hidden="true"></span>
-      </div>
-      <div class="dc-body">
-        <span class="dc-brand">New Hair</span>
-        <h3 class="dc-name">Perfume Capilar Encanto</h3>
-        <div class="dc-meta">
-          <span class="dc-stars" aria-label="4,9 de 5">★★★★★ <b>4,9</b></span>
-        </div>
-        <div class="dc-foot">
-          <span class="dc-price">R$39,90</span>
-          <span class="dc-cta">Ver <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-        </div>
-      </div>
-    </article>
-
-    <!-- Card 3 — Em oferta -->
-    <article class="deck-card dc-on-sale" data-card="2" tabindex="0" role="button" aria-label="Produtos em oferta">
-      <span class="dc-gloss" aria-hidden="true"></span>
-      <header class="dc-top">
-        <span class="dc-badge"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21.41 11.58l-9-9A2 2 0 0 0 11 2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 .59 1.42l9 9a2 2 0 0 0 2.82 0l7-7a2 2 0 0 0 0-2.84zM6.5 8A1.5 1.5 0 1 1 8 6.5 1.5 1.5 0 0 1 6.5 8z"/></svg> Em oferta · -18%</span>
-        <button class="dc-fav" type="button" aria-label="Favoritar" tabindex="-1">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-        </button>
-      </header>
-      <div class="dc-media">
-        <img src="assets/produtos/oleos-newhair.jpeg" alt="Óleo Reparador Noturno" loading="lazy" draggable="false">
-        <span class="dc-shine" aria-hidden="true"></span>
-      </div>
-      <div class="dc-body">
-        <span class="dc-brand">New Hair</span>
-        <h3 class="dc-name">Óleo Reparador Noturno</h3>
-        <div class="dc-meta">
-          <span class="dc-stars" aria-label="5 de 5">★★★★★ <b>5,0</b></span>
-        </div>
-        <div class="dc-foot">
-          <span class="dc-price">R$44,90 <s>R$54,90</s></span>
-          <span class="dc-cta">Ver <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-        </div>
-      </div>
-    </article>
-
+  <!-- Estado aberto: assistente em pé com balão -->
+  <div class="chatbot-full" id="chatbotFull">
+    <div class="chatbot-bubble">
+      <button class="chatbot-close" id="chatbotClose" type="button" aria-label="Fechar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      <span>Veja as ofertas da semana! 🎉</span>
+      <a href="#produtos" class="chatbot-bubble-btn">Ver ofertas →</a>
+    </div>
+    <img src="assets/chatbot/assistente-full.png" alt="Assistente Amo Cosméticos apresentando ofertas" class="chatbot-full-img" draggable="false">
   </div>
-  <div class="deck-dots" id="deckDots" role="tablist" aria-label="Alternar destaques">
-    <button class="deck-dot is-on" type="button" data-go="0" role="tab" aria-label="Queridinhos da semana"></button>
-    <button class="deck-dot" type="button" data-go="1" role="tab" aria-label="Mais vendidos"></button>
-    <button class="deck-dot" type="button" data-go="2" role="tab" aria-label="Em oferta"></button>
+
+  <!-- Estado minimizado: peek colado no fundo -->
+  <div class="chatbot-peek chatbot-hidden" id="chatbotPeek">
+    <div class="chatbot-peek-bubble">
+      <button class="chatbot-peek-close" id="chatbotPeekClose" type="button" aria-label="Fechar">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+      Já viu as promoções desse mês? 👀
+    </div>
+    <img src="assets/chatbot/assistente-peek.png" alt="Assistente Amo Cosméticos" class="chatbot-peek-img" draggable="false">
   </div>
+
 </aside>
 
 <script src="/js/produtos.js"></script>
