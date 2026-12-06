@@ -1,1 +1,6 @@
 ﻿.env
+
+assets/modelos/*.msi
+assets/modelos/*.exe
+__pycache__/
+*.pyc
