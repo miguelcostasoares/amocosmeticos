@@ -257,12 +257,34 @@
     });
   }
 
-  /* ──────────────── relacionados ──────────────── */
-  function related() {
-    const others = window.AMO_PRODUCTS.filter((x) => x.id !== p.id && A.stockOf(x) > 0);
-    const same = others.filter((x) => x.cat === p.cat).sort((a, b) => b.pop - a.pop);
-    const rest = others.filter((x) => x.cat !== p.cat).sort((a, b) => b.pop - a.pop);
-    A.renderInto($('#pdpRelated'), same.concat(rest).slice(0, 4));
+  /* ──────────────── relacionados ────────────────
+     Busca produtos da mesma categoria direto na API (já ordenados por
+     popularidade no backend) e completa com os estáticos quando faltar
+     para fechar 4 cards — assim "relacionados" não fica restrito só
+     aos poucos produtos estáticos que ainda sobram em produtos.js. */
+  async function related() {
+    const staticOthers = window.AMO_PRODUCTS.filter((x) => x.id !== p.id && A.stockOf(x) > 0);
+
+    let sameCategory = [];
+    if (window.AmoAPI) {
+      try {
+        const data = await window.AmoAPI.listProducts({ cat: p.cat, sort: 'relevance', page_size: 8 });
+        sameCategory = (data.items || [])
+          .filter((item) => item.slug !== p.id)
+          .map((item) => ({ ...item, id: item.slug, cat: item.category, img: item.main_image_url, pop: item.popularity }));
+      } catch (err) {
+        console.error('[Amo] Falha ao buscar relacionados da API:', err);
+      }
+    }
+
+    const staticSame = staticOthers.filter((x) => x.cat === p.cat).sort((a, b) => b.pop - a.pop);
+    const staticRest = staticOthers.filter((x) => x.cat !== p.cat).sort((a, b) => b.pop - a.pop);
+
+    const combined = sameCategory.concat(staticSame).concat(staticRest);
+    const seen = new Set();
+    const unique = combined.filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)));
+
+    A.renderInto($('#pdpRelated'), unique.slice(0, 4));
   }
 
   /* ──────────────── SEO ──────────────── */
@@ -296,7 +318,7 @@
     write(key, [item].concat(read(key, []).filter((x) => x.name !== p.name)).slice(0, 8));
   }
 
-  function init() {
+  async function init() {
     setupPurchaseState();
     fillStatic();
     gallery();
@@ -305,7 +327,7 @@
     bind();
     reviews();
     bindReviews();
-    related();
+    await related();
     seo();
     trackView();
   }
@@ -315,7 +337,7 @@
     p = A.find(id);
     if (!p && A.fetchRemoteProduct) p = await A.fetchRemoteProduct(id);
     if (!p) { showMissing(); return; }
-    init();
+    await init();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);

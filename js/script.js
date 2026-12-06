@@ -155,6 +155,143 @@
   }
 
   /* ════════════════════════════════════════════
+     2b. DROPDOWN "CATEGORIAS"
+     Monta o mega-menu a partir de window.Amo
+     (linhas, subcategorias e necessidades) e o liga
+     à página de catálogo com o filtro já aplicado.
+     - passar o cursor abre o menu (desktop);
+     - clicar no botão só abre/fecha o menu.
+     ════════════════════════════════════════════ */
+  const CATALOGO = '/catalogo.html';
+
+  /* monta o endereço do catálogo com o filtro desejado */
+  function catalogoURL(params) {
+    const q = new URLSearchParams(params);
+    return CATALOGO + '?' + q.toString();
+  }
+
+  /* desenha o conteúdo do menu com base nos dados de produtos.js */
+  function buildCategoriasMenu(menu, Amo) {
+    const esc = Amo.esc || ((s) => s);
+
+    const cols = Amo.LINES.map((line) => {
+      const titleHref = catalogoURL({ linha: line.id });
+
+      // linhas com subcategorias (capilar, corporal, acessórios)
+      if (line.subs && line.subs.length) {
+        const subs = line.subs.map((sub) => {
+          const href = catalogoURL({ linha: line.id, cat: sub });
+          return `<li><a class="mm-link" role="menuitem" href="${href}">${esc(sub)}</a></li>`;
+        }).join('');
+        return `
+          <div class="mm-col">
+            <a class="mm-col-title" role="menuitem" href="${titleHref}">${esc(line.name)}
+              <svg class="mm-col-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </a>
+            <ul class="mm-subs">${subs}</ul>
+          </div>`;
+      }
+
+      // linha sem subcategorias (combos): só o título + texto de apoio
+      return `
+        <div class="mm-col">
+          <a class="mm-col-title" role="menuitem" href="${titleHref}">${esc(line.name)}
+            <svg class="mm-col-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          </a>
+          <p class="mm-col-note">${esc(line.blurb || 'Ver todos')}</p>
+        </div>`;
+    }).join('');
+
+    // necessidades: versão compacta, em forma de chips
+    const needs = (Amo.NEEDS || []).map((need) => {
+      const href = catalogoURL({ necessidade: need.id });
+      return `<li><a class="mm-chip" role="menuitem" href="${href}">${esc(need.name)}</a></li>`;
+    }).join('');
+
+    const needsBlock = needs
+      ? `<div class="mm-needs">
+           <span class="mm-needs-title">Por necessidade</span>
+           <ul class="mm-chips">${needs}</ul>
+         </div>`
+      : '';
+
+    menu.innerHTML = `<div class="nav-megamenu-inner">${cols}${needsBlock}</div>`;
+  }
+
+  function initCategoriasMenu() {
+    const item    = $('#navCategoriasItem');
+    const trigger = $('#navCatTrigger');
+    const menu    = $('#navCatMenu');
+    if (!item || !trigger || !menu) return;
+
+    const Amo = window.Amo;
+
+    // sem os dados de produtos.js o botão vira um link simples para o catálogo
+    if (!Amo || !Array.isArray(Amo.LINES)) {
+      trigger.addEventListener('click', () => { location.href = CATALOGO; });
+      return;
+    }
+
+    buildCategoriasMenu(menu, Amo);
+    menu.hidden = false;   // passa a ser controlado por CSS (.is-open)
+
+    const nav = $('#nav');
+    const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
+                        && window.innerWidth > 960;
+
+    function openMenu() {
+      item.classList.add('is-open');
+      trigger.setAttribute('aria-expanded', 'true');
+    }
+    function closeMenu() {
+      item.classList.remove('is-open');
+      trigger.setAttribute('aria-expanded', 'false');
+    }
+    function toggleMenu() {
+      item.classList.contains('is-open') ? closeMenu() : openMenu();
+    }
+
+    // clicar no botão só abre/fecha o menu
+    trigger.addEventListener('click', (e) => {
+      e.preventDefault();
+      toggleMenu();
+    });
+
+    // abrir ao passar o cursor (desktop com mouse)
+    item.addEventListener('mouseenter', () => { if (canHover()) openMenu(); });
+    item.addEventListener('mouseleave', () => { if (canHover()) closeMenu(); });
+
+    // fecha com Esc (e devolve o foco ao botão)
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && item.classList.contains('is-open')) {
+        closeMenu();
+        trigger.focus();
+      }
+    });
+
+    // fecha ao clicar fora
+    document.addEventListener('click', (e) => {
+      if (item.classList.contains('is-open') && !item.contains(e.target)) closeMenu();
+    });
+
+    // ao escolher uma categoria, fecha o menu (e o painel mobile da navbar)
+    menu.addEventListener('click', (e) => {
+      if (e.target.closest('a')) {
+        closeMenu();
+        if (nav) nav.classList.remove('nav-open');
+      }
+    });
+
+    // rolar a página ou esconder a navbar fecha o menu aberto
+    window.addEventListener('scroll', () => {
+      if (item.classList.contains('is-open') && canHover()) closeMenu();
+    }, { passive: true });
+
+    // trocar de layout (desktop/mobile) recolhe o menu
+    window.addEventListener('resize', closeMenu);
+  }
+
+  /* ════════════════════════════════════════════
      3. TIPOS DE CABELO — painéis que se expandem
      Abre o guia do tipo escolhido, preenche os
      produtos indicados, liga o WhatsApp e o teste
@@ -726,6 +863,7 @@
   function init() {
     initHero();
     initNav();
+    initCategoriasMenu();
     initHairGuide();
     initChatbot();
     initBrandStory();

@@ -3,10 +3,12 @@
 
    Camada única de acesso ao backend. Espelha as rotas de app.py:
 
-     GET  /api/products            → lista com filtros/paginação
-     GET  /api/products/<slug>     → detalhe de um produto
+     GET  /api/products            → lista com filtros/paginação (line, cat, need, brand, q, preço, ofertas, ordenação)
+     GET  /api/products/<slug>     → detalhe de um produto (inclui needs e, se for combo, items)
      POST /api/products            → cria produto (►► JWT, ainda 501 no backend)
-     GET  /api/categories          → categorias com contagem
+     GET  /api/categories          → categorias com contagem e linha (line_slug/line_name)
+     GET  /api/lines               → linhas de produto com suas categorias e contagem
+     GET  /api/needs               → necessidades em uso, com contagem
      GET  /api/health              → healthcheck
 
    Este arquivo é só TRANSPORTE: devolve o JSON cru da API, do jeito
@@ -108,13 +110,16 @@
 
   /**
    * GET /api/products
-   * @param {object} params  cat, q, price_max, sale_only, sort, page, page_size
+   * @param {object} params  line, cat, need, brand, q, price_max, sale_only, sort, page, page_size
    * @returns {Promise<{items: Array, pagination: object}>}  JSON cru da API
    */
   function listProducts(params) {
     params = params || {};
     const query = {
+      line: params.line,
       cat: params.cat,
+      need: params.need,
+      brand: params.brand,
       q: params.q,
       price_max: params.price_max,
       sort: params.sort,
@@ -138,11 +143,27 @@
 
   /**
    * GET /api/categories
-   * @returns {Promise<Array>}  categorias com { id, name, slug, product_count }
+   * @returns {Promise<Array>}  categorias com { id, name, slug, line_slug, line_name, product_count }
    */
   function listCategories() {
     return request('/categories');
   }
+
+  /**
+   * GET /api/lines
+   * @returns {Promise<Array>}  linhas com { id, slug, name, blurb, categories: [{ id, name, slug, product_count }] }
+   */
+  function listLines() {
+    return request('/lines');
+  }
+
+  /**
+   * GET /api/needs
+   * @returns {Promise<Array>}  necessidades em uso, com { id, slug, name, tone, hint, product_count }
+   */
+  function listNeeds() {
+    return request('/needs');
+  } 
 
   /**
    * POST /api/products  (►► JWT — hoje o backend ainda devolve 501)
@@ -174,6 +195,8 @@
     listProducts,
     getProduct,
     listCategories,
+    listLines,
+    listNeeds,
     createProduct,
     health
   };

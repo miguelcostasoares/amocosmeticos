@@ -525,6 +525,13 @@
   async function init() {
     Amo = window.Amo;
     if (!Amo) return;
+    // Amo.LINES/Amo.NEEDS são preenchidas por produtos.js (loadTaxonomy),
+    // que já cai no fallback estático sozinho se a API falhar — então
+    // catalogo.js só precisa aguardar esse boot terminar, sem duplicar
+    // a chamada de fetch. awaitAmoBoot garante essa ordem mesmo que
+    // catalogo.html não tenha nenhuma vitrine que force produtos.js a
+    // rodar mais cedo.
+    await Amo.whenReady();
     LINES = Amo.LINES;
     NEEDS = Amo.NEEDS;
     PRODUCTS = await loadProducts();

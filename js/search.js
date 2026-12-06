@@ -8,9 +8,23 @@
 (function () {
   'use strict';
 
-  /* PRODUTOS — vêm da base única (js/produtos.js → window.AMO_PRODUCTS). */
-  const FALLBACK = [];
-  const PRODUCTS = (Array.isArray(window.AMO_PRODUCTS) && window.AMO_PRODUCTS.length) ? window.AMO_PRODUCTS : FALLBACK;
+  /* PRODUTOS — combinam os estáticos (window.AMO_PRODUCTS) com os vindos
+     da API. Como a busca roda a qualquer momento (o usuário pode digitar
+     assim que a navbar carrega), PRODUCTS começa só com os estáticos e é
+     ampliado assim que o fetch da API responder (ver loadSearchProducts). */
+  let PRODUCTS = Array.isArray(window.AMO_PRODUCTS) ? window.AMO_PRODUCTS : [];
+
+  /**
+   * Busca os produtos da API e funde com os estáticos já carregados.
+   * Chamada uma vez no init(); não bloqueia a abertura da busca — só
+   * amplia os resultados assim que a resposta chegar.
+   */
+  async function loadSearchProducts() {
+    if (!window.Amo || !window.Amo.fetchRemoteProducts) return;
+    const remote = await window.Amo.fetchRemoteProducts();
+    const ids = new Set(PRODUCTS.map((p) => p.id));
+    PRODUCTS = PRODUCTS.concat(remote.filter((p) => !ids.has(p.id)));
+  }
 
   const QUICK       = ['Kits', 'Shampoos', 'Máscaras', 'Óleos', 'Perfumes capilares'];
   const CATALOG_URL = 'catalogo.html';   // ajuste se o catálogo tiver outro caminho
@@ -157,6 +171,10 @@
     const trigger = $('#navSearchTrigger');
     const box = $('#navSearch');
     if (!nav || !trigger || !box) return;
+
+    // não bloqueia a navbar: a busca abre normalmente com os estáticos
+    // e passa a incluir os produtos da API assim que o fetch terminar.
+    loadSearchProducts();
 
     input    = $('#navSearchInput', box);
     panel    = $('#searchPanel', box);

@@ -1,95 +1,137 @@
 -- ══════════════════════════════════════════════════════════════
--- AMO COSMÉTICOS — SCHEMA DO CATÁLOGO (MySQL 8+)
--- Rode este script inteiro no MySQL Workbench, em um schema vazio.
+-- AMO COSMÉTICOS — SCHEMA DO CATÁLOGO (MySQL 8+) — v2
+-- Rode este script inteiro no MySQL Workbench, em um schema vazio
+-- (ou já existente: o script começa dando DROP em tudo, então é
+-- seguro rodar de novo do zero).
 --
--- Cobre: categorias, produtos, imagens extras, benefícios e
--- variantes (ex.: tamanhos de perfume, com preço/estoque próprios).
+-- NOVIDADES NESTA VERSÃO (em relação ao schema anterior):
+--   1) product_lines      — nível acima de categoria (capilar, corporal,
+--                            acessórios, combos), confirmado pela
+--                            estrutura LINES do frontend (produtos.js).
+--   2) categories.line_id — toda categoria agora pertence a uma linha.
+--   3) needs               — catálogo de "necessidades" (cabelos
+--                            ressecados, frizz, etc.), confirmado pela
+--                            estrutura NEEDS do frontend.
+--   4) product_needs       — associação N:N entre produto e necessidade
+--                            (um produto atende várias necessidades, e
+--                            uma necessidade é atendida por vários
+--                            produtos — confirmado pelo array `needs`
+--                            em cada produto do frontend).
+--   5) product_combo_items — um combo é um PRODUCT normal que também
+--                            aparece aqui como "pai", listando os
+--                            produtos que o compõem (campo `items` no
+--                            frontend). Auto-relacionamento em products.
 --
--- Decisões de modelagem importantes (documentadas aqui para que
--- o time todo entenda o "porquê"):
---
--- 1) `products.id` é um INT autoincrement (chave técnica), e
---    `products.slug` é a string legível usada na URL do frontend
---    (ex.: 'kit-newhair'). Separamos os dois porque PK numérica é
---    mais eficiente para índices/FKs, e o slug pode mudar de regra
---    no futuro (ex.: virar slug + idioma) sem afetar relações.
---
--- 2) `old_price` é NULL quando não há promoção (não usamos 0 como
---    "sem desconto", diferente do frontend atual, que usa `old: 0`).
---    NULL é semanticamente mais correto no banco. A camada de API
---    decide como devolver isso ao frontend.
---
--- 3) Produtos com variantes (ex.: perfume 60ml/120ml) têm cada
---    variante com seu PRÓPRIO preço, preço promocional e estoque,
---    independentes dos campos do produto "pai". O produto pai
---    sempre mantém price/old_price/stock_quantity "de vitrine"
---    (os valores mostrados no card quando nenhuma variante foi
---    escolhida ainda), espelhando o comportamento do catalogo.js.
+-- Decisões de modelagem mantidas da v1 (documentadas lá, repetidas
+-- aqui em resumo): products.slug é a chave legível da URL; old_price
+-- é NULL (não 0) quando não há promoção; variantes têm preço/estoque
+-- próprios e independentes do produto pai.
 -- ══════════════════════════════════════════════════════════════
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
--- ──────────────────────────────────────────────────────────────
--- Tabela: categories
--- Conjunto fechado hoje (Shampoos, Condicionadores, Óleos,
--- Perfumes, Máscaras, Kits), mas fica como tabela (não ENUM)
--- para permitir adicionar categorias sem alterar o schema.
--- ──────────────────────────────────────────────────────────────
+DROP TABLE IF EXISTS product_combo_items;
+DROP TABLE IF EXISTS product_needs;
 DROP TABLE IF EXISTS product_variants;
 DROP TABLE IF EXISTS product_benefits;
 DROP TABLE IF EXISTS product_images;
 DROP TABLE IF EXISTS products;
+DROP TABLE IF EXISTS needs;
 DROP TABLE IF EXISTS categories;
+DROP TABLE IF EXISTS product_lines;
 
+-- ──────────────────────────────────────────────────────────────
+-- Tabela: product_lines
+-- Nível acima de categoria. Ex.: 'Linha capilar', 'Linha corporal',
+-- 'Acessórios', 'Combos'. Confirmado por LINES em produtos.js —
+-- cada linha tem um `blurb` (frase de efeito) além do nome.
+-- ──────────────────────────────────────────────────────────────
+CREATE TABLE product_lines (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    slug          VARCHAR(40)  NOT NULL,              -- ex: 'capilar' (é o `id` usado no front: LINES[].id)
+    name          VARCHAR(80)  NOT NULL,              -- ex: 'Linha capilar'
+    blurb         VARCHAR(160) NULL,                  -- ex: 'Do banho à finalização'
+    display_order SMALLINT     NOT NULL DEFAULT 0,
+
+    UNIQUE KEY uq_product_lines_slug (slug)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ──────────────────────────────────────────────────────────────
+-- Tabela: categories
+-- Agora é a SUBCATEGORIA dentro de uma linha (ex.: 'Shampoos' dentro
+-- de 'Linha capilar'). line_id é obrigatório: toda categoria pertence
+-- a exatamente uma linha, conforme LINES[].subs no frontend.
+-- ──────────────────────────────────────────────────────────────
 CREATE TABLE categories (
     id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    line_id       INT UNSIGNED NOT NULL,
     name          VARCHAR(80)  NOT NULL,                 -- ex: 'Óleos'
-    slug          VARCHAR(80)  NOT NULL,                 -- ex: 'oleos' (usado em ?cat= amigável, se adotado)
-    display_order SMALLINT     NOT NULL DEFAULT 0,        -- ordem de exibição nos filtros/menus
+    slug          VARCHAR(80)  NOT NULL,                 -- ex: 'oleos'
+    display_order SMALLINT     NOT NULL DEFAULT 0,
     created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     UNIQUE KEY uq_categories_name (name),
-    UNIQUE KEY uq_categories_slug (slug)
+    UNIQUE KEY uq_categories_slug (slug),
+    KEY idx_categories_line (line_id),
+
+    CONSTRAINT fk_categories_line
+        FOREIGN KEY (line_id) REFERENCES product_lines(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT          -- impede apagar linha que ainda tem categoria
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ──────────────────────────────────────────────────────────────
+-- Tabela: needs
+-- Catálogo de "necessidades" do cabelo/corpo (ex.: 'Cabelos
+-- ressecados', 'Controle de frizz'). Confirmado por NEEDS no
+-- frontend — cada necessidade tem um `tone` (cor do cronograma
+-- capilar na home: h=hidratação, n=nutrição, r=reconstrução) e um
+-- `hint` (texto de apoio exibido no catálogo).
+-- ──────────────────────────────────────────────────────────────
+CREATE TABLE needs (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    slug          VARCHAR(40)  NOT NULL,              -- ex: 'ressecados' (é o `id` usado no front: NEEDS[].id)
+    name          VARCHAR(80)  NOT NULL,              -- ex: 'Cabelos ressecados'
+    tone          ENUM('h','n','r') NOT NULL,         -- hidratação | nutrição | reconstrução
+    hint          VARCHAR(160) NULL,                  -- ex: 'Fios ásperos, pontas secas e sem maciez'
+    display_order SMALLINT     NOT NULL DEFAULT 0,
+
+    UNIQUE KEY uq_needs_slug (slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
 -- Tabela: products
--- Núcleo do catálogo. Cobre todos os campos lidos por
--- produtos.js / catalogo.js / produto.js no frontend atual.
+-- Mesma estrutura da v1. Um combo é um PRODUCT normal (is_active=1,
+-- com seu próprio price/old_price "de vitrine") cujos componentes
+-- são listados em product_combo_items — não há coluna extra aqui
+-- para marcar "é combo": a presença de linhas em
+-- product_combo_items é o que define isso (mesma regra do frontend:
+-- isCombo(p) = Array.isArray(p.items) && p.items.length > 0).
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE products (
     id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    slug            VARCHAR(140)   NOT NULL,              -- ex: 'kit-newhair' (vira produto.html?id=)
+    slug            VARCHAR(140)   NOT NULL,
     name            VARCHAR(160)   NOT NULL,
     brand           VARCHAR(100)   NOT NULL,
     category_id     INT UNSIGNED   NOT NULL,
 
-    -- preço "de vitrine": usado no card quando o produto não tem
-    -- variante selecionada, ou quando o produto é simples (sem variantes)
     price           DECIMAL(10,2)  NOT NULL,
-    old_price       DECIMAL(10,2)  NULL,                  -- NULL = sem promoção
+    old_price       DECIMAL(10,2)  NULL,
 
-    -- textos (card e página de produto)
-    short_description   VARCHAR(255) NOT NULL,            -- campo `desc` do frontend (frase curta do card)
-    full_description     TEXT        NULL,                -- campo `about` (texto completo da página)
-    how_to_use           TEXT        NULL,                -- campo `howTo`
-    content_size          VARCHAR(120) NULL,               -- campo `size` (texto livre, ex: '300 ml')
+    short_description    VARCHAR(255) NOT NULL,
+    full_description     TEXT        NULL,
+    how_to_use           TEXT        NULL,
+    content_size         VARCHAR(120) NULL,
 
-    -- imagem principal (capa do card). Galeria extra vai em product_images.
     main_image_url  VARCHAR(255)   NOT NULL,
 
-    -- métricas usadas em ordenação/exibição
-    rating          DECIMAL(2,1)   NOT NULL DEFAULT 0.0,  -- 0.0 a 5.0
-    popularity      INT UNSIGNED   NOT NULL DEFAULT 0,    -- campo `pop`, usado em "mais vendidos"
-
-    -- estoque "de vitrine": usado quando o produto NÃO tem variantes.
-    -- Quando o produto tem variantes, o estoque exibido é a soma das
-    -- variantes (calculado pela API, não armazenado aqui).
+    rating          DECIMAL(2,1)   NOT NULL DEFAULT 0.0,
+    popularity      INT UNSIGNED   NOT NULL DEFAULT 0,
     stock_quantity  INT UNSIGNED   NOT NULL DEFAULT 0,
 
-    is_active       TINYINT(1)     NOT NULL DEFAULT 1,    -- permite "ocultar" produto sem apagar
+    is_active       TINYINT(1)     NOT NULL DEFAULT 1,
     created_at      DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
@@ -102,33 +144,28 @@ CREATE TABLE products (
     CONSTRAINT fk_products_category
         FOREIGN KEY (category_id) REFERENCES categories(id)
         ON UPDATE CASCADE
-        ON DELETE RESTRICT          -- impede apagar categoria que ainda tem produtos
+        ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
--- Tabela: product_images
--- Galeria extra do produto (campo `imgs` do frontend).
--- A imagem principal NÃO fica aqui — fica em products.main_image_url.
+-- Tabela: product_images  (sem mudanças em relação à v1)
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE product_images (
     id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     product_id    INT UNSIGNED  NOT NULL,
     image_url     VARCHAR(255)  NOT NULL,
-    display_order SMALLINT      NOT NULL DEFAULT 0,       -- ordem na galeria/thumbs
+    display_order SMALLINT      NOT NULL DEFAULT 0,
 
     CONSTRAINT fk_product_images_product
         FOREIGN KEY (product_id) REFERENCES products(id)
         ON UPDATE CASCADE
-        ON DELETE CASCADE,          -- apagou o produto, apaga as fotos extras dele
+        ON DELETE CASCADE,
 
     KEY idx_product_images_product (product_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
--- Tabela: product_benefits
--- Lista de benefícios (campo `benefits`, array de strings no JS).
--- Vira tabela própria em vez de JSON para permitir consultas e
--- manter a mesma granularidade relacional do resto do schema.
+-- Tabela: product_benefits  (sem mudanças em relação à v1)
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE product_benefits (
     id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
@@ -145,22 +182,13 @@ CREATE TABLE product_benefits (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
--- Tabela: product_variants
--- Variações do produto (ex.: 'Tamanho' → 60 ml / 120 ml), cada
--- uma com preço, preço promocional e estoque PRÓPRIOS, conforme
--- confirmado pela lógica de produto.js (cur() lê do variant
--- quando há um selecionado).
---
--- `variant_group_label` repete em todas as linhas do mesmo
--- produto (ex.: 'Tamanho') — é redundante por design, mas evita
--- uma tabela extra só para o rótulo do grupo, que não tem
--- utilidade própria fora do produto.
+-- Tabela: product_variants  (sem mudanças em relação à v1)
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE product_variants (
     id                    INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     product_id            INT UNSIGNED  NOT NULL,
-    variant_group_label   VARCHAR(60)   NOT NULL,        -- ex: 'Tamanho'
-    name                  VARCHAR(80)   NOT NULL,        -- ex: '120 ml'
+    variant_group_label   VARCHAR(60)   NOT NULL,
+    name                  VARCHAR(80)   NOT NULL,
     price                 DECIMAL(10,2) NOT NULL,
     old_price             DECIMAL(10,2) NULL,
     stock_quantity        INT UNSIGNED  NOT NULL DEFAULT 0,
@@ -174,17 +202,107 @@ CREATE TABLE product_variants (
     KEY idx_product_variants_product (product_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-SET FOREIGN_KEY_CHECKS = 1;
+-- ──────────────────────────────────────────────────────────────
+-- Tabela: product_needs
+-- Associação N:N entre produto e necessidade. Ex.: o
+-- 'Óleo Reparador Noturno' atende 'ressecados' E 'frizz' ao mesmo
+-- tempo — por isso é tabela de associação, não coluna.
+-- ──────────────────────────────────────────────────────────────
+CREATE TABLE product_needs (
+    product_id INT UNSIGNED NOT NULL,
+    need_id    INT UNSIGNED NOT NULL,
+
+    PRIMARY KEY (product_id, need_id),   -- evita duplicar a mesma associação
+
+    CONSTRAINT fk_product_needs_product
+        FOREIGN KEY (product_id) REFERENCES products(id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_product_needs_need
+        FOREIGN KEY (need_id) REFERENCES needs(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,          -- impede apagar necessidade ainda associada a produtos
+
+    KEY idx_product_needs_need (need_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
--- SEED: categorias fixas já conhecidas (conforme comentário no
--- topo do produtos.js do frontend). Rode uma vez após criar as
--- tabelas; são as 6 categorias que o catálogo já usa hoje.
+-- Tabela: product_combo_items
+-- Auto-relacionamento em products: combo_product_id é o combo
+-- (ex.: 'Combo Hidratação Essencial'), item_product_id é cada
+-- produto avulso que o compõe (ex.: 'Shampoo Hidratação Intensa').
+-- Confirmado pelo campo `items` no frontend (array de ids de
+-- produtos). display_order controla a ordem da "tira" de fotos
+-- no card do combo (comboStripHTML em produtos.js).
 -- ──────────────────────────────────────────────────────────────
-INSERT INTO categories (name, slug, display_order) VALUES
-    ('Shampoos',        'shampoos',        1),
-    ('Condicionadores', 'condicionadores', 2),
-    ('Óleos',           'oleos',           3),
-    ('Perfumes',        'perfumes',        4),
-    ('Máscaras',        'mascaras',        5),
-    ('Kits',            'kits',            6);
+CREATE TABLE product_combo_items (
+    combo_product_id INT UNSIGNED NOT NULL,
+    item_product_id  INT UNSIGNED NOT NULL,
+    display_order    SMALLINT     NOT NULL DEFAULT 0,
+
+    PRIMARY KEY (combo_product_id, item_product_id),
+
+    CONSTRAINT fk_combo_items_combo
+        FOREIGN KEY (combo_product_id) REFERENCES products(id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,           -- apagou o combo, apaga só a composição (não os produtos componentes)
+
+    CONSTRAINT fk_combo_items_item
+        FOREIGN KEY (item_product_id) REFERENCES products(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT,          -- impede apagar um produto que ainda compõe algum combo
+
+    KEY idx_combo_items_item (item_product_id),
+
+    -- um produto não pode compor a si mesmo
+    CONSTRAINT chk_combo_items_no_self_reference
+        CHECK (combo_product_id <> item_product_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- ══════════════════════════════════════════════════════════════
+-- SEEDS
+-- ══════════════════════════════════════════════════════════════
+
+-- Linhas (LINES do frontend)
+INSERT INTO product_lines (slug, name, blurb, display_order) VALUES
+    ('capilar',    'Linha capilar',  'Do banho à finalização',                              1),
+    ('corporal',   'Linha corporal', 'Pele macia e perfumada',                              2),
+    ('acessorios', 'Acessórios',     'Cuidado que continua fora do banho',                  3),
+    ('combos',     'Combos',         'Produtos que se completam, por um preço melhor',      4);
+
+-- Categorias (subcategorias dentro de cada linha — LINES[].subs do frontend)
+INSERT INTO categories (line_id, name, slug, display_order) VALUES
+    ((SELECT id FROM product_lines WHERE slug = 'capilar'), 'Kits',                 'kits',                 1),
+    ((SELECT id FROM product_lines WHERE slug = 'capilar'), 'Shampoos',             'shampoos',             2),
+    ((SELECT id FROM product_lines WHERE slug = 'capilar'), 'Máscaras',             'mascaras',             3),
+    ((SELECT id FROM product_lines WHERE slug = 'capilar'), 'Óleos',                'oleos',                4),
+    ((SELECT id FROM product_lines WHERE slug = 'capilar'), 'Protetores térmicos',  'protetores-termicos',  5),
+    ((SELECT id FROM product_lines WHERE slug = 'capilar'), 'Perfumes capilares',   'perfumes-capilares',   6),
+    ((SELECT id FROM product_lines WHERE slug = 'corporal'), 'Hidratantes',         'hidratantes',          1),
+    ((SELECT id FROM product_lines WHERE slug = 'corporal'), 'Esfoliantes',         'esfoliantes',          2),
+    ((SELECT id FROM product_lines WHERE slug = 'corporal'), 'Body splashes',       'body-splashes',        3),
+    ((SELECT id FROM product_lines WHERE slug = 'acessorios'), 'Itens de cetim',    'itens-de-cetim',       1),
+    ((SELECT id FROM product_lines WHERE slug = 'acessorios'), 'Escovas',           'escovas',              2),
+    ((SELECT id FROM product_lines WHERE slug = 'acessorios'), 'Toucas',            'toucas',               3),
+    ((SELECT id FROM product_lines WHERE slug = 'combos'), 'Combos',               'combos',               1);
+
+-- Necessidades (NEEDS do frontend)
+INSERT INTO needs (slug, name, tone, hint, display_order) VALUES
+    ('ressecados',  'Cabelos ressecados',        'n', 'Fios ásperos, pontas secas e sem maciez',      1),
+    ('frizz',       'Controle de frizz',         'h', 'Fios arrepiados, principalmente em dias úmidos', 2),
+    ('danificados', 'Danificados e quebradiços', 'r', 'Fio elástico, que quebra ao pentear',          3),
+    ('quimica',     'Quimicamente tratados',     'r', 'Progressiva, coloração ou descoloração',       4),
+    ('transicao',   'Transição capilar',         'h', 'Duas texturas convivendo no mesmo fio',        5),
+    ('cacheados',   'Cachos e ondas',            'h', 'Definição e movimento sem pesar',              6),
+    ('liso',        'Liso alinhado',             'n', 'Menos volume e mais brilho no liso',           7),
+    ('perfume',     'Fios perfumados',           'n', 'Perfume que dura o dia todo',                  8);
+
+-- ►► Produtos, variantes, needs e combos de exemplo NÃO estão neste
+-- seed — como a estrutura mudou bastante (categorias reorganizadas em
+-- linhas), o ideal é recadastrar os produtos de teste depois que o
+-- time validar este schema, para já nascerem com line/categoria e
+-- needs corretos. Posso gerar esse INSERT de produtos de exemplo
+-- assim que este schema for aprovado.

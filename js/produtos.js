@@ -30,11 +30,22 @@
   'use strict';
 
   /* ►► TAXONOMIA DO CATÁLOGO ◄◄
-     LINES: linhas principais e suas subcategorias (o campo `cat` de cada
-     produto precisa ser exatamente um dos nomes em `subs`).
-     Linhas sem subcategoria (Combos) usam o próprio nome em `cat`.
-     Para criar uma subcategoria nova, acrescente o nome aqui. */
-  const LINES = [
+     LINES e NEEDS agora vêm do backend (GET /api/lines e GET /api/needs
+     — ver fetchRemoteLines/fetchRemoteNeeds, mais abaixo) e são
+     preenchidas em loadTaxonomy(), chamada no boot deste arquivo.
+     Começam vazias; ficam como `let` porque são reatribuídas depois
+     do fetch, e o resto do arquivo (renderLines, filterList etc.)
+     continua lendo LINES/NEEDS normalmente, sem saber que a origem
+     mudou de estático para API. */
+  let LINES = [];
+  let NEEDS = [];
+
+  /* ►► REDE DE SEGURANÇA — só entra em uso se a API estiver fora do ar
+     ou devolver vazio em /api/lines (ver loadTaxonomy). Mantém a home
+     funcional (menu de linhas, filtros do catálogo) mesmo sem backend,
+     ainda que sem a lista completa de necessidades. NÃO é a fonte de
+     verdade: é só o mínimo para a página não quebrar. */
+  const LINES_FALLBACK = [
     { id: 'capilar', name: 'Linha capilar', blurb: 'Do banho à finalização',
       subs: ['Kits', 'Shampoos', 'Máscaras', 'Óleos', 'Protetores térmicos', 'Perfumes capilares'] },
     { id: 'corporal', name: 'Linha corporal', blurb: 'Pele macia e perfumada',
@@ -44,21 +55,7 @@
     { id: 'combos', name: 'Combos', blurb: 'Produtos que se completam, por um preço melhor',
       subs: [] }
   ];
-
-  /* NEEDS: categoria "por necessidade". Cada produto lista os ids em `needs`.
-     `tone` liga a necessidade à cor do cronograma capilar da home:
-     h = hidratação (lilás) · n = nutrição (rosé) · r = reconstrução (dourado).
-     Necessidades sem nenhum produto não aparecem no catálogo. */
-  const NEEDS = [
-    { id: 'ressecados', name: 'Cabelos ressecados', tone: 'n', hint: 'Fios ásperos, pontas secas e sem maciez' },
-    { id: 'frizz', name: 'Controle de frizz', tone: 'h', hint: 'Fios arrepiados, principalmente em dias úmidos' },
-    { id: 'danificados', name: 'Danificados e quebradiços', tone: 'r', hint: 'Fio elástico, que quebra ao pentear' },
-    { id: 'quimica', name: 'Quimicamente tratados', tone: 'r', hint: 'Progressiva, coloração ou descoloração' },
-    { id: 'transicao', name: 'Transição capilar', tone: 'h', hint: 'Duas texturas convivendo no mesmo fio' },
-    { id: 'cacheados', name: 'Cachos e ondas', tone: 'h', hint: 'Definição e movimento sem pesar' },
-    { id: 'liso', name: 'Liso alinhado', tone: 'n', hint: 'Menos volume e mais brilho no liso' },
-    { id: 'perfume', name: 'Fios perfumados', tone: 'n', hint: 'Perfume que dura o dia todo' }
-  ];
+  const NEEDS_FALLBACK = [];  // sem API, é preferível não mostrar necessidades erradas a inventar uma lista
 
   /* ►► PRODUTOS ESTÁTICOS (temporários) ◄◄
      Mantidos só enquanto o upload de imagem não existe no backend/admin.
@@ -297,7 +294,9 @@
       name: apiProduct.name,
       brand: apiProduct.brand,
       cat: apiProduct.category,
-      line: lineOfCat(apiProduct.category),
+      // a API agora devolve a linha pronta (slug de product_lines); lineOfCat()
+      // vira só um fallback para o raro caso de vir vazio/desconhecido.
+      line: apiProduct.line || lineOfCat(apiProduct.category),
       needs: Array.isArray(apiProduct.needs) ? apiProduct.needs : [],
       price: Number(apiProduct.price),
       old: apiProduct.old_price != null ? Number(apiProduct.old_price) : 0,
@@ -327,12 +326,20 @@
         }
       : undefined;
 
+    // Combo: a API devolve os produtos componentes já resolvidos (slug,
+    // nome, preço, imagem). O resto do frontend (isCombo/comboItems em
+    // Amo) só entende `items` como uma lista de ids — então aqui a gente
+    // reduz ao id (slug) de cada componente, do jeito que o front espera.
+    const items = Array.isArray(d.items) && d.items.length
+      ? d.items.map((i) => i.slug)
+      : undefined;
+
     return {
       id: d.slug,
       name: d.name,
       brand: d.brand,
       cat: d.category,
-      line: lineOfCat(d.category),
+      line: d.line || lineOfCat(d.category),
       needs: Array.isArray(d.needs) ? d.needs : [],
       price: Number(d.price),
       old: d.old_price != null ? Number(d.old_price) : 0,
@@ -346,7 +353,8 @@
       rating: Number(d.rating),
       pop: d.popularity,
       stock: d.stock_quantity,
-      variants
+      variants,
+      items
     };
   }
 
@@ -383,6 +391,62 @@
     } catch (err) {
       if (err.status !== 404) console.error('[Amo] Falha ao buscar produto da API:', err);
       return null;
+    }
+  }
+
+  /**
+   * Converte uma linha da API (GET /api/lines) para o shape que o
+   * frontend já usa em LINES: { id, name, blurb, subs: [nomes] }.
+   */
+  function adaptApiLine(apiLine) {
+    return {
+      id: apiLine.slug,
+      name: apiLine.name,
+      blurb: apiLine.blurb || '',
+      subs: Array.isArray(apiLine.categories) ? apiLine.categories.map((c) => c.name) : []
+    };
+  }
+
+  /**
+   * Converte uma necessidade da API (GET /api/needs) para o shape que
+   * o frontend já usa em NEEDS: { id, name, tone, hint }.
+   */
+  function adaptApiNeed(apiNeed) {
+    return {
+      id: apiNeed.slug,
+      name: apiNeed.name,
+      tone: apiNeed.tone,
+      hint: apiNeed.hint || ''
+    };
+  }
+
+  /**
+   * Busca as linhas de produto direto do backend (GET /api/lines).
+   * Devolve SEMPRE um array (vazio em caso de erro), já no shape de LINES.
+   */
+  async function fetchRemoteLines() {
+    if (!window.AmoAPI) { console.error('[Amo] api.js não carregou antes de produtos.js'); return []; }
+    try {
+      const data = await window.AmoAPI.listLines();
+      return Array.isArray(data) ? data.map(adaptApiLine) : [];
+    } catch (err) {
+      console.error('[Amo] Falha ao buscar linhas da API:', err);
+      return [];
+    }
+  }
+
+  /**
+   * Busca as necessidades em uso direto do backend (GET /api/needs).
+   * Devolve SEMPRE um array (vazio em caso de erro), já no shape de NEEDS.
+   */
+  async function fetchRemoteNeeds() {
+    if (!window.AmoAPI) { console.error('[Amo] api.js não carregou antes de produtos.js'); return []; }
+    try {
+      const data = await window.AmoAPI.listNeeds();
+      return Array.isArray(data) ? data.map(adaptApiNeed) : [];
+    } catch (err) {
+      console.error('[Amo] Falha ao buscar necessidades da API:', err);
+      return [];
     }
   }
 
@@ -705,15 +769,36 @@
   window.AMO_PRODUCTS = PRODUCTS; // ainda só os estáticos — script.js e produto.js seguem lendo isto sem mudança
   window.Amo = {
     BRL, esc, find, url, onSale, off, stockOf, LOW_STOCK, WHATSAPP, cardHTML, renderInto, lists, likedNames,
-    LINES, NEEDS, lineOfCat,
+    get LINES() { return LINES; }, // getters: LINES/NEEDS são reatribuídas após o fetch (ver loadTaxonomy)
+    get NEEDS() { return NEEDS; }, // um objeto espalhado congelaria o array vazio inicial
+    lineOfCat,
     isCombo, comboItems, comboFull, comboSave,        // combos
     comboShelfHTML, renderCombos,                     // prateleira de combos
     matchesNeed,                                      // usado por renderVitrines
     renderVitrines,
     favList, renderFavStage, urgencyLabel, starsHTML, // Queridinhos
     fetchRemoteProducts, // ►► catalogo.js: puxa a lista real do banco (GET /api/products)
-    fetchRemoteProduct   // ►► produto.js: puxa o detalhe real do banco (GET /api/products/<slug>)
+    fetchRemoteProduct,  // ►► produto.js: puxa o detalhe real do banco (GET /api/products/<slug>)
+    fetchRemoteLines,    // ►► puxa as linhas do banco (GET /api/lines)
+    fetchRemoteNeeds,    // ►► puxa as necessidades do banco (GET /api/needs)
+    whenReady: () => boot()   // ►► aguarda LINES/NEEDS estarem prontas (reais ou fallback), sem duplicar fetch
   };
+
+  /**
+   * Busca LINES e NEEDS no backend antes do primeiro desenho da página.
+   * Precisa rodar antes de qualquer render que dependa delas (lineOfCat,
+   * renderLines, renderNeeds em catalogo.js etc.).
+   *
+   * Se a API falhar ou devolver lista vazia, cai no fallback estático
+   * mínimo (LINES_FALLBACK/NEEDS_FALLBACK) em vez de deixar a home sem
+   * nenhuma linha/categoria para navegar.
+   */
+  async function loadTaxonomy() {
+    const [lines, needs] = await Promise.all([fetchRemoteLines(), fetchRemoteNeeds()]);
+    LINES = lines.length ? lines : LINES_FALLBACK;
+    NEEDS = needs.length ? needs : NEEDS_FALLBACK;
+    if (!lines.length) console.warn('[Amo] /api/lines indisponível ou vazio — usando fallback estático de linhas.');
+  }
 
   // vitrines já presentes no HTML acima deste <script> renderizam na hora,
   // antes do script.js/account.js, para que eles enxerguem os cards.
@@ -723,6 +808,17 @@
     renderCombos();
   }
 
-  desenharTudo();
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', desenharTudo);
+  /* Promise única do boot: qualquer arquivo que precise que LINES/NEEDS
+     já estejam resolvidas (reais ou fallback) pode usar Amo.whenReady()
+     em vez de repetir fetchRemoteLines/fetchRemoteNeeds por conta própria. */
+  let bootPromise = null;
+
+  function boot() {
+    if (bootPromise) return bootPromise;   // evita rodar o boot duas vezes
+    bootPromise = loadTaxonomy().then(desenharTudo);
+    return bootPromise;
+  }
+
+  boot();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 })();

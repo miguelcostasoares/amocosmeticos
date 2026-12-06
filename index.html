@@ -46,7 +46,14 @@
   <ul class="nav-center" id="navCenter">
     <li><a href="/index.html" aria-current="page">Início</a></li>
     <li><a href="/catalogo.html">Catálogo</a></li>
-    <li><a href="#categorias">Categorias</a></li>
+    <li class="nav-item nav-item--menu" id="navCategoriasItem">
+      <button type="button" class="nav-cat-trigger" id="navCatTrigger" aria-haspopup="true" aria-expanded="false" aria-controls="navCatMenu">
+        Categorias
+        <svg class="nav-cat-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <!-- Mega-menu de categorias: preenchido por js/script.js (initCategoriasMenu) -->
+      <div class="nav-megamenu" id="navCatMenu" role="menu" aria-label="Categorias" hidden></div>
+    </li>
     <li><a href="/catalogo.html?linha=combos">Combos</a></li>
     <li><a href="/catalogo.html?ofertas=1">Ofertas</a></li>
     <li><a href="#nossa-historia">Sobre nós</a></li>

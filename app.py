@@ -29,7 +29,7 @@ from typing import Optional, List
 from flask import Flask, Blueprint, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
-from sqlalchemy import select, func
+from sqlalchemy import select, func, Table, Column, Integer, ForeignKey
 from pydantic import BaseModel, Field, ConfigDict
 
 from security import jwt_required  # ►► JWT: decorator placeholder, ver security.py
@@ -80,19 +80,83 @@ migrate = Migrate()
 # MODELS (SQLAlchemy 2.0) — espelham database/schema.sql
 # ══════════════════════════════════════════════════════════════
 
+class ProductLine(db.Model):
+    """
+    Linha de produto (Linha capilar, Linha corporal, Acessórios, Combos).
+    Fica um nível acima de Category — cada categoria pertence a uma
+    linha, conforme a estrutura LINES do frontend (produtos.js), onde
+    cada linha tem um id, um nome e uma lista de subcategorias (`subs`).
+    """
+
+    __tablename__ = "product_lines"
+
+    id = db.Column(db.Integer, primary_key=True)
+    slug = db.Column(db.String(40), nullable=False, unique=True)  # ex: 'capilar'
+    name = db.Column(db.String(80), nullable=False)  # ex: 'Linha capilar'
+    blurb = db.Column(db.String(160), nullable=True)  # ex: 'Do banho à finalização'
+    display_order = db.Column(db.SmallInteger, nullable=False, default=0)
+
+    categories = db.relationship("Category", back_populates="line", order_by="Category.display_order")
+
+
 class Category(db.Model):
-    """Categoria do produto (Shampoos, Óleos, Perfumes, etc.)."""
+    """
+    Categoria do produto (Shampoos, Óleos, Perfumes, etc.) — hoje é a
+    SUBCATEGORIA dentro de uma linha (ex.: 'Shampoos' pertence à
+    'Linha capilar'), por isso tem a FK obrigatória para ProductLine.
+    """
 
     __tablename__ = "categories"
 
     id = db.Column(db.Integer, primary_key=True)
+    line_id = db.Column(db.Integer, db.ForeignKey("product_lines.id"), nullable=False)
     name = db.Column(db.String(80), nullable=False, unique=True)
     slug = db.Column(db.String(80), nullable=False, unique=True)
     display_order = db.Column(db.SmallInteger, nullable=False, default=0)
     created_at = db.Column(db.DateTime, server_default=func.now())
     updated_at = db.Column(db.DateTime, server_default=func.now(), onupdate=func.now())
 
+    line = db.relationship("ProductLine", back_populates="categories")
     products = db.relationship("Product", back_populates="category")
+
+
+class Need(db.Model):
+    """
+    Necessidade do catálogo (ex.: 'Cabelos ressecados', 'Controle de
+    frizz'). Confirmado pela estrutura NEEDS do frontend (produtos.js):
+    cada necessidade tem um `tone` (cor usada no cronograma capilar da
+    home) e um `hint` (texto de apoio exibido no catálogo).
+    """
+
+    __tablename__ = "needs"
+
+    id = db.Column(db.Integer, primary_key=True)
+    slug = db.Column(db.String(40), nullable=False, unique=True)  # ex: 'ressecados'
+    name = db.Column(db.String(80), nullable=False)  # ex: 'Cabelos ressecados'
+    tone = db.Column(db.Enum("h", "n", "r", name="need_tone"), nullable=False)
+    hint = db.Column(db.String(160), nullable=True)
+    display_order = db.Column(db.SmallInteger, nullable=False, default=0)
+
+
+# Tabela de associação N:N entre Product e Need (um produto atende várias
+# necessidades, e uma necessidade é atendida por vários produtos).
+# Não precisa de model própria: é só a tabela de ligação.
+product_needs = Table(
+    "product_needs",
+    db.metadata,
+    Column("product_id", Integer, ForeignKey("products.id"), primary_key=True),
+    Column("need_id", Integer, ForeignKey("needs.id"), primary_key=True),
+)
+
+# Tabela de associação N:N "auto-relacionada" em Product, para os combos:
+# combo_product_id é o combo, item_product_id é cada produto que o compõe.
+product_combo_items = Table(
+    "product_combo_items",
+    db.metadata,
+    Column("combo_product_id", Integer, ForeignKey("products.id"), primary_key=True),
+    Column("item_product_id", Integer, ForeignKey("products.id"), primary_key=True),
+    Column("display_order", Integer, nullable=False, default=0),
+)
 
 
 class Product(db.Model):
@@ -141,6 +205,22 @@ class Product(db.Model):
         "ProductVariant", back_populates="product",
         order_by="ProductVariant.display_order", cascade="all, delete-orphan",
     )
+    needs = db.relationship("Need", secondary=product_needs, order_by="Need.display_order")
+
+    # Produtos que este produto compõe quando ele próprio é um combo
+    # (ex.: no 'Combo Hidratação', combo_items traz Shampoo + Máscara).
+    combo_items = db.relationship(
+        "Product",
+        secondary=product_combo_items,
+        primaryjoin=(product_combo_items.c.combo_product_id == id),
+        secondaryjoin=(product_combo_items.c.item_product_id == id),
+        order_by=product_combo_items.c.display_order,
+    )
+
+    @property
+    def is_combo(self) -> bool:
+        """Replica isCombo(p) do frontend: é combo se tiver itens compondo-o."""
+        return len(self.combo_items) > 0
 
     @property
     def effective_stock(self) -> int:
@@ -215,14 +295,39 @@ class ProductVariant(db.Model):
 # Mantidos separados dos models: o ORM nunca é serializado direto.
 # ══════════════════════════════════════════════════════════════
 
+class ProductLineOut(BaseModel):
+    """Representação de uma linha de produto devolvida pela API."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    slug: str
+    name: str
+    blurb: Optional[str] = None
+
+
+class NeedOut(BaseModel):
+    """Representação de uma necessidade devolvida pela API."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    slug: str
+    name: str
+    tone: str
+    hint: Optional[str] = None
+
+
 class CategoryOut(BaseModel):
-    """Representação de categoria devolvida pela API."""
+    """Representação de categoria devolvida pela API, com a linha a que pertence."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: int
     name: str
     slug: str
+    line_slug: str   # achatado para o frontend não precisar de outra chamada
+    line_name: str
 
 
 class ProductVariantOut(BaseModel):
@@ -251,6 +356,8 @@ class ProductCardOut(BaseModel):
     name: str
     brand: str
     category: str  # nome da categoria, já "achatado" (ver serialização no service)
+    line: str       # slug da linha (capilar/corporal/acessorios/combos), para os filtros do catalogo.js
+    needs: List[str] = Field(default_factory=list)  # slugs das necessidades atendidas
     price: Decimal
     old_price: Optional[Decimal] = None
     short_description: str
@@ -258,6 +365,18 @@ class ProductCardOut(BaseModel):
     rating: Decimal
     popularity: int
     stock_quantity: int  # já é o effective_stock (considera variantes)
+
+
+class ProductComboItemOut(BaseModel):
+    """Produto componente de um combo, no formato enxuto (mesmo shape de card)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    slug: str
+    name: str
+    brand: str
+    price: Decimal
+    main_image_url: str
 
 
 class ProductDetailOut(BaseModel):
@@ -270,6 +389,8 @@ class ProductDetailOut(BaseModel):
     name: str
     brand: str
     category: str
+    line: str
+    needs: List[str] = Field(default_factory=list)
     price: Decimal
     old_price: Optional[Decimal] = None
     short_description: str
@@ -283,18 +404,22 @@ class ProductDetailOut(BaseModel):
     popularity: int
     stock_quantity: int
     variants: List[ProductVariantOut] = Field(default_factory=list)
+    items: List[ProductComboItemOut] = Field(default_factory=list)  # só populado quando o produto é um combo
 
 
 class ProductListQuery(BaseModel):
     """
     Valida os query params de GET /api/products, espelhando os
-    filtros já existentes no catalogo.js (cat, q, preço, ofertas,
-    ordenação e paginação).
+    filtros já existentes no catalogo.js (linha, cat, necessidade,
+    marca, q, preço, ofertas, ordenação e paginação).
     """
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
+    line: Optional[str] = None         # slug da linha (ex.: 'capilar')
     cat: Optional[str] = None          # nome da categoria (ex.: 'Óleos') ou slug
+    need: Optional[str] = None         # slug da necessidade (ex.: 'ressecados')
+    brand: Optional[str] = None        # nome exato da marca (ex.: 'New Hair')
     q: Optional[str] = None            # busca livre (nome, marca, categoria, descrição)
     price_max: Optional[Decimal] = Field(default=None, ge=0)
     sale_only: bool = False
@@ -312,10 +437,31 @@ def _apply_product_filters(stmt, params: ProductListQuery):
     """Aplica, em cadeia, os filtros vindos de ProductListQuery."""
     stmt = stmt.where(Product.is_active.is_(True))
 
+    # cat e line podem vir juntos ou separados; o JOIN com Category só
+    # precisa acontecer uma vez mesmo que os dois filtros estejam presentes.
+    needs_category_join = bool(
+        (params.cat and params.cat.lower() != "todos") or params.line
+    )
+    if needs_category_join:
+        stmt = stmt.join(Category, Product.category_id == Category.id)
+
     if params.cat and params.cat.lower() != "todos":
-        stmt = stmt.join(Category).where(
-            (Category.name == params.cat) | (Category.slug == params.cat.lower())
+        stmt = stmt.where((Category.name == params.cat) | (Category.slug == params.cat.lower()))
+
+    if params.line:
+        stmt = stmt.join(ProductLine, Category.line_id == ProductLine.id).where(
+            ProductLine.slug == params.line.lower()
         )
+
+    if params.need:
+        stmt = (
+            stmt.join(product_needs, Product.id == product_needs.c.product_id)
+            .join(Need, product_needs.c.need_id == Need.id)
+            .where(Need.slug == params.need.lower())
+        )
+
+    if params.brand:
+        stmt = stmt.where(Product.brand == params.brand)
 
     if params.price_max is not None:
         stmt = stmt.where(Product.price <= params.price_max)
@@ -344,13 +490,15 @@ def _apply_product_filters(stmt, params: ProductListQuery):
 
 
 def _product_to_card(product: Product) -> ProductCardOut:
-    """Achata o relacionamento `category` para string, como o frontend espera."""
+    """Achata os relacionamentos `category`/`line`/`needs`, como o frontend espera."""
     return ProductCardOut(
         id=product.id,
         slug=product.slug,
         name=product.name,
         brand=product.brand,
         category=product.category.name,
+        line=product.category.line.slug,
+        needs=[n.slug for n in product.needs],
         price=product.price,
         old_price=product.old_price,
         short_description=product.short_description,
@@ -369,6 +517,8 @@ def _product_to_detail(product: Product) -> ProductDetailOut:
         name=product.name,
         brand=product.brand,
         category=product.category.name,
+        line=product.category.line.slug,
+        needs=[n.slug for n in product.needs],
         price=product.price,
         old_price=product.old_price,
         short_description=product.short_description,
@@ -382,6 +532,7 @@ def _product_to_detail(product: Product) -> ProductDetailOut:
         popularity=product.popularity,
         stock_quantity=product.effective_stock,
         variants=[ProductVariantOut.model_validate(v) for v in product.variants],
+        items=[ProductComboItemOut.model_validate(i) for i in product.combo_items],
     )
 
 
@@ -407,7 +558,10 @@ def list_products():
     """
     try:
         params = ProductListQuery(
+            line=request.args.get("line"),
             cat=request.args.get("cat"),
+            need=request.args.get("need") or request.args.get("necessidade"),
+            brand=request.args.get("brand") or request.args.get("marca"),
             q=request.args.get("q"),
             price_max=request.args.get("price_max"),
             sale_only=request.args.get("ofertas") == "1" or request.args.get("sale_only") == "true",
@@ -476,11 +630,13 @@ def list_categories():
     GET /api/categories
 
     Lista as categorias com a contagem de produtos ativos em cada
-    uma — mesma informação que o filtro lateral do catálogo mostra
-    (ex.: "Óleos (3)"), hoje calculada no catalogo.js no frontend.
+    uma e a linha a que pertencem — mesma informação que o filtro
+    lateral do catálogo mostra (ex.: "Óleos (3)", dentro de "Linha
+    capilar"), hoje calculada no catalogo.js no frontend.
     """
     stmt = (
         select(Category, func.count(Product.id).label("product_count"))
+        .join(ProductLine, Category.line_id == ProductLine.id)
         .outerjoin(Product, (Product.category_id == Category.id) & (Product.is_active.is_(True)))
         .group_by(Category.id)
         .order_by(Category.display_order.asc())
@@ -489,10 +645,85 @@ def list_categories():
 
     return jsonify([
         {
-            **CategoryOut.model_validate(category).model_dump(mode="json"),
+            "id": category.id,
+            "name": category.name,
+            "slug": category.slug,
+            "line_slug": category.line.slug,
+            "line_name": category.line.name,
             "product_count": product_count,
         }
         for category, product_count in rows
+    ])
+
+
+lines_bp = Blueprint("lines", __name__)
+needs_bp = Blueprint("needs", __name__)
+
+
+@lines_bp.get("")
+def list_lines():
+    """
+    GET /api/lines
+
+    Lista as linhas de produto (Linha capilar, Linha corporal,
+    Acessórios, Combos) com suas categorias filhas e a contagem de
+    produtos ativos em cada categoria. Substitui, no backend, a
+    constante LINES hoje hardcoded em produtos.js.
+    """
+    lines = db.session.scalars(
+        select(ProductLine).order_by(ProductLine.display_order.asc())
+    ).all()
+
+    count_stmt = (
+        select(Category.id, func.count(Product.id).label("product_count"))
+        .outerjoin(Product, (Product.category_id == Category.id) & (Product.is_active.is_(True)))
+        .group_by(Category.id)
+    )
+    counts_by_category = dict(db.session.execute(count_stmt).all())
+
+    return jsonify([
+        {
+            **ProductLineOut.model_validate(line).model_dump(mode="json"),
+            "categories": [
+                {
+                    "id": cat.id,
+                    "name": cat.name,
+                    "slug": cat.slug,
+                    "product_count": counts_by_category.get(cat.id, 0),
+                }
+                for cat in line.categories
+            ],
+        }
+        for line in lines
+    ])
+
+
+@needs_bp.get("")
+def list_needs():
+    """
+    GET /api/needs
+
+    Lista as necessidades (Cabelos ressecados, Controle de frizz...)
+    que têm pelo menos um produto ativo associado — mesmo critério de
+    needsInUse() hoje usado em catalogo.js. Substitui, no backend, a
+    constante NEEDS hoje hardcoded em produtos.js.
+    """
+    stmt = (
+        select(Need, func.count(product_needs.c.product_id).label("product_count"))
+        .join(product_needs, Need.id == product_needs.c.need_id)
+        .join(Product, (Product.id == product_needs.c.product_id) & (Product.is_active.is_(True)))
+        .group_by(Need.id)
+        .having(func.count(product_needs.c.product_id) > 0)
+        .order_by(Need.display_order.asc())
+    )
+    rows = db.session.execute(stmt).all()
+
+    return jsonify([
+        {
+            **NeedOut.model_validate(need).model_dump(mode="json"),
+            "product_count": product_count,
+        }
+        for need, product_count in rows
     ])
 
 
@@ -510,6 +741,8 @@ def create_app(config_object: type = Config) -> Flask:
 
     app.register_blueprint(catalog_bp, url_prefix="/api/products")
     app.register_blueprint(categories_bp, url_prefix="/api/categories")
+    app.register_blueprint(lines_bp, url_prefix="/api/lines")
+    app.register_blueprint(needs_bp, url_prefix="/api/needs")
 
     @app.get("/api/health")
     def health_check():
