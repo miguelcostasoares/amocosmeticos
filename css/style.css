@@ -2005,8 +2005,12 @@ body {
    ══════════════════════════════════════════════ */
 .products {
   --ease: cubic-bezier(.16, 1, .3, 1);
-  padding: clamp(24px, 4vw, 56px) clamp(24px, 5vw, 80px) clamp(64px, 10vw, 120px);
-  max-width: 1280px;
+  /* recuo lateral da seção: css/vitrines.css usa esta medida para o
+     carrossel sangrar até a borda no celular e calcular a largura do card */
+  --prod-pad: clamp(24px, 5vw, 80px);
+  padding: clamp(24px, 4vw, 56px) var(--prod-pad) clamp(64px, 10vw, 120px);
+  /* mesma largura de .hair e .testi: as três seções passam a alinhar */
+  max-width: 1440px;
   margin: 0 auto;
 }
 
@@ -2286,6 +2290,21 @@ body {
 .fav-cta .ico { font-size: 17px; stroke-width: 2; transition: transform .25s; }
 .fav-cta:hover { transform: translateY(-2px); box-shadow: 0 18px 38px rgba(201, 169, 110, .45); }
 .fav-cta:hover .ico { transform: translateX(3px); }
+.fav-cta:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
+
+/* "Comprar agora" + "Ver detalhes" lado a lado */
+.fav-actions { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.fav-details {
+  font-family: var(--sans); font-size: 13.5px; font-weight: 500;
+  color: rgba(255, 255, 255, .82); text-decoration: none;
+  padding-bottom: 2px; border-bottom: 1px solid rgba(255, 255, 255, .35);
+  transition: color .2s, border-color .2s;
+}
+.fav-details:hover { color: #fff; border-color: var(--gold); }
+.fav-details:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+/* estrela vazia: completa as 5 sem mentir sobre a nota */
+.fav-stars .ico-fill.is-empty { fill: rgba(255, 255, 255, .24); }
 
 /* ░ Seletor de produtos (com barra de progresso) ░ */
 .fav-picks {

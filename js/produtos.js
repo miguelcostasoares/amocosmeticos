@@ -20,6 +20,9 @@
      rating    nota (0–5)     pop     popularidade (ordena "Mais vendidos")
      stock     estoque (0 = esgotado, bloqueia a compra)
      variants  [opcional] { label: 'Tamanho', options: [{ name, price, old, stock }] }
+     items     [só combos] ids dos produtos que compõem o combo.
+               A presença de `items` é o que define um combo: o card passa a
+               mostrar a tira com a foto de cada item e o selo de economia.
 
    Deve ser carregado ANTES de cart.js, search.js e catalogo.js.
    ══════════════════════════════════════════════ */
@@ -197,6 +200,68 @@
         { name: '60 ml', price: 24.90, old: 0, stock: 10 },
         { name: '120 ml', price: 39.90, old: 0, stock: 22 }
       ] }
+    },
+
+    /* ── COMBOS ──
+       Montados com produtos que já existem no catálogo: `items` guarda os
+       ids e o card mostra a foto de cada um. `old` é a soma dos itens
+       avulsos, então o selo de economia sai do próprio cálculo.
+
+       ►► CONFIRMAR COM A LOJA: o preço de cada combo foi definido como
+          ~10% de desconto sobre a soma dos itens, e o estoque foi estimado
+          pelo item mais escasso de cada dupla. Ajustar os dois conforme a
+          margem real antes de publicar. */
+    {
+      // CONFIRMAR preço e estoque
+      id: 'combo-hidratacao', name: 'Combo Hidratação Essencial', brand: 'Amo Cosméticos',
+      line: 'combos', cat: 'Combos',
+      needs: ['ressecados', 'frizz'],
+      items: ['shampoo-hidra', 'mascara-nutricao-newhair'],
+      price: 69.90, old: 77.80, img: 'assets/produtos/shampoo-belkit.jpeg',
+      desc: 'Shampoo e máscara: a dupla da hidratação do banho.',
+      about: 'A dupla que resolve o básico bem feito: o shampoo limpa com suavidade e repõe hidratação a cada lavagem, e a máscara de óleo extraordinário nutre sem pesar. Juntos saem mais em conta do que comprar cada um separado.',
+      benefits: ['Limpeza suave e nutrição na mesma rotina', 'Fios macios e fáceis de pentear', 'Mais econômico que comprar separado'],
+      howTo: 'Lave com o shampoo massageando o couro cabeludo. Retire o excesso de água e aplique a máscara do comprimento às pontas. Deixe agir de 3 a 5 minutos e enxágue.',
+      size: 'Shampoo 500 ml · Máscara 300 g', rating: 4.8, pop: 94, stock: 10
+    },
+    {
+      // CONFIRMAR preço e estoque
+      id: 'combo-reconstrucao', name: 'Combo Reconstrução Profunda', brand: 'Amo Cosméticos',
+      line: 'combos', cat: 'Combos',
+      needs: ['danificados', 'quimica'],
+      items: ['mascara-reconstrutora', 'oleo-noturno'],
+      price: 84.90, old: 94.80, img: 'assets/produtos/mascara-reconstrucao-newhair.webp',
+      desc: 'Repõe massa no fio e sela o tratamento à noite.',
+      about: 'Para fios que quebram ao pentear: a máscara repõe a massa capilar com aminoácidos e o óleo noturno sela o tratamento enquanto você dorme. A combinação cuida do fio nos dois momentos — no banho e fora dele.',
+      benefits: ['Repõe massa e força nos fios fragilizados', 'Tratamento que continua durante a noite', 'Indicado depois de química ou descoloração'],
+      howTo: 'Uma vez por semana, aplique a máscara mecha a mecha após o shampoo e deixe agir de 5 a 10 minutos. Nas outras noites, espalhe 3 gotas do óleo do meio às pontas.',
+      size: 'Máscara 300 g · Óleo 60 ml', rating: 4.9, pop: 91, stock: 4
+    },
+    {
+      // CONFIRMAR preço e estoque
+      id: 'combo-cachos', name: 'Combo Cachos Definidos', brand: 'Amo Cosméticos',
+      line: 'combos', cat: 'Combos',
+      needs: ['cacheados', 'transicao', 'ressecados'],
+      items: ['mascara-se-liberte-bonita', 'oleo-noturno'],
+      price: 75.90, old: 84.80, img: 'assets/produtos/mascara-se-liberte-bonita.webp',
+      desc: 'Hidrata, define as curvas e controla o frizz.',
+      about: 'A máscara da linha ativadora de cachos hidrata e renova as curvas; o óleo noturno nutre e controla o frizz entre as lavagens. Funciona bem também para quem está em transição capilar, cuidando das duas texturas.',
+      benefits: ['Curvas definidas e com movimento', 'Menos frizz entre as lavagens', 'Cuida das duas texturas na transição'],
+      howTo: 'Após o shampoo, aplique a máscara mecha a mecha e deixe agir de 5 a 10 minutos. Finalize com 2 ou 3 gotas do óleo nos fios úmidos, do meio às pontas.',
+      size: 'Máscara 300 g · Óleo 60 ml', rating: 4.8, pop: 87, stock: 4
+    },
+    {
+      // CONFIRMAR preço e estoque
+      id: 'combo-liso', name: 'Combo Liso Perfumado', brand: 'Amo Cosméticos',
+      line: 'combos', cat: 'Combos',
+      needs: ['liso', 'quimica', 'perfume'],
+      items: ['mascara-liso-obrigatorio', 'perfume-encanto'],
+      price: 77.90, old: 86.80, img: 'assets/produtos/mascara-liso-obrigatorio.webp',
+      desc: 'Mantém o liso alinhado e o cheirinho o dia todo.',
+      about: 'A máscara com efeito memória prolonga o liso e alinha os fios; o perfume capilar fecha o ritual com um cheirinho que fixa por horas, sem pesar. A dupla que mantém o resultado da progressiva por mais tempo.',
+      benefits: ['Prolonga o efeito do alisamento', 'Fios alinhados e brilhantes', 'Perfume que dura o dia todo'],
+      howTo: 'Use a máscara uma vez por semana após o shampoo, deixando agir 5 minutos. Borrife o perfume a 20 cm dos fios secos ou úmidos sempre que quiser retocar.',
+      size: 'Máscara 300 g · Perfume 120 ml', rating: 4.8, pop: 83, stock: 8
     }
   ];
 
@@ -276,6 +341,17 @@
   const off = (p) => (onSale(p) ? Math.round((1 - p.price / p.old) * 100) : 0);
   const stockOf = (p) => (p.variants ? p.variants.options.reduce((s, o) => s + (o.stock || 0), 0) : (p.stock == null ? 99 : p.stock));
 
+  /* ──────────────── combos ────────────────
+     Um produto é combo quando tem `items`. O preço cheio de referência é
+     `old` (informado) ou, na falta dele, a soma dos itens avulsos. */
+  const isCombo = (p) => Array.isArray(p.items) && p.items.length > 0;
+  const comboItems = (p) => (isCombo(p) ? p.items.map(find).filter(Boolean) : []);
+  const comboFull = (p) => (p.old > 0 ? p.old : comboItems(p).reduce((s, i) => s + i.price, 0));
+  const comboSave = (p) => Math.max(0, comboFull(p) - p.price);
+
+  /* produto atende a uma necessidade (ids em NEEDS) */
+  const matchesNeed = (p, need) => !need || (Array.isArray(p.needs) && p.needs.includes(need));
+
   function likedNames() {
     try { const a = JSON.parse(localStorage.getItem(LIKES_KEY)); return Array.isArray(a) ? a.map((x) => x.name) : []; }
     catch (e) { return []; }
@@ -284,18 +360,47 @@
   /* ──────────────── O CARD (moldura simples) ────────────────
      Mantém as classes .pcard-* porque cart.js e account.js
      leem nome, marca, preço e foto por elas. */
+  /* tira com a foto e o nome de cada item do combo (só para combos) */
+  function comboStripHTML(p) {
+    const items = comboItems(p);
+    if (!items.length) return '';
+    return `
+      <ul class="pcard-combo" aria-label="Itens deste combo">
+        ${items.map((i) => `
+          <li class="pcard-combo-item">
+            <span class="pcard-combo-thumb"><img src="${esc(i.img)}" alt="" loading="lazy" draggable="false"></span>
+            <span class="pcard-combo-name">${esc(i.name)}</span>
+          </li>`).join('')}
+      </ul>`;
+  }
+
   function cardHTML(p, opts) {
     opts = opts || {};
     const sale = onSale(p);
     const out = stockOf(p) <= 0;
+    const combo = isCombo(p);
     const fav = (opts.liked || likedNames()).includes(p.name);
-    let tag = '';
-    if (out) tag = '<span class="pcard-tag pcard-tag--out">Esgotado</span>';
-    else if (sale) tag = `<span class="pcard-tag pcard-tag--sale">-${off(p)}%</span>`;
-    else if (opts.rank) tag = `<span class="pcard-tag">Nº ${opts.rank}</span>`;
+    /* Selos empilhados no canto. Posição no ranking e desconto podem
+       aparecer juntos — antes um escondia o outro e a numeração do
+       "mais vendidos" saía furada (Nº 2, Nº 4…). */
+    const selos = [];
+    if (out) {
+      selos.push('<span class="pcard-tag pcard-tag--out">Esgotado</span>');
+    } else {
+      if (opts.rank) selos.push(`<span class="pcard-tag">Nº ${opts.rank}</span>`);
+      if (combo && comboSave(p) > 0) selos.push(`<span class="pcard-tag pcard-tag--combo">Economize ${BRL(comboSave(p))}</span>`);
+      else if (sale) selos.push(`<span class="pcard-tag pcard-tag--sale">-${off(p)}%</span>`);
+    }
+    const tag = selos.length ? `<div class="pcard-tags">${selos.join('')}</div>` : '';
+
+    /* no combo, a tira de itens ocupa o lugar da descrição: diz mais com o
+       mesmo espaço e mantém a altura do card igual à das outras vitrines */
+    const middle = combo
+      ? comboStripHTML(p)
+      : (opts.noDesc ? '' : `<p class="pcard-desc">${esc(p.desc)}</p>`);
 
     return `
-      <article class="pcard${sale ? ' pcard--sale' : ''}${out ? ' pcard--out' : ''}" data-id="${esc(p.id)}" data-cat="${esc(p.cat)}">
+      <article class="pcard${sale ? ' pcard--sale' : ''}${out ? ' pcard--out' : ''}${combo ? ' pcard--combo' : ''}" data-id="${esc(p.id)}" data-cat="${esc(p.cat)}">
         <div class="pcard-media">
           <img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy" draggable="false">
           ${tag}
@@ -304,13 +409,82 @@
         <div class="pcard-body">
           <span class="pcard-brand">${esc(p.brand)}</span>
           <h3 class="pcard-name"><a class="pcard-link" href="${url(p)}">${esc(p.name)}</a></h3>
-          ${opts.noDesc ? '' : `<p class="pcard-desc">${esc(p.desc)}</p>`}
+          ${middle}
           <div class="pcard-foot">
             <span class="pcard-price"><span class="now">${BRL(p.price)}</span>${sale ? `<span class="old">${BRL(p.old)}</span>` : ''}</span>
             <button class="pcard-add" type="button" aria-label="Adicionar ${esc(p.name)} à sacola"${out ? ' disabled' : ''}><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
           </div>
         </div>
       </article>`;
+  }
+
+  /* ══════════════════════════════════════════════
+     PRATELEIRA DE COMBOS (landing)
+     Marcação própria, diferente do card comum: cada combo fica num nicho
+     em arco, sob holofote, com os produtos lado a lado separados por "+"
+     e apoiados numa tábua. A tábua de cada combo avança meio vão para
+     cada lado, então as tábuas se encontram e viram uma prateleira só.
+     Estilos em css/combos.css.
+     ══════════════════════════════════════════════ */
+  function comboShelfHTML(p) {
+    const itens = comboItems(p);
+    const out = stockOf(p) <= 0;
+    const save = comboSave(p);
+    const cheio = comboFull(p);
+
+    /* os produtos do combo, com o "+" entre um e outro */
+    const palco = itens.map((i, n) => `
+            ${n ? '<span class="combo-plus" aria-hidden="true">+</span>' : ''}
+            <figure class="combo-prod">
+              <span class="combo-prod-frame">
+                <img src="${esc(i.img)}" alt="${esc(i.name)}" loading="lazy" decoding="async" draggable="false">
+              </span>
+            </figure>`).join('');
+
+    const lista = itens.map((i) => esc(i.name)).join(' <span class="combo-sep">+</span> ');
+
+    return `
+      <article class="combo-item${out ? ' is-out' : ''}" data-id="${esc(p.id)}">
+        <div class="combo-niche">
+          <span class="combo-spot" aria-hidden="true"></span>
+          <div class="combo-stage">${palco}</div>
+          <span class="combo-pool" aria-hidden="true"></span>
+        </div>
+        <span class="combo-plank" aria-hidden="true"></span>
+
+        <div class="combo-info">
+          <span class="combo-count">${itens.length} produtos</span>
+          <h3 class="combo-name"><a class="combo-link" href="${url(p)}">${esc(p.name)}</a></h3>
+          <p class="combo-items">${lista}</p>
+
+          <div class="combo-foot">
+            <span class="combo-price">
+              <span class="now">${BRL(p.price)}</span>
+              ${save > 0 ? `<span class="old">${BRL(cheio)} separado</span>` : ''}
+            </span>
+            ${save > 0 ? `<span class="combo-save">Economize ${BRL(save)}</span>` : ''}
+          </div>
+
+          <button class="combo-add" type="button"${out ? ' disabled' : ''}
+                  data-cart-add data-id="${esc(p.id)}" data-name="${esc(p.name)}"
+                  data-brand="${esc(p.brand)}" data-price="${BRL(p.price)}"
+                  data-old="${save > 0 ? BRL(cheio) : ''}" data-img="${esc(p.img)}">
+            ${out ? 'Esgotado' : 'Levar o combo'}
+            ${out ? '' : '<svg class="ico"><use href="#i-arrow"/></svg>'}
+          </button>
+        </div>
+      </article>`;
+  }
+
+  /* desenha a prateleira em [data-combos] e devolve quantos combos entraram */
+  function renderCombos() {
+    const alvo = document.querySelector('[data-combos]');
+    if (!alvo) return 0;
+    const lista = lists.combos();
+    alvo.innerHTML = lista.map(comboShelfHTML).join('');
+    alvo.dataset.total = String(lista.length);
+    if (window.AmoCart && window.AmoCart.wire) window.AmoCart.wire();
+    return lista.length;
   }
 
   function renderInto(el, list, opts) {
@@ -320,22 +494,34 @@
     if (window.AmoCart && window.AmoCart.wire) window.AmoCart.wire();
   }
 
-  /* listas prontas */
+  /* listas prontas.
+     Combos ficam de fora de "mais vendidos" e "em oferta": eles têm vitrine
+     própria, e repetir o mesmo item em duas faixas seguidas só polui a home. */
+  const avulso = (p) => !isCombo(p) && stockOf(p) > 0;
   const lists = {
-    'mais-vendidos': () => PRODUCTS.filter((p) => stockOf(p) > 0).sort((a, b) => b.pop - a.pop),
-    'ofertas': () => PRODUCTS.filter((p) => onSale(p) && stockOf(p) > 0).sort((a, b) => off(b) - off(a)),
+    'mais-vendidos': () => PRODUCTS.filter(avulso).sort((a, b) => b.pop - a.pop),
+    'ofertas': () => PRODUCTS.filter((p) => avulso(p) && onSale(p)).sort((a, b) => off(b) - off(a)),
+    'combos': () => PRODUCTS.filter((p) => isCombo(p) && stockOf(p) > 0).sort((a, b) => b.pop - a.pop),
     'lancamentos': () => PRODUCTS.slice().reverse()
   };
 
-  /* <div class="prod-grid" data-vitrine="mais-vendidos" data-limit="4"></div>
-     em qualquer página vira uma vitrine automática */
-  function renderVitrines() {
+  /* <div class="prod-grid" data-vitrine="mais-vendidos" data-limit="15"></div>
+     em qualquer página vira uma vitrine automática.
+
+     `need` (opcional) é o id de uma necessidade em NEEDS: passando um valor,
+     todas as vitrines da página são refiltradas. Cada vitrine guarda em
+     data-total quantos produtos sobraram, para o vitrines.js decidir se
+     mostra o card "ver mais" e se esconde a faixa vazia. */
+  function renderVitrines(need) {
     document.querySelectorAll('[data-vitrine]').forEach((el) => {
       const kind = el.dataset.vitrine;
-      if (!lists[kind] || el.dataset.rendered) return;
-      el.dataset.rendered = '1';
+      if (!lists[kind]) return;
       const limit = parseInt(el.dataset.limit, 10) || 4;
-      renderInto(el, lists[kind]().slice(0, limit), { ranked: kind === 'mais-vendidos' });
+      const list = lists[kind]().filter((p) => matchesNeed(p, need));
+      /* a numeração "Nº 1, Nº 2…" só faz sentido no ranking completo */
+      renderInto(el, list.slice(0, limit), { ranked: kind === 'mais-vendidos' && !need });
+      el.dataset.rendered = '1';
+      el.dataset.total = String(list.length);
     });
   }
 
@@ -353,23 +539,108 @@
     if (btn) setTimeout(() => btn.setAttribute('aria-pressed', btn.classList.contains('is-fav')), 0);
   }, true);
 
-  /* Queridinhos da semana (landing): preço vem da base única.
-     Casa cada .fav-pick pelo data-name; o resto (texto, selo) segue no HTML. */
-  function syncQueridinhos() {
-    const picks = document.querySelectorAll('.fav-pick[data-name]');
-    picks.forEach((b) => {
-      const p = PRODUCTS.find((x) => x.name === b.dataset.name);
-      if (!p) return;
-      b.dataset.price = BRL(p.price);
-      b.dataset.old = onSale(p) ? BRL(p.old) : '';
-      b.dataset.save = onSale(p) ? '-' + off(p) + '%' : '';
-      const i = b.querySelector('.fav-pick-txt i');
-      if (i) i.textContent = BRL(p.price);
-      if (b.classList.contains('is-active')) {
-        const set = (sel, v) => { const el = document.querySelector(sel); if (el) el.textContent = v; };
-        set('#favNow', b.dataset.price); set('#favOld', b.dataset.old); set('#favSave', b.dataset.save);
-      }
-    });
+  /* ══════════════════════════════════════════════
+     QUERIDINHOS DA SEMANA (landing)
+     Palco e seletor são montados aqui, a partir da base única — o HTML
+     guarda só a estrutura vazia. Assim o preço, a nota, os benefícios e o
+     estoque nunca saem do lugar em relação ao resto do site.
+     ══════════════════════════════════════════════ */
+
+  /* ►► A CURADORIA DA SEMANA: troque os ids abaixo, na ordem de exibição. ◄◄ */
+  const QUERIDINHOS = ['kit-newhair', 'perfume-encanto', 'oleo-noturno', 'shampoo-hidra'];
+
+  const favList = () => QUERIDINHOS.map(find).filter(Boolean);
+
+  /* estrelas cheias até a nota, vazias no resto */
+  function starsHTML(rating) {
+    const full = Math.round(Math.max(0, Math.min(5, rating || 0)));
+    let out = '';
+    for (let i = 0; i < 5; i++) {
+      out += `<svg class="ico ico-fill${i < full ? '' : ' is-empty'}"><use href="#i-star"/></svg>`;
+    }
+    return out;
+  }
+
+  /* Rótulo de urgência tirado do estoque real — nada de porcentagem
+     inventada. Abaixo de LOW_STOCK mostra quantas unidades sobraram. */
+  function urgencyLabel(p) {
+    const s = stockOf(p);
+    if (s <= LOW_STOCK) return 'Últimas ' + s + (s === 1 ? ' unidade' : ' unidades');
+    if (p.pop >= 90) return 'Queridinho das clientes';
+    if (p.pop >= 80) return 'Muito procurado';
+    return 'Em alta esta semana';
+  }
+
+  /* botões do seletor: só o id viaja no HTML, o resto é lido da base */
+  function favPickHTML(p, i) {
+    const on = i === 0;
+    return `
+      <button class="fav-pick${on ? ' is-active' : ''}" type="button" role="tab"
+              id="favTab${i}" data-id="${esc(p.id)}"
+              aria-selected="${on}" aria-current="${on}"
+              aria-controls="favMain" tabindex="${on ? '0' : '-1'}">
+        <span class="fav-pick-thumb"><img src="${esc(p.img)}" alt="" loading="lazy" draggable="false"></span>
+        <span class="fav-pick-txt"><b>${esc(p.name)}</b><i>${BRL(p.price)}</i></span>
+        <span class="fav-pick-bar"><span></span></span>
+      </button>`;
+  }
+
+  /* preenche o palco com um produto. `rank` é a posição na curadoria. */
+  function renderFavStage(p, rank) {
+    if (!p) return;
+    const byId = (id) => document.getElementById(id);
+    const setText = (id, v) => { const el = byId(id); if (el) el.textContent = v; };
+    const setOpt = (id, v) => { const el = byId(id); if (el) { el.textContent = v; el.hidden = !v; } };
+
+    const img = byId('favImg');
+    if (img) { img.src = p.img; img.alt = p.name; }
+
+    setText('favRank', 'Nº ' + rank);
+    setText('favBrand', p.brand);
+    setText('favName', p.name);
+    setText('favDesc', p.about || p.desc);
+    setText('favNow', BRL(p.price));
+    setOpt('favOld', onSale(p) ? BRL(p.old) : '');
+    setOpt('favSave', onSale(p) ? '-' + off(p) + '%' : '');
+
+    const nota = String(p.rating).replace('.', ',');
+    const stars = byId('favStars');
+    if (stars) {
+      stars.innerHTML = starsHTML(p.rating);
+      stars.setAttribute('aria-label', `Nota ${nota} de 5`);
+    }
+    setText('favNota', nota);
+
+    const perks = byId('favPerks');
+    if (perks) {
+      perks.innerHTML = (p.benefits || []).map((b) =>
+        `<li><span class="perk-ico"><svg class="ico"><use href="#i-check"/></svg></span><span>${esc(b)}</span></li>`
+      ).join('');
+    }
+
+    /* barra de procura: usa a popularidade, que é dado real da base */
+    const pop = Math.max(0, Math.min(100, p.pop || 0));
+    setText('favSoldLabel', urgencyLabel(p));
+    setText('favSoldPct', pop + '%');
+    const fill = byId('favSoldFill');
+    if (fill) {
+      fill.dataset.fill = String(pop);
+      fill.style.width = '0%';
+      requestAnimationFrame(() => { fill.style.width = pop + '%'; });
+    }
+
+    const link = byId('favLink');
+    if (link) link.href = url(p);
+  }
+
+  /* monta o seletor e já deixa o palco com o primeiro produto */
+  function renderQueridinhos() {
+    const picks = document.getElementById('favPicks');
+    if (!picks) return;
+    const list = favList();
+    if (!list.length) return;
+    picks.innerHTML = list.map(favPickHTML).join('');
+    renderFavStage(list[0], 1);
   }
 
   /* ──────────────── API PÚBLICA ──────────────── */
@@ -377,12 +648,22 @@
   window.Amo = {
     BRL, esc, find, url, onSale, off, stockOf, LOW_STOCK, WHATSAPP, cardHTML, renderInto, lists, likedNames,
     LINES, NEEDS, lineOfCat,
+    isCombo, comboItems, comboFull, comboSave,        // combos
+    comboShelfHTML, renderCombos,                     // prateleira de combos
+    matchesNeed,                                      // usado por renderVitrines
+    renderVitrines,
+    favList, renderFavStage, urgencyLabel, starsHTML, // Queridinhos
     fetchRemoteProducts // ►► usado pelo catalogo.js para puxar produtos reais do banco (GET /api/products)
   };
 
   // vitrines já presentes no HTML acima deste <script> renderizam na hora,
   // antes do script.js/account.js, para que eles enxerguem os cards.
-  renderVitrines();
-  syncQueridinhos();
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', renderVitrines);
+  function desenharTudo() {
+    renderVitrines();
+    renderQueridinhos();
+    renderCombos();
+  }
+
+  desenharTudo();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', desenharTudo);
 })();

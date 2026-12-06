@@ -10,6 +10,8 @@
 <link rel="stylesheet" href="/css/style.css">
 <link rel="stylesheet" href="/css/cart.css">
 <link rel="stylesheet" href="/css/card.css">
+<link rel="stylesheet" href="/css/vitrines.css">
+<link rel="stylesheet" href="/css/combos.css">
 <link rel="shortcut icon" href="/favicon/favicon.ico" type="image/x-icon">
 </head>
 <body>
@@ -38,15 +40,16 @@
 <!-- NAVBAR -->
 <nav class="nav" id="nav">
   <!-- LOGO: a imagem é definida pela variável --logo-src em css/style.css -->
-  <a href="#" class="nav-brand" aria-label="Amo Cosméticos — ir para o início">
+  <a href="/index.html" class="nav-brand" aria-label="Amo Cosméticos — ir para o início">
     <span class="nav-logo" role="img" aria-label="Amo Cosméticos"></span>
   </a>
   <ul class="nav-center" id="navCenter">
-    <li><a href="#">Início</a></li>
+    <li><a href="/index.html" aria-current="page">Início</a></li>
     <li><a href="/catalogo.html">Catálogo</a></li>
-    <li><a href="#">Categorias</a></li>
+    <li><a href="#categorias">Categorias</a></li>
+    <li><a href="/catalogo.html?linha=combos">Combos</a></li>
     <li><a href="/catalogo.html?ofertas=1">Ofertas</a></li>
-    <li><a href="#">Sobre nós</a></li>
+    <li><a href="#nossa-historia">Sobre nós</a></li>
   </ul>
   <div class="nav-right">
     <button class="nav-btn" id="navSearchTrigger" aria-label="Buscar" aria-expanded="false">
@@ -302,6 +305,7 @@
     <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-combo" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 7h18v3H3zM12 7v13"/><path d="M12 7c-1.5-3.5-5.5-3.5-5.5-1.2C6.5 7 9 7 12 7c3 0 5.5 0 5.5-1.2C17.5 3.5 13.5 3.5 12 7z"/></symbol>
     <symbol id="i-wa" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#25D366"/><path fill="#fff" transform="translate(5.04 5.04) scale(.58)" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 0 1-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 0 1-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 0 1 2.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0 0 12.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 0 0 5.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 0 0-3.48-8.413z"/></symbol>
     <!-- fios desenhados dos tipos de cabelo -->
     <linearGradient id="g-strand-treated" x1="0" y1="0" x2="0" y2="1">
@@ -331,8 +335,9 @@
   </div>
 
   <!-- ░░░ QUERIDINHOS DA SEMANA ░░░
-       Para editar um produto: mude os data-* do botão .fav-pick correspondente.
-       O primeiro (is-active) também precisa estar escrito no HTML do palco. -->
+       ►► Para trocar a curadoria, edite o array QUERIDINHOS em js/produtos.js. ◄◄
+       Palco e seletor são preenchidos de lá (foto, nota, benefícios, preço e
+       estoque), então nada aqui precisa ser repetido à mão. -->
   <div class="fav" id="favStage">
     <header class="fav-head">
       <div>
@@ -353,20 +358,20 @@
       </div>
     </header>
 
-    <div class="fav-main" id="favMain">
+    <div class="fav-main" id="favMain" role="tabpanel" aria-live="polite">
       <!-- Vitrine em arco -->
       <div class="fav-visual">
         <div class="fav-frame">
           <div class="fav-mat">
             <div class="fav-photo">
-              <img id="favImg" src="assets/produtos/kit-newhair.jpeg" alt="Kit Completo New Hair" draggable="false">
+              <img id="favImg" src="assets/produtos/kit-newhair.jpeg" alt="" width="540" height="675" loading="lazy" decoding="async" draggable="false">
               <span class="fav-glass" aria-hidden="true"></span>
             </div>
           </div>
         </div>
         <span class="fav-seal" aria-hidden="true">
           <svg class="ico"><use href="#i-crown"/></svg>
-          <b id="favRank">Nº 1</b>
+          <b id="favRank"></b>
           <small>da semana</small>
         </span>
         <span class="fav-plinth" aria-hidden="true"></span>
@@ -374,213 +379,131 @@
 
       <!-- Informações -->
       <div class="fav-info">
-        <span class="fav-brand" id="favBrand">New Hair</span>
-        <h4 class="fav-name" id="favName">Kit Completo New Hair</h4>
-        <div class="fav-rating" aria-label="Nota 4,9 de 5">
-          <span class="fav-stars">
-            <svg class="ico ico-fill"><use href="#i-star"/></svg><svg class="ico ico-fill"><use href="#i-star"/></svg><svg class="ico ico-fill"><use href="#i-star"/></svg><svg class="ico ico-fill"><use href="#i-star"/></svg><svg class="ico ico-fill"><use href="#i-star"/></svg>
-          </span>
-          <span><b>4,9</b> · queridinho das clientes</span>
+        <span class="fav-brand" id="favBrand"></span>
+        <h4 class="fav-name" id="favName"></h4>
+        <div class="fav-rating">
+          <span class="fav-stars" id="favStars"></span>
+          <span><b id="favNota"></b> · avaliação das clientes</span>
         </div>
-        <p class="fav-desc" id="favDesc">O ritual completo para fios macios, brilhantes e perfumados: shampoo, máscara nutritiva e óleo finalizador reunidos em um só kit.</p>
-        <ul class="fav-perks" id="favPerks">
-          <li><span class="perk-ico"><svg class="ico"><use href="#i-check"/></svg></span><span>Rotina completa em um só kit</span></li>
-          <li><span class="perk-ico"><svg class="ico"><use href="#i-check"/></svg></span><span>Brilho, maciez e perfume que duram</span></li>
-          <li><span class="perk-ico"><svg class="ico"><use href="#i-check"/></svg></span><span>Mais econômico que comprar separado</span></li>
-        </ul>
+        <p class="fav-desc" id="favDesc"></p>
+        <ul class="fav-perks" id="favPerks"></ul>
+        <!-- Barra de procura: sai da popularidade real da base de produtos,
+             e o rótulo da esquerda vem do estoque ("Últimas N unidades"). -->
         <div class="fav-sold">
           <div class="fav-sold-head">
-            <span><svg class="ico"><use href="#i-flame"/></svg> <span id="favSoldLabel">Quase esgotando</span></span>
-            <span><b id="favSoldPct">83%</b> já vendido</span>
+            <span><svg class="ico"><use href="#i-flame"/></svg> <span id="favSoldLabel"></span></span>
+            <span><b id="favSoldPct"></b> de procura</span>
           </div>
-          <div class="fav-sold-bar"><span class="fav-sold-fill" id="favSoldFill" data-fill="83"></span></div>
+          <div class="fav-sold-bar"><span class="fav-sold-fill" id="favSoldFill" data-fill="0"></span></div>
         </div>
         <div class="fav-buy">
           <div class="fav-price">
-            <span class="now" id="favNow">R$129,90</span>
-            <span class="old" id="favOld">R$189,90</span>
-            <span class="save" id="favSave">-32%</span>
+            <span class="now" id="favNow"></span>
+            <span class="old" id="favOld" hidden></span>
+            <span class="save" id="favSave" hidden></span>
           </div>
-          <button class="fav-cta" type="button">Comprar agora <svg class="ico"><use href="#i-arrow"/></svg></button>
+          <div class="fav-actions">
+            <button class="fav-cta" type="button">Comprar agora <svg class="ico"><use href="#i-arrow"/></svg></button>
+            <a class="fav-details" id="favLink" href="/catalogo.html">Ver detalhes</a>
+          </div>
         </div>
       </div>
     </div>
 
-    <!-- Seletor: o clique troca o produto em destaque (e avança sozinho) -->
-    <div class="fav-picks" role="group" aria-label="Escolher queridinho">
-      <button class="fav-pick is-active" type="button" aria-current="true"
-        data-img="assets/produtos/kit-newhair.jpeg" data-alt="Kit Completo New Hair"
-        data-rank="Nº 1" data-brand="New Hair" data-name="Kit Completo New Hair"
-        data-desc="O ritual completo para fios macios, brilhantes e perfumados: shampoo, máscara nutritiva e óleo finalizador reunidos em um só kit."
-        data-perks="Rotina completa em um só kit|Brilho, maciez e perfume que duram|Mais econômico que comprar separado"
-        data-price="R$129,90" data-old="R$189,90" data-save="-32%"
-        data-sold="83" data-sold-label="Quase esgotando">
-        <span class="fav-pick-thumb"><img src="assets/produtos/kit-newhair.jpeg" alt="" loading="lazy" draggable="false"></span>
-        <span class="fav-pick-txt"><b>Kit Completo New Hair</b><i>R$129,90</i></span>
-        <span class="fav-pick-bar"><span></span></span>
-      </button>
-
-      <button class="fav-pick" type="button" aria-current="false"
-        data-img="assets/produtos/perfume-capilar.jpeg" data-alt="Perfume Capilar Encanto"
-        data-rank="Nº 2" data-brand="New Hair" data-name="Perfume Capilar Encanto"
-        data-desc="Um cheirinho irresistível que perfuma os fios e fixa por horas, sem pesar e sem deixar oleosidade."
-        data-perks="Fragrância marcante e delicada|Toque leve, sem pesar nos fios|Cabe na bolsa, perfeito para o dia a dia"
-        data-price="R$39,90" data-old="" data-save=""
-        data-sold="76" data-sold-label="Muito procurado">
-        <span class="fav-pick-thumb"><img src="assets/produtos/perfume-capilar.jpeg" alt="" loading="lazy" draggable="false"></span>
-        <span class="fav-pick-txt"><b>Perfume Capilar Encanto</b><i>R$39,90</i></span>
-        <span class="fav-pick-bar"><span></span></span>
-      </button>
-
-      <button class="fav-pick" type="button" aria-current="false"
-        data-img="assets/produtos/oleos-newhair.jpeg" data-alt="Óleo Reparador Noturno"
-        data-rank="Nº 3" data-brand="New Hair" data-name="Óleo Reparador Noturno"
-        data-desc="Tratamento noturno que nutre enquanto você dorme, controla o frizz e devolve o brilho natural dos fios."
-        data-perks="Nutrição intensa durante a noite|Controle de frizz e pontas ressecadas|Textura leve e de rápida absorção"
-        data-price="R$54,90" data-old="" data-save=""
-        data-sold="68" data-sold-label="Favorito da semana">
-        <span class="fav-pick-thumb"><img src="assets/produtos/oleos-newhair.jpeg" alt="" loading="lazy" draggable="false"></span>
-        <span class="fav-pick-txt"><b>Óleo Reparador Noturno</b><i>R$54,90</i></span>
-        <span class="fav-pick-bar"><span></span></span>
-      </button>
-
-      <button class="fav-pick" type="button" aria-current="false"
-        data-img="assets/produtos/shampoo-belkit.jpeg" data-alt="Shampoo Hidratação Intensa"
-        data-rank="Nº 4" data-brand="Belkit" data-name="Shampoo Hidratação Intensa"
-        data-desc="Limpa com suavidade e repõe a hidratação a cada lavagem, deixando os fios leves e fáceis de pentear."
-        data-perks="Limpeza suave, sem agredir|Hidratação a cada lavagem|Ideal para o uso diário"
-        data-price="R$32,90" data-old="" data-save=""
-        data-sold="59" data-sold-label="Em alta">
-        <span class="fav-pick-thumb"><img src="assets/produtos/shampoo-belkit.jpeg" alt="" loading="lazy" draggable="false"></span>
-        <span class="fav-pick-txt"><b>Shampoo Hidratação Intensa</b><i>R$32,90</i></span>
-        <span class="fav-pick-bar"><span></span></span>
-      </button>
-    </div>
+    <!-- Seletor: o clique troca o produto em destaque (e avança sozinho).
+         Os botões são gerados por js/produtos.js a partir de QUERIDINHOS. -->
+    <div class="fav-picks" id="favPicks" role="tablist" aria-label="Escolher queridinho da semana"></div>
   </div>
 
   <!-- ░░░ MAIS VENDIDOS ░░░ -->
   <div class="prod-sub">
     <div class="prod-sub-head">
       <h3 class="prod-sub-title"><span class="prod-sub-ico"><svg class="ico"><use href="#i-award"/></svg></span> Mais vendidos</h3>
-      <a href="/catalogo.html" class="prod-sub-link">Ver todos <svg class="ico"><use href="#i-arrow"/></svg></a>
+      <a href="/catalogo.html" class="prod-sub-link" data-catalogo="/catalogo.html">Ver todos <svg class="ico"><use href="#i-arrow"/></svg></a>
     </div>
-    <!-- Cards gerados por js/produtos.js (base única de produtos).
-         Para mudar o que aparece aqui, edite js/produtos.js, não este HTML. -->
-    <div class="prod-grid" data-vitrine="mais-vendidos" data-limit="4"></div>
+    <div class="prod-rail" data-rail>
+      <button class="rail-arrow rail-arrow--prev" type="button" data-rail-prev
+              aria-label="Ver produtos anteriores"><svg class="ico"><use href="#i-arrow"/></svg></button>
+
+      <div class="rail-view" data-rail-view tabindex="0" role="group" aria-label="Mais vendidos">
+        <!-- Cards gerados por js/produtos.js (base única de produtos).
+             Para mudar o que aparece aqui, edite js/produtos.js, não este HTML. -->
+        <div class="prod-grid prod-grid--rail" data-vitrine="mais-vendidos" data-limit="15"></div>
+
+        <!-- Último item da faixa: leva ao catálogo já filtrado -->
+        <a class="rail-end" href="/catalogo.html" data-catalogo="/catalogo.html">
+          <span class="rail-end-icon" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
+          <span class="rail-end-title">Ver mais produtos</span>
+          <span class="rail-end-sub">O catálogo completo, por linha e necessidade</span>
+        </a>
+      </div>
+
+      <button class="rail-arrow rail-arrow--next" type="button" data-rail-next
+              aria-label="Ver mais produtos"><svg class="ico"><use href="#i-arrow"/></svg></button>
+    </div>
   </div>
 
   <!-- ░░░ EM OFERTA ░░░ -->
   <div class="prod-sub prod-sub--sale">
     <div class="prod-sub-head">
       <h3 class="prod-sub-title"><span class="prod-sub-ico"><svg class="ico"><use href="#i-tag"/></svg></span> Em oferta</h3>
-      <a href="/catalogo.html?ofertas=1" class="prod-sub-link">Ver todas <svg class="ico"><use href="#i-arrow"/></svg></a>
+      <a href="/catalogo.html?ofertas=1" class="prod-sub-link" data-catalogo="/catalogo.html?ofertas=1">Ver todas <svg class="ico"><use href="#i-arrow"/></svg></a>
     </div>
-    <!-- Cards gerados por js/produtos.js (base única de produtos).
-         Para mudar o que aparece aqui, edite js/produtos.js, não este HTML. -->
-    <div class="prod-grid" data-vitrine="ofertas" data-limit="4"></div>
+    <div class="prod-rail" data-rail>
+      <button class="rail-arrow rail-arrow--prev" type="button" data-rail-prev
+              aria-label="Ver produtos anteriores"><svg class="ico"><use href="#i-arrow"/></svg></button>
+
+      <div class="rail-view" data-rail-view tabindex="0" role="group" aria-label="Em oferta">
+        <!-- Cards gerados por js/produtos.js (base única de produtos).
+             Para mudar o que aparece aqui, edite js/produtos.js, não este HTML. -->
+        <div class="prod-grid prod-grid--rail" data-vitrine="ofertas" data-limit="15"></div>
+
+        <!-- Último item da faixa: leva ao catálogo já filtrado -->
+        <a class="rail-end" href="/catalogo.html?ofertas=1" data-catalogo="/catalogo.html?ofertas=1">
+          <span class="rail-end-icon" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
+          <span class="rail-end-title">Ver mais produtos</span>
+          <span class="rail-end-sub">Todas as ofertas do catálogo</span>
+        </a>
+      </div>
+
+      <button class="rail-arrow rail-arrow--next" type="button" data-rail-next
+              aria-label="Ver mais produtos"><svg class="ico"><use href="#i-arrow"/></svg></button>
+    </div>
   </div>
+
 </section>
 
-<!-- NOSSA HISTÓRIA -->
-<section class="story" id="nossa-historia" aria-labelledby="storyTitle">
-  <div class="story-inner">
+<!-- ░░░ PRATELEIRA DE COMBOS ░░░
+     Seção própria, sangrando a largura toda da tela, para a prateleira
+     saltar aos olhos no meio da página branca.
+     Os combos saem da linha "combos" de js/produtos.js — cada um com o
+     campo `items`, que é o que faz o nicho mostrar os dois produtos.
+     Marcação gerada por Amo.renderCombos(). Estilos em css/combos.css. -->
+<section class="shelf" id="combos" aria-labelledby="shelfTitle">
+  <div class="shelf-inner">
 
-    <!-- Lado visual — camadas -->
-    <div class="story-visual" id="storyVisual">
-      <span class="story-glow" aria-hidden="true"></span>
+    <header class="shelf-head">
+      <span class="shelf-eyebrow"><svg class="ico"><use href="#i-combo"/></svg> Juntos custam menos</span>
+      <h2 class="shelf-title" id="shelfTitle">A prateleira dos <i>combos</i></h2>
+      <p class="shelf-lead">Produtos que se completam, escolhidos para trabalharem juntos — e que saem mais em conta do que comprar um de cada vez.</p>
+    </header>
 
-      <figure class="story-photo">
-        <span class="story-frame" aria-hidden="true"></span>
-        <div class="story-photo-media">
-          <!-- ►►► FOTO: troque o src pelo caminho da imagem (ideal: vertical 4:5, ~1200×1500px) ◄◄◄ -->
-          <img
-            src="assets/modelos/modelo-produtos-02.jpeg"
-            alt="Fundadora da Amo Cosméticos segurando produtos selecionados por ela"
-            class="story-photo-img"
-            width="1200"
-            height="1500"
-            loading="lazy"
-            decoding="async"
-            draggable="false">
-          <span class="story-photo-tint" aria-hidden="true"></span>
-        </div>
-      </figure>
+    <div class="prod-rail shelf-rail" data-rail>
+      <button class="rail-arrow rail-arrow--prev" type="button" data-rail-prev
+              aria-label="Ver combos anteriores"><svg class="ico"><use href="#i-arrow"/></svg></button>
 
-      <!-- Selo giratório -->
-      <div class="story-seal" aria-hidden="true">
-        <div class="story-seal-inner">
-          <svg class="story-seal-ring" viewBox="0 0 100 100">
-            <defs>
-              <path id="storySealPath" d="M50,50 m-38,0 a38,38 0 1,1 76,0 a38,38 0 1,1 -76,0"/>
-            </defs>
-            <text>
-              <textPath href="#storySealPath" textLength="236" lengthAdjust="spacing">AMO COSMÉTICOS · BELEZA COM CARINHO · </textPath>
-            </text>
-          </svg>
-          <span class="story-seal-heart">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-          </span>
-        </div>
+      <div class="rail-view" data-rail-view tabindex="0" role="group" aria-label="Combos disponíveis">
+        <div class="shelf-track" data-combos></div>
+
+        <a class="rail-end shelf-end" href="/catalogo.html?linha=combos">
+          <span class="rail-end-icon" aria-hidden="true"><svg class="ico"><use href="#i-arrow"/></svg></span>
+          <span class="rail-end-title">Ver todos os combos</span>
+          <span class="rail-end-sub">A lista completa no catálogo</span>
+        </a>
       </div>
 
-      <!-- Medalhão com o monograma da marca -->
-      <div class="story-badge" aria-hidden="true">
-        <div class="story-badge-inner">
-          <img
-            src="assets/logos/logo-amo-minimalista.jpeg"
-            alt=""
-            class="story-badge-logo"
-            width="314"
-            height="243"
-            loading="lazy"
-            decoding="async"
-            draggable="false">
-        </div>
-      </div>
-
-      <!-- Mini card glass -->
-      <div class="story-card" aria-hidden="true">
-        <div class="story-card-inner">
-          <span class="story-card-icon">
-            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
-          </span>
-          <span class="story-card-text">
-            <strong>Seleção cuidadosa</strong>
-            <small>Item por item, com carinho</small>
-          </span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Lado texto -->
-    <div class="story-text">
-      <span class="story-eyebrow" data-story-reveal style="--d:.1s">Nossa história</span>
-      <h2 class="story-title" id="storyTitle" data-story-reveal style="--d:.2s">Cada produto é escolhido<br>com <i>amor</i></h2>
-      <p class="story-lead" data-story-reveal style="--d:.3s">Beleza de verdade não precisa custar caro.</p>
-      <p class="story-body" data-story-reveal style="--d:.4s">Na Amo Cosméticos, cada item do catálogo é escolhido a dedo, pensando em qualidade, resultado e preço justo — para que se cuidar seja parte do seu dia a dia, e não um luxo.</p>
-
-      <div class="story-stats" data-story-reveal style="--d:.5s">
-        <div class="story-stat">
-          <span class="story-stat-num">+2.000</span>
-          <span class="story-stat-label">clientes apaixonadas</span>
-        </div>
-        <div class="story-stat">
-          <span class="story-stat-num">100%</span>
-          <span class="story-stat-label">produtos originais</span>
-        </div>
-        <div class="story-stat">
-          <span class="story-stat-num">4,9</span>
-          <span class="story-stat-label">avaliação no Google</span>
-        </div>
-      </div>
-
-      <a href="#" class="story-btn" data-story-reveal style="--d:.6s">
-        <span class="story-btn-label">Conheça nossa história</span>
-        <span class="story-btn-icon" aria-hidden="true">
-          <svg class="arr-a" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-          <svg class="arr-b" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-        </span>
-      </a>
+      <button class="rail-arrow rail-arrow--next" type="button" data-rail-next
+              aria-label="Ver mais combos"><svg class="ico"><use href="#i-arrow"/></svg></button>
     </div>
 
   </div>
@@ -792,6 +715,111 @@
 
       </div>
     </div>
+  </div>
+</section>
+
+<!-- NOSSA HISTÓRIA -->
+<section class="story" id="nossa-historia" aria-labelledby="storyTitle">
+  <div class="story-inner">
+
+    <!-- Lado visual — camadas -->
+    <div class="story-visual" id="storyVisual">
+      <span class="story-glow" aria-hidden="true"></span>
+
+      <figure class="story-photo">
+        <span class="story-frame" aria-hidden="true"></span>
+        <div class="story-photo-media">
+          <!-- ►►► FOTO: troque o src pelo caminho da imagem (ideal: vertical 4:5, ~1200×1500px) ◄◄◄ -->
+          <img
+            src="assets/modelos/modelo-produtos-02.jpeg"
+            alt="Fundadora da Amo Cosméticos segurando produtos selecionados por ela"
+            class="story-photo-img"
+            width="1200"
+            height="1500"
+            loading="lazy"
+            decoding="async"
+            draggable="false">
+          <span class="story-photo-tint" aria-hidden="true"></span>
+        </div>
+      </figure>
+
+      <!-- Selo giratório -->
+      <div class="story-seal" aria-hidden="true">
+        <div class="story-seal-inner">
+          <svg class="story-seal-ring" viewBox="0 0 100 100">
+            <defs>
+              <path id="storySealPath" d="M50,50 m-38,0 a38,38 0 1,1 76,0 a38,38 0 1,1 -76,0"/>
+            </defs>
+            <text>
+              <textPath href="#storySealPath" textLength="236" lengthAdjust="spacing">AMO COSMÉTICOS · BELEZA COM CARINHO · </textPath>
+            </text>
+          </svg>
+          <span class="story-seal-heart">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </span>
+        </div>
+      </div>
+
+      <!-- Medalhão com o monograma da marca -->
+      <div class="story-badge" aria-hidden="true">
+        <div class="story-badge-inner">
+          <img
+            src="assets/logos/logo-amo-minimalista.jpeg"
+            alt=""
+            class="story-badge-logo"
+            width="314"
+            height="243"
+            loading="lazy"
+            decoding="async"
+            draggable="false">
+        </div>
+      </div>
+
+      <!-- Mini card glass -->
+      <div class="story-card" aria-hidden="true">
+        <div class="story-card-inner">
+          <span class="story-card-icon">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </span>
+          <span class="story-card-text">
+            <strong>Seleção cuidadosa</strong>
+            <small>Item por item, com carinho</small>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lado texto -->
+    <div class="story-text">
+      <span class="story-eyebrow" data-story-reveal style="--d:.1s">Nossa história</span>
+      <h2 class="story-title" id="storyTitle" data-story-reveal style="--d:.2s">Cada produto é escolhido<br>com <i>amor</i></h2>
+      <p class="story-lead" data-story-reveal style="--d:.3s">Beleza de verdade não precisa custar caro.</p>
+      <p class="story-body" data-story-reveal style="--d:.4s">Na Amo Cosméticos, cada item do catálogo é escolhido a dedo, pensando em qualidade, resultado e preço justo — para que se cuidar seja parte do seu dia a dia, e não um luxo.</p>
+
+      <div class="story-stats" data-story-reveal style="--d:.5s">
+        <div class="story-stat">
+          <span class="story-stat-num">+2.000</span>
+          <span class="story-stat-label">clientes apaixonadas</span>
+        </div>
+        <div class="story-stat">
+          <span class="story-stat-num">100%</span>
+          <span class="story-stat-label">produtos originais</span>
+        </div>
+        <div class="story-stat">
+          <span class="story-stat-num">4,9</span>
+          <span class="story-stat-label">avaliação no Google</span>
+        </div>
+      </div>
+
+      <a href="#" class="story-btn" data-story-reveal style="--d:.6s">
+        <span class="story-btn-label">Conheça nossa história</span>
+        <span class="story-btn-icon" aria-hidden="true">
+          <svg class="arr-a" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+          <svg class="arr-b" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </span>
+      </a>
+    </div>
+
   </div>
 </section>
 
@@ -1061,7 +1089,7 @@
 
     <div class="ft-top">
       <div class="ft-brand">
-        <a href="#" class="ft-logo" aria-label="Amo Cosméticos — ir para o início"></a>
+        <a href="/index.html" class="ft-logo" aria-label="Amo Cosméticos — ir para o início"></a>
         <p class="ft-tagline">Cosméticos selecionados com amor para você. Beleza acessível, de qualidade, entregue na sua porta.</p>
         <a href="https://www.instagram.com/amocosmeticossc/" target="_blank" rel="noopener noreferrer" class="ft-social" aria-label="Instagram @amocosmeticossc (abre em nova aba)">
           <span class="ft-social-ico" aria-hidden="true">
@@ -1074,10 +1102,10 @@
       <nav class="ft-col" aria-label="Loja">
         <h3 class="ft-title">Loja</h3>
         <ul class="ft-links">
-          <li><a href="#">Todos os produtos</a></li>
-          <li><a href="#">Ofertas</a></li>
+          <li><a href="/catalogo.html">Todos os produtos</a></li>
+          <li><a href="/catalogo.html?ofertas=1">Ofertas</a></li>
           <li><a href="#">Lançamentos</a></li>
-          <li><a href="#">Kits e combos</a></li>
+          <li><a href="/catalogo.html?linha=combos">Kits e combos</a></li>
         </ul>
       </nav>
 
@@ -1094,7 +1122,7 @@
       <nav class="ft-col" aria-label="Institucional">
         <h3 class="ft-title">Institucional</h3>
         <ul class="ft-links">
-          <li><a href="#">Sobre nós</a></li>
+          <li><a href="/index.html#nossa-historia">Sobre nós</a></li>
           <li><a href="#">Política de privacidade</a></li>
           <li><a href="#">Termos de uso</a></li>
         </ul>
@@ -1136,7 +1164,7 @@
       <span>Veja as ofertas da semana! 🎉</span>
       <a href="#produtos" class="chatbot-bubble-btn">Ver ofertas →</a>
     </div>
-    <img src="assets/chatbot/assistente-full.png" alt="Assistente Amo Cosméticos apresentando ofertas" class="chatbot-full-img" draggable="false">
+    <img src="assets/chatbot/assistente-full.png" alt="Assistente Amo Cosméticos apresentando ofertas" class="chatbot-full-img" loading="lazy" decoding="async" draggable="false">
   </div>
 
   <!-- Estado minimizado: peek colado no fundo -->
@@ -1147,12 +1175,13 @@
       </button>
       Já viu as promoções desse mês? 👀
     </div>
-    <img src="assets/chatbot/assistente-peek.png" alt="Assistente Amo Cosméticos" class="chatbot-peek-img" draggable="false">
+    <img src="assets/chatbot/assistente-peek.png" alt="Assistente Amo Cosméticos" class="chatbot-peek-img" loading="lazy" decoding="async" draggable="false">
   </div>
 
 </aside>
 
 <script src="/js/produtos.js"></script>
+<script src="/js/vitrines.js"></script>
 <script src="/js/script.js"></script>
 <script src="/js/cart.js"></script>
 <script src="/js/search.js" defer></script>

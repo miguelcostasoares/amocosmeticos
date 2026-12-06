@@ -35,10 +35,13 @@
 .pcard:focus-within { border-color: var(--lilas); }
 .pcard--sale { --pc-accent: #a4505b; }
 
-/* ── Foto ── */
+/* ── Foto ──
+   4/5 em vez de quadrada: dá mais presença ao produto sem mexer na
+   largura do card, então o alinhamento da grade continua igual em
+   todos os tamanhos de tela. */
 .pcard-media {
   position: relative;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 4 / 5;
   overflow: hidden;
   border-radius: 15px;
   background: var(--lilas-whisper);
@@ -53,12 +56,21 @@
 .pcard:hover .pcard-media img { transform: scale(1.04); }
 .pcard--out .pcard-media img { filter: grayscale(.7); opacity: .6; }
 
-/* selo (Nº 1 / -32% / Esgotado) */
-.pcard-tag {
+/* selos (Nº 1 / -32% / Economize / Esgotado) — empilhados no canto,
+   para que o ranking e o desconto possam conviver no mesmo card */
+.pcard-tags {
   position: absolute;
   top: 10px;
   left: 10px;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  /* o selo não pode tapar o botão de favoritar */
+  max-width: calc(100% - 56px);
+}
+.pcard-tag {
   padding: 5px 10px;
   border-radius: 999px;
   font-family: var(--sans);
@@ -70,6 +82,11 @@
 }
 .pcard-tag--sale { color: #fff; background: #b8656f; }
 .pcard-tag--out  { color: #fff; background: var(--plum-soft); }
+.pcard-tag--combo {
+  color: var(--plum);
+  background: linear-gradient(110deg, var(--gold-light), var(--gold));
+  box-shadow: 0 4px 12px -4px rgba(201, 169, 110, .9);
+}
 
 /* favoritar */
 .pcard-fav {
@@ -144,6 +161,57 @@
   overflow: hidden;
 }
 
+/* ── Card de combo ──
+   No lugar da descrição entra a tira com o que vem dentro: a cliente vê
+   de relance que são dois produtos, e não um só mais caro. */
+.pcard--combo { --pc-accent: var(--gold-deep); }
+.pcard--combo { border-color: var(--rose-soft); }
+.pcard--combo:hover {
+  border-color: var(--gold);
+  box-shadow: 0 18px 36px -22px rgba(201, 169, 110, .85);
+}
+
+.pcard-combo {
+  list-style: none;
+  display: grid;
+  gap: 7px;
+  margin: 0 0 12px;
+}
+.pcard-combo-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.pcard-combo-thumb {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  overflow: hidden;
+  border-radius: 8px;
+  background: var(--lilas-whisper);
+  border: 1px solid var(--lilas-ghost);
+}
+.pcard-combo-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pcard-combo-name {
+  font-size: 12.5px;
+  font-weight: 300;
+  line-height: 1.3;
+  color: var(--ink-secondary);
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* o preço cheio do combo ganha o rótulo "separado" para o desconto ficar claro */
+.pcard--combo .pcard-price .old::after {
+  content: " separado";
+  text-decoration: none;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+
 /* ── Preço + sacola ── */
 .pcard-foot {
   margin-top: auto;
@@ -195,11 +263,17 @@
   .pcard-brand { font-size: 11.5px; }
   .pcard-name { font-size: 16.5px; }
   .pcard-desc { display: none; }
+  /* a tira do combo fica: é o que explica o produto. Só encolhe. */
+  .pcard-combo { gap: 5px; margin-bottom: 9px; }
+  .pcard-combo-thumb { width: 24px; height: 24px; border-radius: 6px; }
+  /* no combo o nome do item é o argumento de venda: mantém as duas linhas */
+  .pcard-combo-name { font-size: 11px; }
   .pcard-price .now { font-size: 18px; }
   .pcard-price .old { font-size: 11px; }
   .pcard-add { width: 34px; height: 34px; border-radius: 10px; font-size: 16px; }
   .pcard-fav { width: 30px; height: 30px; font-size: 14px; }
-  .pcard-tag { top: 8px; left: 8px; font-size: 10.5px; padding: 4px 8px; }
+  .pcard-tags { top: 8px; left: 8px; gap: 4px; max-width: calc(100% - 46px); }
+  .pcard-tag { font-size: 10.5px; padding: 4px 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pcard, .pcard-media img, .pcard-add, .pcard-fav { transition: none; }

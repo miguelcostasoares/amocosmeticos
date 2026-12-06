@@ -520,91 +520,70 @@
 
     /* ════════════════════════════════════════════
      9. QUERIDINHOS: palco interativo
-     Clique no seletor troca o produto em destaque.
-     Avança sozinho a cada 7s (pausa com o mouse em cima).
-     Os dados vêm dos data-* de cada botão .fav-pick.
+     Clique (ou seta do teclado) troca o produto em destaque.
+     Avança sozinho a cada 7s e pausa com o mouse em cima.
+
+     Os dados saem da base única: cada botão .fav-pick carrega só o
+     data-id, e Amo.renderFavStage() preenche o palco. Montagem dos
+     botões: renderQueridinhos(), em js/produtos.js.
      ════════════════════════════════════════════ */
   function initFavorites() {
     const root = $('#favStage');
-    if (!root) return;
+    if (!root || !window.Amo) return;
 
     const main  = $('#favMain', root);
     const picks = $$('.fav-pick', root);
     if (!main || !picks.length) return;
 
-    const el = {
-      img:       $('#favImg', root),
-      rank:      $('#favRank', root),
-      brand:     $('#favBrand', root),
-      name:      $('#favName', root),
-      desc:      $('#favDesc', root),
-      perks:     $('#favPerks', root),
-      now:       $('#favNow', root),
-      old:       $('#favOld', root),
-      save:      $('#favSave', root),
-      soldLabel: $('#favSoldLabel', root),
-      soldPct:   $('#favSoldPct', root),
-      soldFill:  $('#favSoldFill', root)
-    };
-
-    // anima a barra de "já vendido" do produto inicial
-    setTimeout(() => {
-      el.soldFill.style.width = (parseFloat(el.soldFill.dataset.fill) || 0) + '%';
-    }, 120);
-
-    const CHECK = '<span class="perk-ico"><svg class="ico"><use href="#i-check"/></svg></span>';
     let current = 0;
     let swapTimer = null;
 
-    function render(p) {
-      const d = p.dataset;
-      el.img.src = d.img;
-      el.img.alt = d.alt || d.name || '';
-      el.rank.textContent  = d.rank || '';
-      el.brand.textContent = d.brand || '';
-      el.name.textContent  = d.name || '';
-      el.desc.textContent  = d.desc || '';
-
-      el.perks.textContent = '';
-      (d.perks || '').split('|').forEach((txt) => {
-        if (!txt.trim()) return;
-        const li = document.createElement('li');
-        li.innerHTML = CHECK;
-        const span = document.createElement('span');
-        span.textContent = txt.trim();
-        li.appendChild(span);
-        el.perks.appendChild(li);
-      });
-
-      el.now.textContent  = d.price || '';
-      el.old.textContent  = d.old || '';   el.old.hidden  = !d.old;
-      el.save.textContent = d.save || '';  el.save.hidden = !d.save;
-
-      const sold = Math.max(0, Math.min(100, parseFloat(d.sold) || 0));
-      el.soldLabel.textContent = d.soldLabel || '';
-      el.soldPct.textContent   = sold + '%';
-      el.soldFill.style.width  = '0%';
-      setTimeout(() => { el.soldFill.style.width = sold + '%'; }, 60);
-    }
-
+    /* troca o produto do palco, respeitando a preferência por menos movimento */
     function goTo(i) {
-      if (i === current) return;
-      picks[current].classList.remove('is-active');
-      picks[current].setAttribute('aria-current', 'false');
+      if (i === current || i < 0 || i >= picks.length) return;
+
+      marcarAtivo(current, false);
       current = i;
-      picks[current].classList.add('is-active');
-      picks[current].setAttribute('aria-current', 'true');
+      marcarAtivo(current, true);
 
       clearTimeout(swapTimer);
-      if (prefersReduced) { render(picks[current]); return; }
+      if (prefersReduced) { pintar(); return; }
       main.classList.add('is-swapping');
       swapTimer = setTimeout(() => {
-        render(picks[current]);
+        pintar();
         main.classList.remove('is-swapping');
       }, 260);
     }
 
+    function pintar() {
+      const btn = picks[current];
+      Amo.renderFavStage(Amo.find(btn.dataset.id), current + 1);
+    }
+
+    function marcarAtivo(i, on) {
+      const btn = picks[i];
+      if (!btn) return;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-selected', String(on));
+      btn.setAttribute('aria-current', String(on));
+      btn.tabIndex = on ? 0 : -1;
+    }
+
     picks.forEach((p, i) => p.addEventListener('click', () => goTo(i)));
+
+    /* navegação por teclado no seletor (padrão de abas) */
+    const seletor = $('#favPicks', root);
+    if (seletor) seletor.addEventListener('keydown', (e) => {
+      const passo = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+      let alvo = null;
+      if (passo) alvo = (current + passo + picks.length) % picks.length;
+      else if (e.key === 'Home') alvo = 0;
+      else if (e.key === 'End') alvo = picks.length - 1;
+      if (alvo === null) return;
+      e.preventDefault();
+      goTo(alvo);
+      picks[current].focus();
+    });
 
     // a barra de progresso (CSS) termina → próximo produto
     root.addEventListener('animationend', (e) => {

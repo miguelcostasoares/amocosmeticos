@@ -1,0 +1,450 @@
+/* ══════════════════════════════════════════════
+   AMO COSMÉTICOS — PRATELEIRA DE COMBOS
+   Carregue DEPOIS de vitrines.css. Marcação em js/produtos.js
+   (comboShelfHTML) e rolagem em js/vitrines.js.
+
+   A ideia: uma vitrine de loja iluminada, atravessando a largura toda
+   da tela no meio da página branca. Cada combo fica num nicho em arco
+   sob holofote, com os produtos lado a lado e apoiados numa tábua.
+   A tábua de cada combo avança meio vão para cada lado, então elas se
+   encontram e o que se vê é uma prateleira só, contínua, que a pessoa
+   arrasta para o lado.
+
+   ►► Medidas para mexer: --niche-h (altura do nicho) e --rail-card
+      (largura de cada combo), logo abaixo. ◄◄
+   ══════════════════════════════════════════════ */
+
+.shelf {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  /* o recuo lateral que css/vitrines.css usa para sangrar a faixa */
+  --prod-pad: clamp(24px, 5vw, 80px);
+  --cream: #f6ece0;
+  padding: clamp(56px, 7vw, 104px) 0 clamp(60px, 7.5vw, 112px);
+  color: var(--cream);
+  background:
+    /* fios dourados em cima e embaixo: a moldura da vitrine */
+    linear-gradient(90deg, transparent, rgba(201, 169, 110, .70) 16%, rgba(201, 169, 110, .70) 84%, transparent) top / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent, rgba(201, 169, 110, .38) 16%, rgba(201, 169, 110, .38) 84%, transparent) bottom / 100% 1px no-repeat,
+    radial-gradient(900px 520px at 50% -12%, rgba(224, 200, 143, .20), transparent 68%),
+    radial-gradient(700px 480px at 2% 104%, rgba(180, 142, 183, .34), transparent 66%),
+    radial-gradient(680px 460px at 100% 96%, rgba(201, 130, 138, .26), transparent 66%),
+    linear-gradient(168deg, #251b2a 0%, #342444 52%, #2a1e31 100%);
+}
+
+/* textura de pontinhos, a mesma linguagem dos Queridinhos */
+.shelf::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, .07) 1px, transparent 1.2px);
+  background-size: 26px 26px;
+  -webkit-mask: linear-gradient(170deg, #000, transparent 72%);
+          mask: linear-gradient(170deg, #000, transparent 72%);
+}
+
+.shelf-inner {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding-inline: var(--prod-pad);
+}
+
+
+/* ══════════════ CABEÇALHO ══════════════ */
+.shelf-head {
+  max-width: 640px;
+  margin: 0 auto clamp(40px, 5vw, 64px);
+  text-align: center;
+}
+
+.shelf-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 18px;
+  padding: 8px 18px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 2.4px;
+  text-transform: uppercase;
+  color: var(--gold-light);
+  border: 1px solid rgba(201, 169, 110, .42);
+  border-radius: 999px;
+  background: rgba(201, 169, 110, .10);
+}
+.shelf-eyebrow .ico { font-size: 15px; stroke-width: 1.5; }
+
+.shelf-title {
+  font-family: var(--serif);
+  font-size: clamp(38px, 5.2vw, 68px);
+  font-weight: 500;
+  line-height: 1.04;
+  letter-spacing: -1px;
+  margin-bottom: 18px;
+  text-wrap: balance;
+}
+.shelf-title i {
+  font-weight: 500;
+  background: linear-gradient(100deg, var(--gold-light), var(--gold) 45%, var(--rose-soft));
+  -webkit-background-clip: text;
+          background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.shelf-lead {
+  font-family: var(--sans);
+  font-size: clamp(15px, 1.3vw, 17px);
+  font-weight: 300;
+  line-height: 1.7;
+  color: rgba(246, 236, 224, .70);
+  text-wrap: pretty;
+}
+
+
+/* ══════════════ A FAIXA ══════════════ */
+.shelf-rail {
+  --rail-card: 352px;      /* largura de cada combo */
+  --niche-h: 288px;        /* altura do nicho — define onde a tábua passa */
+  --rail-fade: #2b1f33;    /* cor dos fades laterais, igual ao fundo */
+}
+
+.shelf-track {
+  display: flex;
+  flex: none;
+  gap: var(--rail-gap);
+}
+
+.combo-item {
+  position: relative;
+  flex: 0 0 var(--rail-card);
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+}
+
+
+/* ── O nicho em arco ── */
+.combo-niche {
+  position: relative;
+  height: var(--niche-h);
+  padding: 22px 20px 18px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .10);
+  border-bottom: none;
+  border-radius: 170px 170px 8px 8px / 130px 130px 8px 8px;
+  background:
+    radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, .09), transparent 62%),
+    linear-gradient(180deg, rgba(14, 9, 17, .55), rgba(14, 9, 17, .24));
+  box-shadow: inset 0 2px 18px rgba(0, 0, 0, .45);
+}
+
+/* holofote descendo do alto do nicho */
+.combo-spot {
+  position: absolute;
+  left: 50%;
+  top: -14%;
+  translate: -50% 0;
+  width: 150%;
+  height: 118%;
+  pointer-events: none;
+  background: radial-gradient(58% 54% at 50% 0%,
+              rgba(255, 244, 219, .34), rgba(255, 244, 219, .07) 44%, transparent 72%);
+}
+
+/* poça de luz na base: é ela que "assenta" os produtos na tábua */
+.combo-pool {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: 6px;
+  height: 36px;
+  pointer-events: none;
+  background: radial-gradient(50% 50% at 50% 50%, rgba(224, 200, 143, .40), transparent 72%);
+  filter: blur(4px);
+}
+
+/* ── Os produtos, lado a lado ── */
+.combo-stage {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 10px;
+}
+
+.combo-prod {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+.combo-prod-frame {
+  width: 100%;
+  max-width: 136px;
+  /* retrato alto: a largura é limitada pelos dois produtos lado a lado,
+     então é a altura que preenche o arco */
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border: 1px solid rgba(224, 200, 143, .45);
+  border-radius: 68px 68px 7px 7px;
+  background: rgba(255, 255, 255, .05);
+  box-shadow: 0 16px 30px -14px rgba(0, 0, 0, .8), inset 0 0 0 1px rgba(255, 255, 255, .10);
+  transition: transform .45s cubic-bezier(.16, 1, .3, 1);
+}
+.combo-prod-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* no hover os dois produtos sobem um pouquinho, como se fossem pegos */
+.combo-item:hover .combo-prod-frame { transform: translateY(-6px); }
+.combo-item:hover .combo-prod:last-child .combo-prod-frame { transition-delay: .06s; }
+
+/* o "+" entre um produto e outro */
+.combo-plus {
+  flex: none;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 18px;
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--plum);
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
+  box-shadow: 0 6px 16px -4px rgba(201, 169, 110, .85);
+}
+
+
+/* ── A tábua ──
+   Avança um vão para a direita e encosta na tábua do combo seguinte:
+   o que se vê é uma prateleira contínua, sem emenda.
+   Só para a direita, de propósito — avançar para a esquerda criaria
+   conteúdo fora do início da faixa, e o navegador abriria a prateleira
+   já rolada até o fim. */
+.combo-plank {
+  position: relative;
+  width: calc(100% + var(--rail-gap));
+  height: 13px;
+  flex: none;
+  margin-bottom: 26px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--gold-light) 0%, var(--gold) 34%, #7a5a33 100%);
+  box-shadow:
+    0 16px 30px -12px rgba(0, 0, 0, .75),
+    0 2px 0 rgba(0, 0, 0, .35),
+    inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+
+
+/* ══════════════ TEXTO E COMPRA ══════════════ */
+.combo-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.combo-count {
+  font-family: var(--sans);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1.8px;
+  text-transform: uppercase;
+  color: var(--gold-light);
+  margin-bottom: 9px;
+}
+
+.combo-name {
+  font-family: var(--serif);
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.15;
+  margin-bottom: 8px;
+}
+.combo-link { color: inherit; text-decoration: none; }
+/* o link do nome cobre o combo inteiro; o botão fica por cima */
+.combo-link::after { content: ""; position: absolute; inset: 0; border-radius: 20px; }
+.combo-link:focus-visible { outline: none; }
+.combo-link:focus-visible::after { outline: 2px solid var(--gold); outline-offset: 4px; }
+
+.combo-items {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 300;
+  line-height: 1.55;
+  color: rgba(246, 236, 224, .62);
+  margin-bottom: 18px;
+}
+.combo-sep { color: var(--gold); font-weight: 600; }
+
+.combo-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 14px;
+  margin-bottom: 16px;
+  border-top: 1px solid rgba(255, 255, 255, .12);
+}
+.combo-price { display: flex; flex-direction: column; gap: 2px; }
+.combo-price .now {
+  font-family: var(--serif);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1;
+}
+.combo-price .old {
+  font-family: var(--sans);
+  font-size: 12px;
+  color: rgba(246, 236, 224, .48);
+  text-decoration: line-through;
+}
+
+.combo-save {
+  flex: none;
+  padding: 7px 13px;
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--plum);
+  border-radius: 999px;
+  background: linear-gradient(120deg, var(--gold-light), var(--gold));
+  box-shadow: 0 8px 18px -8px rgba(201, 169, 110, .95);
+}
+
+.combo-add {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  width: 100%;
+  padding: 15px 22px;
+  cursor: pointer;
+  border: none;
+  border-radius: 999px;
+  font-family: var(--sans);
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--plum);
+  background: linear-gradient(120deg, #f0dcab, var(--gold) 45%, var(--rose));
+  box-shadow: 0 12px 28px -12px rgba(201, 169, 110, .9);
+  transition: transform .25s, box-shadow .25s;
+}
+.combo-add .ico { font-size: 17px; stroke-width: 2; transition: transform .25s; }
+.combo-add:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 18px 34px -12px rgba(201, 169, 110, 1); }
+.combo-add:hover:not(:disabled) .ico { transform: translateX(3px); }
+.combo-add:focus-visible { outline: 2px solid var(--gold-light); outline-offset: 3px; }
+.combo-add:disabled {
+  cursor: not-allowed;
+  color: rgba(246, 236, 224, .55);
+  background: rgba(255, 255, 255, .09);
+  box-shadow: none;
+}
+
+/* combo esgotado: a luz do nicho baixa */
+.combo-item.is-out .combo-prod-frame { filter: grayscale(.75); opacity: .55; }
+.combo-item.is-out .combo-spot,
+.combo-item.is-out .combo-pool { opacity: .35; }
+
+
+/* ══════════════ CARD FINAL E SETAS, NO ESCURO ══════════════ */
+/* O fim da faixa não é um card solto: a prateleira atravessa por baixo
+   dele e o convite fica em pé na tábua, como mais um item da vitrine. */
+.shelf-end {
+  position: relative;
+  align-self: stretch;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: calc(var(--niche-h) * .34) 24px 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+}
+.shelf-end::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--niche-h);
+  height: 13px;
+  border-radius: 0 2px 2px 0;
+  background: linear-gradient(180deg, var(--gold-light) 0%, var(--gold) 34%, #7a5a33 100%);
+  box-shadow:
+    0 16px 30px -12px rgba(0, 0, 0, .75),
+    0 2px 0 rgba(0, 0, 0, .35),
+    inset 0 1px 0 rgba(255, 255, 255, .6);
+}
+.shelf-end:hover { background: none; transform: none; }
+.shelf-end .rail-end-icon {
+  color: var(--plum);
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
+  box-shadow: 0 10px 24px -10px rgba(201, 169, 110, 1);
+}
+.shelf-end:hover .rail-end-icon { transform: translateX(4px) scale(1.06); }
+.shelf-end .rail-end-title { color: var(--cream); }
+.shelf-end .rail-end-sub { color: rgba(246, 236, 224, .58); }
+.shelf-end:focus-visible { outline-color: var(--gold); }
+
+.shelf-rail .rail-arrow {
+  color: var(--cream);
+  border-color: rgba(201, 169, 110, .42);
+  background: rgba(45, 33, 48, .72);
+}
+.shelf-rail .rail-arrow:hover:not(:disabled) {
+  color: var(--plum);
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--gold-light), var(--gold));
+}
+.shelf-rail .rail-arrow:focus-visible { outline-color: var(--gold); }
+
+
+/* ══════════════ RESPONSIVO ══════════════ */
+@media (max-width: 1020px) {
+  .shelf-rail { --rail-card: 320px; --niche-h: 266px; }
+  .combo-prod-frame { max-width: 122px; }
+  .combo-name { font-size: 24px; }
+}
+
+/* Celular e tablet: o combo fica largo de propósito — é a peça que
+   precisa parar o polegar. A faixa sangra até a borda da tela. */
+@media (max-width: 760px) {
+  .shelf-rail {
+    --rail-card: calc((100vw - 2 * var(--prod-pad)) / 1.18);
+    --niche-h: 272px;
+  }
+  .shelf-head { text-align: left; margin-inline: 0; }
+}
+
+@media (max-width: 560px) {
+  .shelf-rail { --rail-card: calc((100vw - 2 * var(--prod-pad)) / 1.08); --niche-h: 250px; }
+  .combo-niche { padding: 16px 14px 14px; border-radius: 130px 130px 8px 8px / 100px 100px 8px 8px; }
+  .combo-prod-frame { max-width: 104px; border-radius: 52px 52px 6px 6px; }
+  .combo-plus { width: 26px; height: 26px; font-size: 17px; }
+  .combo-name { font-size: 21px; }
+  .combo-price .now { font-size: 27px; }
+  .combo-add { padding: 13px 18px; font-size: 13.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .combo-prod-frame,
+  .combo-add,
+  .combo-add .ico { transition: none; }
+  .combo-item:hover .combo-prod-frame { transform: none; }
+  .combo-add:hover:not(:disabled) { transform: none; }
+}
