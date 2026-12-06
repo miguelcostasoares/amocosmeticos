@@ -218,23 +218,8 @@
     menu.innerHTML = `<div class="nav-megamenu-inner">${cols}${needsBlock}</div>`;
   }
 
-  function initCategoriasMenu() {
-    const item    = $('#navCategoriasItem');
-    const trigger = $('#navCatTrigger');
-    const menu    = $('#navCatMenu');
-    if (!item || !trigger || !menu) return;
-
-    const Amo = window.Amo;
-
-    // sem os dados de produtos.js o botão vira um link simples para o catálogo
-    if (!Amo || !Array.isArray(Amo.LINES)) {
-      trigger.addEventListener('click', () => { location.href = CATALOGO; });
-      return;
-    }
-
-    buildCategoriasMenu(menu, Amo);
-    menu.hidden = false;   // passa a ser controlado por CSS (.is-open)
-
+  /* liga as interações do menu (hover, clique, Esc, clique-fora, scroll) */
+  function wireCategoriasMenu(item, trigger, menu) {
     const nav = $('#nav');
     const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches
                         && window.innerWidth > 960;
@@ -289,6 +274,37 @@
 
     // trocar de layout (desktop/mobile) recolhe o menu
     window.addEventListener('resize', closeMenu);
+  }
+
+  function initCategoriasMenu() {
+    const item    = $('#navCategoriasItem');
+    const trigger = $('#navCatTrigger');
+    const menu    = $('#navCatMenu');
+    if (!item || !trigger || !menu) return;
+
+    const Amo = window.Amo;
+
+    // sem o produtos.js o botão vira um link simples para o catálogo
+    if (!Amo) {
+      trigger.addEventListener('click', () => { location.href = CATALOGO; });
+      return;
+    }
+
+    // As linhas/necessidades vêm do backend de forma assíncrona (ver boot/
+    // loadTaxonomy em produtos.js). Esperamos ficarem prontas — dados reais
+    // ou fallback estático — antes de montar o menu, senão ele sairia vazio.
+    const ready = (typeof Amo.whenReady === 'function') ? Amo.whenReady() : Promise.resolve();
+
+    ready.catch(() => {}).then(() => {
+      // sem nenhuma linha (nem fallback): botão vira link para o catálogo
+      if (!Array.isArray(Amo.LINES) || !Amo.LINES.length) {
+        trigger.addEventListener('click', () => { location.href = CATALOGO; });
+        return;
+      }
+      buildCategoriasMenu(menu, Amo);
+      menu.hidden = false;   // a partir daqui a visibilidade é controlada por CSS (.is-open)
+      wireCategoriasMenu(item, trigger, menu);
+    });
   }
 
   /* ════════════════════════════════════════════
