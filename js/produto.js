@@ -23,23 +23,32 @@
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem espaço */ } };
 
   const id = new URLSearchParams(location.search).get('id');
-  const p = A.find(id);
+
+  /* O produto pode vir de dois lugares: do array estático (produtos.js) ou,
+     se não estiver lá, do banco via API (GET /api/products/<slug>). Por isso
+     `p` é resolvido de forma assíncrona em start(), e só então a página monta. */
+  let p = null;
+  let opts = null;   // p.variants.options, quando houver variantes
+  let variant = null;
+  let qty = 1;
 
   /* ──────────────── não encontrado ──────────────── */
-  if (!p) {
+  function showMissing() {
     document.querySelectorAll('.pdp > :not(#pdpMissing)').forEach((el) => { el.hidden = true; });
     $('#pdpMissing').hidden = false;
-    $('#pdpBar').remove();
+    const bar = $('#pdpBar');
+    if (bar) bar.remove();
     document.title = 'Produto não encontrado — Amo Cosméticos';
-    return;
   }
 
-  /* estado da compra */
-  const opts = p.variants ? p.variants.options : null;
-  let variant = opts
-    ? (opts.find((o) => o.price === p.price && (o.stock || 0) > 0) || opts.find((o) => (o.stock || 0) > 0) || opts[0])
-    : null;
-  let qty = 1;
+  /* define o estado inicial da compra a partir do produto resolvido */
+  function setupPurchaseState() {
+    opts = p.variants ? p.variants.options : null;
+    variant = opts
+      ? (opts.find((o) => o.price === p.price && (o.stock || 0) > 0) || opts.find((o) => (o.stock || 0) > 0) || opts[0])
+      : null;
+    qty = 1;
+  }
 
   const cur = () => ({
     price: variant ? variant.price : p.price,
@@ -288,6 +297,7 @@
   }
 
   function init() {
+    setupPurchaseState();
     fillStatic();
     gallery();
     variants();
@@ -299,6 +309,15 @@
     seo();
     trackView();
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+
+  /* resolve o produto (estático → API) e só então monta a página */
+  async function start() {
+    p = A.find(id);
+    if (!p && A.fetchRemoteProduct) p = await A.fetchRemoteProduct(id);
+    if (!p) { showMissing(); return; }
+    init();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();

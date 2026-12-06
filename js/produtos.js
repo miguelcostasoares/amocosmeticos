@@ -276,19 +276,20 @@
      INTEGRAÇÃO COM A API (backend Flask)
      Busca produtos reais do banco de dados.
      Não depende de PRODUCTS (estáticos) em nenhum
-     momento — é uma função isolada de propósito,
+     momento — são funções isoladas de propósito,
      para que os estáticos possam ser apagados no
      futuro sem exigir nenhuma mudança aqui.
+
+     O transporte (onde fica a URL, como a requisição é feita) está
+     todo em js/api.js (window.AmoAPI). Aqui só traduzimos o JSON cru
+     da API para o shape que as telas já usam (id/cat/img/desc/...).
      ══════════════════════════════════════════════ */
 
-  // ►► Endpoint base da API. Ajuste se o backend rodar em outra porta/host.
-  const API_BASE_URL = 'http://localhost:5000/api';
-
   /**
-   * Converte um produto no formato devolvido pela API (GET /api/products)
-   * para o formato que o frontend já usa em todo lugar (cardHTML, filtros
-   * do catálogo etc.). A API usa `slug`/`category`/`main_image_url`/
-   * `short_description`; o frontend usa `id`/`cat`/`img`/`desc`.
+   * Converte um produto da LISTAGEM (GET /api/products) para o formato
+   * que o frontend já usa em todo lugar (cardHTML, filtros do catálogo
+   * etc.). A API usa `slug`/`category`/`main_image_url`/`short_description`;
+   * o frontend usa `id`/`cat`/`img`/`desc`.
    */
   function adaptApiProduct(apiProduct) {
     return {
@@ -309,22 +310,79 @@
   }
 
   /**
-   * Busca a listagem de produtos direto do backend.
-   * Rota chamada: GET /api/products
-   * Devolve SEMPRE um array (vazio em caso de erro), já adaptado para
-   * o shape usado pelo restante do frontend. Nunca inclui os produtos
-   * estáticos — quem decide juntar as duas listas é quem chama esta função.
+   * Converte o DETALHE (GET /api/products/<slug>) para o shape completo
+   * que a página de produto espera — inclui galeria, benefícios, modo de
+   * uso, conteúdo e variantes (achatando o formato da API).
    */
-  async function fetchRemoteProducts() {
+  function adaptApiProductDetail(d) {
+    const variants = Array.isArray(d.variants) && d.variants.length
+      ? {
+          label: d.variants[0].variant_group_label,
+          options: d.variants.map((v) => ({
+            name: v.name,
+            price: Number(v.price),
+            old: v.old_price != null ? Number(v.old_price) : 0,
+            stock: v.stock_quantity
+          }))
+        }
+      : undefined;
+
+    return {
+      id: d.slug,
+      name: d.name,
+      brand: d.brand,
+      cat: d.category,
+      line: lineOfCat(d.category),
+      needs: Array.isArray(d.needs) ? d.needs : [],
+      price: Number(d.price),
+      old: d.old_price != null ? Number(d.old_price) : 0,
+      img: d.main_image_url,
+      imgs: Array.isArray(d.gallery) ? d.gallery : [],
+      desc: d.short_description,
+      about: d.full_description || d.short_description,
+      benefits: Array.isArray(d.benefits) ? d.benefits : [],
+      howTo: d.how_to_use || '',
+      size: d.content_size || '',
+      rating: Number(d.rating),
+      pop: d.popularity,
+      stock: d.stock_quantity,
+      variants
+    };
+  }
+
+  /**
+   * Busca a listagem de produtos direto do backend (GET /api/products).
+   * Aceita os mesmos filtros do catálogo (cat, q, price_max, sale_only,
+   * sort, page, page_size); sem argumento, traz a primeira página padrão.
+   * Devolve SEMPRE um array (vazio em caso de erro), já adaptado para o
+   * shape usado pelo restante do frontend. Nunca inclui os produtos
+   * estáticos — quem decide juntar as duas listas é quem chama.
+   */
+  async function fetchRemoteProducts(params) {
+    if (!window.AmoAPI) { console.error('[Amo] api.js não carregou antes de produtos.js'); return []; }
     try {
-      const res = await fetch(`${API_BASE_URL}/products`);
-      if (!res.ok) throw new Error('Resposta não-OK da API: ' + res.status);
-      const data = await res.json();
-      const items = Array.isArray(data.items) ? data.items : [];
+      const data = await window.AmoAPI.listProducts(params);
+      const items = data && Array.isArray(data.items) ? data.items : [];
       return items.map(adaptApiProduct);
     } catch (err) {
       console.error('[Amo] Falha ao buscar produtos da API:', err);
       return [];
+    }
+  }
+
+  /**
+   * Busca o detalhe de UM produto no backend (GET /api/products/<slug>).
+   * Devolve o produto adaptado, ou null se não existir / der erro —
+   * assim a página de produto pode cair no estático ou no "não encontrado".
+   */
+  async function fetchRemoteProduct(slug) {
+    if (!window.AmoAPI) { console.error('[Amo] api.js não carregou antes de produtos.js'); return null; }
+    try {
+      const detail = await window.AmoAPI.getProduct(slug);
+      return detail ? adaptApiProductDetail(detail) : null;
+    } catch (err) {
+      if (err.status !== 404) console.error('[Amo] Falha ao buscar produto da API:', err);
+      return null;
     }
   }
 
@@ -653,7 +711,8 @@
     matchesNeed,                                      // usado por renderVitrines
     renderVitrines,
     favList, renderFavStage, urgencyLabel, starsHTML, // Queridinhos
-    fetchRemoteProducts // ►► usado pelo catalogo.js para puxar produtos reais do banco (GET /api/products)
+    fetchRemoteProducts, // ►► catalogo.js: puxa a lista real do banco (GET /api/products)
+    fetchRemoteProduct   // ►► produto.js: puxa o detalhe real do banco (GET /api/products/<slug>)
   };
 
   // vitrines já presentes no HTML acima deste <script> renderizam na hora,
