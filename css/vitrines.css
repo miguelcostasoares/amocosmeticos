@@ -102,31 +102,25 @@
   color: var(--ink-secondary);
 }
 
-/* ── Fades das laterais: dizem que ainda tem produto para o lado ── */
-.prod-rail::before,
-.prod-rail::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  bottom: 20px;
-  z-index: 3;
-  width: 56px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity .3s;
+/* ── Fades das laterais: dizem que ainda tem produto para o lado ──
+   Feitos com máscara na própria área que rola, e não com uma camada de cor
+   por cima: funcionam sobre qualquer fundo (branco ou o degradê dos combos)
+   e acompanham a faixa quando ela sangra até a borda da tela no celular.
+   --fade-w é a largura; --fade-l/--fade-r ligam cada lado conforme o estado
+   (is-scrollable / is-start / is-end). */
+@property --fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@property --fade-r { syntax: "<length>"; inherits: false; initial-value: 0px; }
+
+.prod-rail { --fade-w: 56px; }
+.rail-view {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent);
+          mask-image: linear-gradient(90deg, transparent, #000 var(--fade-l, 0px), #000 calc(100% - var(--fade-r, 0px)), transparent);
+  transition: --fade-l .3s, --fade-r .3s;
 }
-.prod-rail::before {
-  left: 0;
-  background: linear-gradient(90deg, var(--rail-fade, var(--white)), transparent);
-}
-.prod-rail::after {
-  right: 0;
-  background: linear-gradient(270deg, var(--rail-fade, var(--white)), transparent);
-}
-.prod-rail.is-scrollable::before,
-.prod-rail.is-scrollable::after { opacity: 1; }
-.prod-rail.is-start::before { opacity: 0; }
-.prod-rail.is-end::after { opacity: 0; }
+.prod-rail.is-scrollable:not(.is-start) .rail-view { --fade-l: var(--fade-w); }
+.prod-rail.is-scrollable:not(.is-end) .rail-view { --fade-r: var(--fade-w); }
+/* a máscara corta o contorno de fora; o foco do teclado fica por dentro */
+.rail-view:focus-visible { outline-offset: -4px; }
 
 /* ── Setas ── */
 .rail-arrow {
@@ -179,8 +173,7 @@
     padding-inline: var(--prod-pad);
     scroll-padding-inline-start: var(--prod-pad);
   }
-  .prod-rail::before,
-  .prod-rail::after { width: 32px; }
+  .prod-rail { --fade-w: 32px; }
   .rail-arrow { display: none; }
 }
 

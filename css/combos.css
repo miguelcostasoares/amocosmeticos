@@ -107,7 +107,6 @@
 .shelf-rail {
   --rail-card: 420px;                /* mais largo para os produtos crescerem */
   --combo-plus-w: 64px;              /* coluna do "+" entre os produtos */
-  --rail-fade: var(--shelf-end);     /* cor dos fades laterais, igual ao fundo */
 }
 
 .shelf-track {

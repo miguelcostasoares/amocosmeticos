@@ -385,18 +385,25 @@
      produtos indicados, liga o WhatsApp e o teste
      rápido de duas perguntas.
      ════════════════════════════════════════════ */
+  const HAIR_ACCORDION_QUERY = '(max-width: 900px)';
+
   function initHairGuide() {
     const stage = $('#hairStage');
     if (!stage) return;
     const panels = $$('.hair-panel', stage);
     if (!panels.length) return;
 
+    initHairInitialState(panels);
     fillHairPicks(panels);
     wireHairWhatsapp(panels);
 
     panels.forEach((panel) => {
       const btn = $('.hair-toggle', panel);
-      btn.addEventListener('click', () => openHairPanel(panels, panel));
+      btn.addEventListener('click', () => {
+        const isAccordion = window.matchMedia(HAIR_ACCORDION_QUERY).matches;
+        if (isAccordion && panel.classList.contains('is-active')) closeHairPanel(panel);
+        else openHairPanel(panels, panel);
+      });
       btn.addEventListener('keydown', (e) => moveHairFocus(e, panels, panel));
     });
 
@@ -407,6 +414,28 @@
     if (nextBtn) nextBtn.addEventListener('click', () => stepHairPanel(panels, 1));
 
     initHairQuiz(panels);
+  }
+
+  /* estado inicial: no mobile (acordeão vertical, mesmo breakpoint do CSS)
+     todos começam fechados; no desktop vale o painel aberto do HTML */
+  function initHairInitialState(panels) {
+    const mqAccordion = window.matchMedia(HAIR_ACCORDION_QUERY);
+    const defaultPanel = panels.find((p) => p.classList.contains('is-active')) || panels[0];
+
+    if (mqAccordion.matches) {
+      panels.forEach((panel) => {
+        panel.classList.remove('is-active');
+        $('.hair-toggle', panel).setAttribute('aria-expanded', 'false');
+      });
+    }
+
+    /* se a tela passar de mobile para desktop com tudo fechado,
+       reabre o painel padrão (o layout horizontal precisa de um aberto) */
+    mqAccordion.addEventListener('change', (e) => {
+      if (e.matches) return;
+      if (panels.some((p) => p.classList.contains('is-active'))) return;
+      openHairPanel(panels, defaultPanel);
+    });
   }
 
   /* abre um painel e fecha os demais */
@@ -421,6 +450,13 @@
       if (wasOpen && !open) panel.classList.add('is-just-closed');
       $('.hair-toggle', panel).setAttribute('aria-expanded', String(open));
     });
+  }
+
+  /* fecha um painel (usado só no acordeão mobile) */
+  function closeHairPanel(panel) {
+    panel.classList.remove('is-active', 'is-just-opened');
+    panel.classList.add('is-just-closed');
+    $('.hair-toggle', panel).setAttribute('aria-expanded', 'false');
   }
 
   /* avança ou volta um painel pelas setas externas */
@@ -756,6 +792,13 @@
     const root = $('#favStage');
     if (!root || !window.Amo) return;
 
+    // os botões .fav-pick só existem depois que produtos.js termina o boot
+    // (fetch de /api/lines e /api/needs → desenharTudo); liga o carrossel aí
+    const ready = (typeof Amo.whenReady === 'function') ? Amo.whenReady() : Promise.resolve();
+    ready.catch(() => {}).then(() => wireFavorites(root));
+  }
+
+  function wireFavorites(root) {
     const main  = $('#favMain', root);
     const picks = $$('.fav-pick', root);
     if (!main || !picks.length) return;
@@ -900,6 +943,19 @@
         if (!rafId) rafId = requestAnimationFrame(apply);
       });
     });
+
+    /* ── toque (celular): enquanto o card está na tela (CSS: .is-peek) a
+       logo do Instagram "pisca" a cada ciclo; ao sair da tela, para ── */
+    if (window.matchMedia('(hover: none)').matches) {
+      const peek = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.intersectionRatio >= 0.6) entry.target.classList.add('is-peek');
+          else if (entry.intersectionRatio < 0.2) entry.target.classList.remove('is-peek');
+        });
+      }, { threshold: [0.2, 0.6] });
+
+      $$('.insta-post', section).forEach((post) => peek.observe(post));
+    }
   }
 
   /* ════════════════════════════════════════════

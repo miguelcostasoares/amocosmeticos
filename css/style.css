@@ -3931,13 +3931,14 @@ body {
 }
 
 .insta-post-txt b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
   font-family: var(--serif);
-  font-size: 17px;
+  font-size: 15px;
   font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  line-height: 1.15;
   color: var(--plum);
 }
 
@@ -3949,7 +3950,7 @@ body {
   height: 34px;
   font-size: 15px;
   color: var(--white);
-  background: var(--lilas-deep);
+  background: var(--lilas);
   border-radius: 50%;
   transition: transform 0.7s var(--insta-spring),
               background 0.5s var(--insta-ease);
@@ -4018,7 +4019,6 @@ body {
 
   .insta-post:is(:hover, :focus-visible) .insta-post-go {
     transform: scale(1.08);
-    background: var(--plum);
   }
 
   /* demais posts recuam enquanto um está em foco */
@@ -4077,6 +4077,126 @@ body {
   .insta-post:active {
     transform: scale(0.985);
     transition-duration: 0.2s;
+  }
+
+  /* botão da legenda vira o "app do Instagram": quadrado arredondado com o
+     gradiente oficial e a seta dentro (no desktop segue o círculo roxo) */
+  .insta-post-go {
+    position: relative;
+    border-radius: 32%;
+    background: linear-gradient(45deg, #FFDC80 0%, #FCAF45 22%, #F77737 42%, #E1306C 62%, #C13584 80%, #833AB4 100%);
+    box-shadow: 0 6px 14px -6px rgba(193, 53, 132, 0.7);
+  }
+
+  /* o "hover" do toque: enquanto o dedo está no card, a logo aparece no
+     centro (sem blur na foto) */
+  .insta-post:active .insta-post-ig {
+    opacity: 1;
+    scale: 1;
+    rotate: 0deg;
+    transition-duration: 0.35s;
+  }
+
+  .insta-post:active .insta-post-ig::before {
+    opacity: 1;
+    scale: 1;
+  }
+
+  .insta-post:active .insta-post-tint {
+    opacity: 1;
+  }
+
+  .insta-post:active .insta-post-go {
+    transform: scale(1.12);
+  }
+}
+
+/* animações só para quem não pediu menos movimento */
+@media (hover: none) and (prefers-reduced-motion: no-preference) {
+  /* A cada --insta-cycle a logo "pisca" no centro do card e, no mesmo ciclo,
+     a seta do botão dá o empurrãozinho e o anel pulsa. Só roda enquanto o
+     card está na tela (.is-peek, aplicada pelo JS).
+     Para mudar o intervalo (5s, 8s…), é só trocar o valor abaixo. */
+  .insta {
+    --insta-cycle: 7s;
+  }
+
+  /* cada card começa um pouco depois do anterior; os três efeitos do mesmo
+     card usam o mesmo atraso, por isso ficam sincronizados */
+  .insta-post {
+    --peek-delay: calc(0.9s + var(--i, 0) * 0.18s);
+  }
+
+  /* a bolinha é 92% branca: o blur de fundo quase não aparece e é a parte
+     mais pesada de animar no celular, então sai aqui */
+  .insta-post-ig {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  /* anel que pulsa em volta do botão (a animação entra no .is-peek) */
+  .insta-post-go::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    border: 2px solid #E1306C;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .insta.is-in .insta-post.is-peek .insta-post-ig {
+    animation: instaPeek var(--insta-cycle) var(--insta-ease) var(--peek-delay) infinite both;
+  }
+
+  .insta.is-in .insta-post.is-peek .insta-post-ig::before {
+    animation: instaPeekRing var(--insta-cycle) var(--insta-ease) var(--peek-delay) infinite both;
+  }
+
+  .insta.is-in .insta-post.is-peek .insta-post-tint {
+    animation: instaPeekTint var(--insta-cycle) ease var(--peek-delay) infinite both;
+  }
+
+  .insta.is-in .insta-post.is-peek .insta-post-go::after {
+    animation: instaGoRing var(--insta-cycle) ease-out var(--peek-delay) infinite both;
+  }
+
+  .insta.is-in .insta-post.is-peek .insta-post-go .ico {
+    animation: instaGoNudge var(--insta-cycle) var(--insta-ease) var(--peek-delay) infinite both;
+  }
+
+  /* os % são do ciclo todo: a logo aparece nos primeiros ~40% e descansa
+     no resto (com 6s: ~2,4s piscando e ~3,6s parado) */
+  @keyframes instaPeek {
+    0%        { opacity: 0; scale: 0.5; rotate: -16deg; }
+    6.4%      { opacity: 1; scale: 1.08; rotate: 0deg; }
+    11.2%     { scale: 1; }
+    30.4%     { opacity: 1; scale: 1; }
+    40%, 100% { opacity: 0; scale: 0.85; rotate: 8deg; }
+  }
+
+  @keyframes instaPeekRing {
+    0%        { opacity: 0; scale: 0.8; }
+    8.8%      { opacity: 1; scale: 1; }
+    40%, 100% { opacity: 0; scale: 1.6; }
+  }
+
+  @keyframes instaPeekTint {
+    0%, 40%, 100% { opacity: 0.55; }
+    8.8%, 30.4%   { opacity: 1; }
+  }
+
+  /* anel e seta do botão: disparam junto com a logo */
+  @keyframes instaGoRing {
+    0%, 5%    { opacity: 0; scale: 1; }
+    8%        { opacity: 0.8; scale: 1; }
+    30%, 100% { opacity: 0; scale: 1.7; }
+  }
+
+  @keyframes instaGoNudge {
+    0%, 5%    { translate: 0 0; }
+    12%       { translate: 4px 0; }
+    20%, 100% { translate: 0 0; }
   }
 }
 
@@ -4151,7 +4271,7 @@ body {
   }
 
   .insta-post-txt b {
-    font-size: 14.5px;
+    font-size: 13px;
   }
 
   .insta-post-go {
