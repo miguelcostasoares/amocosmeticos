@@ -247,6 +247,8 @@
         date: o.date || new Date().toISOString(),
         total: o.total || '',
         count: o.count || 0,
+        status: o.status || 'Processando',
+        delivery: o.delivery || '',
         items: Array.isArray(o.items) ? o.items : []
       };
       write(ORDERS_KEY, [order].concat(read(ORDERS_KEY, [])).slice(0, 20));
@@ -254,8 +256,10 @@
   };
 
   function init() {
-    const trigger = $('#navAccountTrigger');
-    if (trigger) trigger.addEventListener('click', (e) => { e.preventDefault(); open(); });
+    // O botão "Perfil" (#navAccountTrigger) agora é controlado por js/auth.js:
+    // visitante → abre o modal de login; logado → vai para /perfil.html.
+    // Este módulo segue cuidando dos DADOS (favoritos, vistos, pedidos) que a
+    // página de perfil consome via window.AmoUser.
     applyLikes();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

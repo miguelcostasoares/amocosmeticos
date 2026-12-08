@@ -566,88 +566,92 @@
 
   /* ════════════════════════════════════════════
      3b. ASSISTENTE VIRTUAL — "chatbot" visual
-     Estado 1: assistente em pé com balão de ofertas.
-     Estado 2 (minimizado): só a cabeça aparecendo
-     com pergunta sobre promoções.
+
+     Nova lógica de aparição, controlada por um contador de
+     fechamentos e temporizadores (em memória, zera ao recarregar):
+       • 1º fechamento → reaparece após 30s, com mensagem diferente.
+       • 2º fechamento → reaparece após 60s, com outra mensagem.
+       • 3º fechamento → fica fechada até a página ser recarregada.
+     Cancela temporizadores anteriores a cada fechamento (sem timers
+     duplicados) e não reaparece enquanto o usuário interage com ela.
      ════════════════════════════════════════════ */
-  /* sessionStorage protegido: alguns navegadores bloqueiam o acesso */
-  function readSession(key) {
-    try { return sessionStorage.getItem(key); } catch (e) { return null; }
-  }
-
-  function writeSession(key, value) {
-    try { sessionStorage.setItem(key, value); } catch (e) { /* sem persistência */ }
-  }
-
   function initChatbot() {
-    const chatbot  = $('#chatbot');
+    const chatbot = $('#chatbot');
     if (!chatbot) return;
 
     const full      = $('#chatbotFull');
     const peek      = $('#chatbotPeek');
     const closeBtn  = $('#chatbotClose');
     const peekClose = $('#chatbotPeekClose');
-    const CLOSED_KEY      = 'amo-chatbot-fechado';
-    const PEEK_CLOSED_KEY = 'amo-chatbot-peek-fechado';
-    const PEEK_DELAY      = 4000; // ms até a cabeça reaparecer
+    if (!full) return;
 
-    // funções auxiliares para mostrar/esconder
-    const hide = (el) => el.classList.add('chatbot-hidden');
-    const show = (el) => el.classList.remove('chatbot-hidden');
+    const bubbleText = full.querySelector('.chatbot-bubble > span');
 
-    // se já fechou o peek, esconde tudo
-    if (readSession(PEEK_CLOSED_KEY)) {
-      hide(full);
-      return;
+    // A nova lógica usa só o estado "em pé" (full). O peek fica recolhido.
+    const hide = (el) => el && el.classList.add('chatbot-hidden');
+    const show = (el) => el && el.classList.remove('chatbot-hidden');
+    hide(peek);
+
+    // Tempos de reaparição por nº de fechamentos e mensagens de cada volta.
+    const REAPPEAR = [30000, 60000];   // 1º: 30s · 2º: 60s · 3º: não volta
+    const MESSAGES = [
+      'Psiu! 💜 Use o cupom <b>BEMVINDO10</b> e ganhe 10% na primeira compra.',
+      'Ainda em dúvida? Faça o teste e veja os produtos ideais para o seu cabelo. 👀'
+    ];
+
+    let closeCount = 0;   // em memória: reinicia a cada recarregamento
+    let timer = null;     // temporizador de reaparição
+    let hideTimer = null; // temporizador que oculta após a animação de saída
+    let interacting = false;
+
+    const clearTimer = () => { if (timer) { clearTimeout(timer); timer = null; } };
+
+    function reopenWith(html) {
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; } // cancela ocultação pendente
+      if (html && bubbleText) bubbleText.innerHTML = html;
+      full.style.opacity = '';
+      full.style.transform = '';
+      full.style.transition = '';
+      full.style.animation = prefersReduced ? 'none' : 'chatbot-enter 0.4s cubic-bezier(.2,.8,.2,1) both';
+      show(full);
     }
 
-    // se já fechou o full nesta sessão, mostra o peek após o delay
-    if (readSession(CLOSED_KEY)) {
-      hide(full);
-      setTimeout(() => { show(peek); }, PEEK_DELAY);
-      return;
+    function scheduleReappear() {
+      clearTimer();                       // evita múltiplos temporizadores
+      if (closeCount >= 3) return;        // 3º fechamento: permanece fechada
+      const delay = REAPPEAR[closeCount - 1];
+      if (delay == null) return;
+      const message = MESSAGES[closeCount - 1];
+      timer = setTimeout(function tick() {
+        // não reaparece enquanto o usuário estiver interagindo com ela
+        if (interacting) { timer = setTimeout(tick, 3000); return; }
+        reopenWith(message);
+        timer = null;
+      }, delay);
     }
 
-    // fechar o estado aberto → some tudo, depois a cabeça reaparece
-    if (closeBtn) {
-      closeBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        full.style.animation = 'none';
-        full.style.opacity = '0';
-        full.style.transform = 'translateY(40px)';
-        full.style.transition = 'opacity 0.3s, transform 0.3s';
-        writeSession(CLOSED_KEY, '1');
-        setTimeout(() => { hide(full); }, 300);
-        setTimeout(() => { show(peek); }, PEEK_DELAY);
-      });
+    function closeFull(e) {
+      if (e) e.stopPropagation();
+      clearTimer();
+      interacting = false;                // fechada = não está em interação
+      closeCount += 1;
+      full.style.animation = 'none';
+      full.style.opacity = '0';
+      full.style.transform = 'translateY(40px)';
+      full.style.transition = 'opacity 0.3s, transform 0.3s';
+      hideTimer = setTimeout(() => { hide(full); hideTimer = null; }, 300);
+      scheduleReappear();
     }
 
-    // fechar o peek → desaparece de vez
-    if (peekClose) {
-      peekClose.addEventListener('click', (e) => {
-        e.stopPropagation();
-        peek.style.opacity = '0';
-        peek.style.transform = 'translateY(30px)';
-        peek.style.transition = 'opacity 0.3s, transform 0.3s';
-        writeSession(PEEK_CLOSED_KEY, '1');
-        setTimeout(() => { hide(peek); }, 300);
-      });
-    }
+    if (closeBtn) closeBtn.addEventListener('click', closeFull);
+    // o peek não reaparece sozinho; se existir, seu "fechar" apenas o recolhe
+    if (peekClose) peekClose.addEventListener('click', (e) => { e.stopPropagation(); hide(peek); });
 
-    // clicar no peek (fora do botão fechar) → reabre a assistente em pé
-    if (peek) {
-      peek.addEventListener('click', () => {
-        hide(peek);
-        // reseta estilos inline aplicados ao fechar o full
-        full.style.opacity = '';
-        full.style.transform = '';
-        full.style.transition = '';
-        full.style.animation = 'chatbot-enter 0.4s cubic-bezier(.2,.8,.2,1) both';
-        show(full);
-        // limpa o estado de "fechado" para o fluxo recomeçar
-        writeSession(CLOSED_KEY, '');
-      });
-    }
+    // pausa a reaparição enquanto o mouse/toque está sobre a assistente
+    full.addEventListener('mouseenter', () => { interacting = true; });
+    full.addEventListener('mouseleave', () => { interacting = false; });
+    full.addEventListener('touchstart', () => { interacting = true; }, { passive: true });
+    full.addEventListener('touchend', () => { interacting = false; }, { passive: true });
   }
 
   /* ════════════════════════════════════════════

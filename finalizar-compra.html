@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finalizar compra — Amo Cosméticos</title>
+<meta name="description" content="Revise seus produtos, informe entrega e pagamento e finalize seu pedido na Amo Cosméticos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300;1,9..40,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/cart.css">
+<link rel="stylesheet" href="/css/card.css">
+<link rel="stylesheet" href="/css/auth.css">
+<link rel="stylesheet" href="/css/checkout.css">
+<link rel="shortcut icon" href="/favicon/favicon.ico" type="image/x-icon">
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="nav" id="nav">
+  <a href="/index.html" class="nav-brand" aria-label="Amo Cosméticos — ir para o início">
+    <span class="nav-logo" role="img" aria-label="Amo Cosméticos"></span>
+  </a>
+  <ul class="nav-center" id="navCenter">
+    <li><a href="/index.html">Início</a></li>
+    <li><a href="/catalogo.html">Catálogo</a></li>
+    <li class="nav-item nav-item--menu" id="navCategoriasItem">
+      <button type="button" class="nav-cat-trigger" id="navCatTrigger" aria-haspopup="true" aria-expanded="false" aria-controls="navCatMenu">
+        Categorias
+        <svg class="nav-cat-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="nav-megamenu" id="navCatMenu" role="menu" aria-label="Categorias" hidden></div>
+    </li>
+    <li><a href="/catalogo.html?linha=combos">Combos</a></li>
+    <li><a href="/catalogo.html?ofertas=1">Ofertas</a></li>
+    <li><a href="/index.html#nossa-historia">Sobre nós</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="nav-btn" id="navSearchTrigger" aria-label="Buscar" aria-expanded="false">
+      <svg fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    </button>
+    <button class="nav-btn" id="navAccountTrigger" aria-label="Minha conta">
+      <svg fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    </button>
+    <button class="nav-btn nav-bag" aria-label="Sacola">
+      <svg fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      <span class="nav-bag-count is-zero">0</span>
+    </button>
+    <button class="nav-cta">Comprar</button>
+    <button class="nav-toggle" id="navToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="navCenter">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div class="nav-search" id="navSearch" role="search">
+    <svg class="nav-search-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" id="navSearchInput" class="nav-search-input" placeholder="Buscar produtos, categorias, marcas…" aria-label="Buscar" autocomplete="off">
+    <button type="button" class="nav-search-clear" id="navSearchClear" aria-label="Limpar" hidden>
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <button type="button" class="nav-search-close" id="navSearchClose" aria-label="Fechar busca">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="search-panel" id="searchPanel" role="listbox" aria-label="Sugestões de busca"></div>
+  </div>
+</nav>
+
+<!-- CHECKOUT -->
+<main class="checkout-page">
+  <div class="checkout-wrap">
+    <div class="checkout-top">
+      <h1 class="checkout-title">Finalizar compra</h1>
+      <a class="checkout-back" href="/catalogo.html">← Continuar comprando</a>
+    </div>
+    <!-- Montado por js/checkout.js -->
+    <div class="checkout-grid" id="checkoutRoot" aria-live="polite"></div>
+  </div>
+</main>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <div class="ft-inner">
+    <div class="ft-top">
+      <div class="ft-brand">
+        <a href="/index.html" class="ft-logo" aria-label="Amo Cosméticos — ir para o início"></a>
+        <p class="ft-tagline">Cosméticos selecionados com amor para você. Beleza acessível, de qualidade, entregue na sua porta.</p>
+        <a href="https://www.instagram.com/amocosmeticossc/" target="_blank" rel="noopener noreferrer" class="ft-social" aria-label="Instagram @amocosmeticossc (abre em nova aba)">
+          <span class="ft-social-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.1"/><circle class="ft-social-dot" cx="17.3" cy="6.7" r="1.1"/></svg>
+          </span>
+          <span>@amocosmeticossc</span>
+        </a>
+      </div>
+      <nav class="ft-col" aria-label="Loja">
+        <h3 class="ft-title">Loja</h3>
+        <ul class="ft-links">
+          <li><a href="/catalogo.html">Todos os produtos</a></li>
+          <li><a href="/catalogo.html?ofertas=1">Ofertas</a></li>
+          <li><a href="/catalogo.html?linha=combos">Combos</a></li>
+        </ul>
+      </nav>
+      <nav class="ft-col" aria-label="Ajuda">
+        <h3 class="ft-title">Ajuda</h3>
+        <ul class="ft-links">
+          <li><a href="/perfil.html#pedidos">Meus pedidos</a></li>
+          <li><a href="#">Trocas e devoluções</a></li>
+          <li><a href="#">Frete e prazos</a></li>
+          <li><a href="#">Fale conosco</a></li>
+        </ul>
+      </nav>
+      <nav class="ft-col" aria-label="Institucional">
+        <h3 class="ft-title">Institucional</h3>
+        <ul class="ft-links">
+          <li><a href="/index.html#nossa-historia">Sobre nós</a></li>
+          <li><a href="#">Política de privacidade</a></li>
+          <li><a href="#">Termos de uso</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="ft-bottom">
+      <span class="ft-copy">© 2026 Amo Cosméticos. Todos os direitos reservados.</span>
+      <div class="ft-payments" aria-label="Formas de pagamento">
+        <span class="ft-pay">Pix</span><span class="ft-pay">Visa</span><span class="ft-pay">Master</span><span class="ft-pay">Elo</span><span class="ft-pay">Boleto</span>
+      </div>
+      <div class="ft-credit">
+        <span class="ft-credit-txt">Desenvolvido por</span>
+        <a href="#" class="ft-credit-link" target="_blank" rel="noopener noreferrer" aria-label="InCode">
+          <img src="assets/logos/logo_incode.png" alt="InCode" class="ft-credit-logo" loading="lazy" decoding="async" draggable="false">
+        </a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/produtos.js"></script>
+<script src="/js/script.js"></script>
+<script src="/js/cart.js"></script>
+<script src="/js/search.js" defer></script>
+<script src="/js/account.js" defer></script>
+<script src="/js/checkout.js" defer></script>
+</body>
+</html>

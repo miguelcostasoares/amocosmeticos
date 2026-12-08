@@ -185,35 +185,50 @@
   function chooseShipping(opt) { state.shipping = opt; save(); render(); }
   function choosePayment(p) { state.payment = p; save(); render(); }
 
-  /* ──────────────── CHECKOUT ──────────────── */
-  function checkout() {
+  /* ──────────────── CHECKOUT ────────────────
+     A finalização completa (dados, endereço, frete, pagamento,
+     faturamento e resumo) acontece na página "Finalizar compra"
+     (js/checkout.js). A sacola apenas encaminha para lá. */
+
+  /* Prosseguir: a sacola é apenas a revisão inicial. A finalização (dados,
+     endereço, frete, pagamento, faturamento e resumo) acontece na página
+     "Finalizar compra". Exige login antes de continuar, preservando a sacola. */
+  function proceedToCheckout() {
     if (!state.items.length) return;
-    const lines = state.items.map((i) => `• ${i.qty}x ${i.name} — ${BRL(i.price * i.qty)}`);
-    const payLabel = { pix: 'Pix', card: 'Cartão de crédito', boleto: 'Boleto' }[state.payment];
-    let msg = `Olá, ${CONFIG.storeName}! 💜%0AQuero finalizar meu pedido:%0A%0A`;
-    msg += lines.join('%0A');
-    msg += `%0A%0ASubtotal: ${BRL(subtotal())}`;
-    if (discount() > 0) msg += `%0ADesconto (${state.coupon}): -${BRL(discount())}`;
-    if (state.shipping) msg += `%0AFrete (${state.shipping.name}): ${shippingCost() === 0 ? 'Grátis' : BRL(shippingCost())}`;
-    if (state.cep) msg += `%0ACEP: ${state.cep}`;
-    msg += `%0APagamento: ${payLabel}`;
-    if (state.payment === 'pix') msg += `%0ATotal no Pix: ${BRL(pixTotal())}`;
-    else msg += `%0ATotal: ${BRL(total())}`;
-    
-        // registra o pedido em "Minha conta"
-    if (window.AmoUser) {
-      const totalPago = state.payment === 'pix' ? pixTotal() : total();
-      window.AmoUser.recordOrder({
-        total: BRL(totalPago),
-        count: count(),
-        items: state.items.map((i) => ({
-          id: i.id, name: i.name, brand: i.brand,
-          price: i.price, old: i.old, img: i.img, qty: i.qty
-        }))
+    const go = () => { window.location.href = '/finalizar-compra.html'; };
+    if (window.AmoAuth && typeof window.AmoAuth.requireAuth === 'function') {
+      window.AmoAuth.requireAuth(go, {
+        key: 'checkout',
+        reason: 'Entre na sua conta para finalizar a compra com segurança.'
       });
+    } else {
+      go();
     }
-    
-    window.open(`https://wa.me/${CONFIG.whatsapp}?text=${msg}`, '_blank');
+  }
+
+  /* Fotografia do estado + totais, para a página de checkout ler sem
+     duplicar a regra de cálculo. */
+  function snapshot() {
+    return {
+      items: state.items.map((i) => Object.assign({}, i)),
+      coupon: state.coupon,
+      cep: state.cep,
+      shipping: state.shipping ? Object.assign({}, state.shipping) : null,
+      payment: state.payment,
+      count: count(),
+      subtotal: subtotal(),
+      discount: discount(),
+      shippingCost: shippingCost(),
+      total: total(),
+      pixTotal: pixTotal(),
+      config: {
+        pixDiscount: CONFIG.pixDiscount,
+        maxInstallments: CONFIG.maxInstallments,
+        minInstallment: CONFIG.minInstallment,
+        freeShippingFrom: CONFIG.freeShippingFrom,
+        whatsapp: CONFIG.whatsapp
+      }
+    };
   }
 
   /* ──────────────── RENDER ──────────────── */
@@ -311,6 +326,9 @@
     // navbar: contador + trava
     syncBag(n);
     save();
+
+    // avisa outras telas (ex.: página de checkout) que a sacola mudou
+    try { document.dispatchEvent(new CustomEvent('amo:cart', { detail: snapshot() })); } catch (e) { /* noop */ }
   }
 
   function renderShipping() {
@@ -465,39 +483,8 @@
             </div>
           </div>
 
-          <!-- PAGAMENTO -->
-          <div class="cart-block">
-            <div class="cart-block-title">
-              <svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
-              Forma de pagamento
-            </div>
-            <div class="cart-pay">
-              <label class="cart-pay-opt" data-pay="pix">
-                <input type="radio" name="amoPay" value="pix">
-                <span class="cart-pay-ico">Pix</span>
-                <span class="cart-pay-opt-info">
-                  <span class="cart-pay-opt-name">Pix</span>
-                  <span class="cart-pay-opt-note" id="cartPixNote"></span>
-                </span>
-              </label>
-              <label class="cart-pay-opt" data-pay="card">
-                <input type="radio" name="amoPay" value="card">
-                <span class="cart-pay-ico"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span>
-                <span class="cart-pay-opt-info">
-                  <span class="cart-pay-opt-name">Cartão de crédito</span>
-                  <span class="cart-pay-opt-note" id="cartInstallments">parcele em até 12x</span>
-                </span>
-              </label>
-              <label class="cart-pay-opt" data-pay="boleto">
-                <input type="radio" name="amoPay" value="boleto">
-                <span class="cart-pay-ico"><svg viewBox="0 0 24 24"><path d="M4 5v14M8 5v14M11 5v14M14 5v14M17 5v14M20 5v14"/></svg></span>
-                <span class="cart-pay-opt-info">
-                  <span class="cart-pay-opt-name">Boleto bancário</span>
-                  <span class="cart-pay-opt-note">compensa em até 2 dias úteis</span>
-                </span>
-              </label>
-            </div>
-          </div>
+          <!-- A forma de pagamento foi movida para a página "Finalizar compra".
+               A sacola agora é só a revisão inicial dos produtos. -->
         </div>
 
         <!-- RODAPÉ -->
@@ -506,13 +493,14 @@
             <div class="cart-summary-row"><span>Subtotal</span><span id="cartSubtotal">R$0,00</span></div>
             <div class="cart-summary-row is-discount" id="cartDiscountRow" style="display:none"><span>Desconto</span><span id="cartDiscount">-R$0,00</span></div>
             <div class="cart-summary-row" id="cartShippingRow" style="display:none"><span>Frete</span><span id="cartShipping">—</span></div>
-            <div class="cart-summary-row is-total"><span>Total</span><b id="cartTotal">R$0,00</b></div>
+            <div class="cart-summary-row is-total"><span>Total estimado</span><b id="cartTotal">R$0,00</b></div>
           </div>
           <p class="cart-summary-pix" id="cartPixLine" style="display:none"></p>
           <button class="cart-checkout" id="cartCheckout" type="button">
-            Finalizar compra
+            Prosseguir com a compra
             <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>
           </button>
+          <p class="cart-foot-note">Você revisa pagamento, entrega e dados na próxima etapa.</p>
           <div class="cart-foot-safe">
             <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
             Ambiente 100% seguro · Pix, cartão e boleto
@@ -588,8 +576,8 @@
     // pagamento
     $$('.cart-pay-opt').forEach((o) => o.addEventListener('click', () => choosePayment(o.dataset.pay)));
 
-    // checkout
-    $('#cartCheckout').addEventListener('click', checkout);
+    // prosseguir: a sacola é só revisão; a finalização acontece na página própria
+    $('#cartCheckout').addEventListener('click', proceedToCheckout);
 
     // toast
     $('#cartToastOpen').addEventListener('click', () => { $('#cartToast').classList.remove('is-on'); open(); });
@@ -664,7 +652,17 @@
 
   /* ──────────────── API PÚBLICA ──────────────── */
   window.AmoCart = {
-    add: addItem, open, close, count, wire: wireAddButtons, state: () => state
+    add: addItem, open, close, count, wire: wireAddButtons, state: () => state,
+    // usados pela página "Finalizar compra" (js/checkout.js):
+    snapshot,
+    setQty,
+    remove: removeItem,
+    applyCoupon,
+    removeCoupon,
+    quoteFreight,
+    chooseShipping,
+    choosePayment,
+    format: BRL
   };
 
   /* ──────────────── BOOT ──────────────── */

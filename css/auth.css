@@ -1,0 +1,283 @@
+/* ══════════════════════════════════════════════
+   AMO COSMÉTICOS — MODAL DE AUTENTICAÇÃO
+   Modal centralizado (login / criar conta / recuperar senha).
+   Usa os tokens do design base (css/style.css): lilás, plum, serif, sans.
+   ══════════════════════════════════════════════ */
+
+/* trava o scroll do fundo quando o modal está aberto */
+body.auth-locked { overflow: hidden; }
+
+/* ──────────────── fundo escurecido + desfocado ──────────────── */
+.auth-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(45, 33, 48, 0.55);         /* plum translúcido */
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.28s ease, visibility 0.28s ease;
+}
+.auth-overlay.is-open { opacity: 1; visibility: visible; }
+
+/* ──────────────── caixa do modal ──────────────── */
+.auth-modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 1210;
+  width: min(420px, calc(100vw - 40px));
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding: 40px 34px 30px;
+  background: var(--white);
+  border-radius: 24px;
+  box-shadow: 0 30px 80px rgba(45, 33, 48, 0.28);
+  transform: translate(-50%, -48%) scale(0.97);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(.2, .8, .2, 1), visibility 0.28s ease;
+}
+.auth-modal.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, -50%) scale(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .auth-overlay, .auth-modal { transition: opacity 0.01s linear; }
+  .auth-modal { transform: translate(-50%, -50%); }
+}
+
+/* botão fechar */
+.auth-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 38px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 50%;
+  background: var(--lilas-whisper);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+.auth-close svg { width: 18px; height: 18px; }
+.auth-close:hover { background: var(--lilas-light); color: var(--plum); }
+
+/* cabeçalho de marca */
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 20px;
+}
+.auth-brand-mark {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--lilas-whisper);
+  color: var(--lilas);
+}
+.auth-brand-mark svg { width: 18px; height: 18px; }
+.auth-brand-name {
+  font-family: var(--serif);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--plum);
+  letter-spacing: 0.3px;
+}
+
+.auth-title {
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.1;
+  color: var(--ink);
+  margin: 0 0 6px;
+}
+.auth-subtitle {
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  margin: 0 0 18px;
+}
+
+/* aviso contextual (ex.: "Entre para finalizar a compra") */
+.auth-reason {
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--lilas-deep);
+  background: var(--lilas-whisper);
+  border: 1px solid var(--lilas-ghost);
+  border-radius: 12px;
+  padding: 10px 13px;
+  margin: 0 0 18px;
+}
+
+/* ──────────────── formulário ──────────────── */
+.auth-form { display: flex; flex-direction: column; gap: 15px; }
+
+.auth-field { display: flex; flex-direction: column; gap: 6px; }
+.auth-label {
+  font-family: var(--sans);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  color: var(--ink-secondary);
+}
+.auth-input-wrap { position: relative; display: flex; }
+.auth-field input {
+  width: 100%;
+  font-family: var(--sans);
+  font-size: 15px;
+  color: var(--ink);
+  padding: 13px 15px;
+  background: var(--lilas-whisper);
+  border: 1.5px solid var(--lilas-ghost);
+  border-radius: 12px;
+  transition: border-color 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+}
+.auth-field--pass input { padding-right: 46px; }
+.auth-field input::placeholder { color: var(--ink-muted); }
+.auth-field input:focus {
+  outline: none;
+  background: var(--white);
+  border-color: var(--lilas);
+  box-shadow: 0 0 0 3px rgba(180, 142, 183, 0.16);
+}
+
+/* olho mostrar/ocultar senha */
+.auth-eye {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  border-radius: 8px;
+  transition: color 0.18s ease, background 0.18s ease;
+}
+.auth-eye svg { width: 19px; height: 19px; }
+.auth-eye:hover { color: var(--lilas-deep); background: var(--lilas-whisper); }
+.auth-eye.is-on { color: var(--lilas-deep); }
+
+.auth-forgot {
+  align-self: flex-end;
+  margin-top: -6px;
+  border: none;
+  background: none;
+  font-family: var(--sans);
+  font-size: 12.5px;
+  color: var(--lilas-deep);
+  cursor: pointer;
+  padding: 2px 0;
+}
+.auth-forgot:hover { text-decoration: underline; }
+
+/* mensagem de erro / sucesso */
+.auth-msg {
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 1.4;
+  padding: 10px 13px;
+  border-radius: 11px;
+  margin: 0;
+}
+.auth-msg.is-error { color: #9a2f3b; background: #fbeced; border: 1px solid #f3d2d6; }
+.auth-msg.is-ok { color: var(--green-success); background: #eaf6ef; border: 1px solid #cfe9db; }
+
+/* botão principal */
+.auth-submit {
+  margin-top: 4px;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--white);
+  background: var(--lilas);
+  border: none;
+  border-radius: var(--raio-full, 999px);
+  padding: 14px 20px;
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.12s ease;
+}
+.auth-submit:hover { background: var(--lilas-deep); }
+.auth-submit:active { transform: translateY(1px); }
+.auth-submit.is-busy { opacity: 0.7; cursor: progress; }
+.auth-submit:disabled { cursor: not-allowed; }
+
+/* rodapé: trocar entre login/criar conta */
+.auth-switch {
+  font-family: var(--sans);
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+  text-align: center;
+  margin: 18px 0 0;
+}
+.auth-link {
+  border: none;
+  background: none;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--lilas-deep);
+  cursor: pointer;
+  padding: 0;
+}
+.auth-link:hover { text-decoration: underline; }
+
+/* ──────────────── botão "Perfil" quando logado ──────────────── */
+#navAccountTrigger.is-authed { position: relative; }
+#navAccountTrigger.is-authed::after {
+  content: attr(data-initial);
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--sans);
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--white);
+  background: var(--lilas);
+  border: 1.5px solid var(--white);
+  border-radius: 999px;
+  box-sizing: content-box;
+}
+
+/* ──────────────── responsivo ──────────────── */
+@media (max-width: 720px) {
+  .auth-modal {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    transform: translateY(100%);
+    width: 100%;
+    max-height: 92vh;
+    padding: 34px 22px 26px;
+    border-radius: 24px 24px 0 0;
+  }
+  .auth-modal.is-open { transform: translateY(0); }
+  .auth-title { font-size: 26px; }
+}

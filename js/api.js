@@ -189,6 +189,38 @@
     return request('/health');
   }
 
+  /* ──────────────── autenticação (espelha auth_bp de app.py) ──────────────── */
+
+  /**
+   * POST /api/auth/register
+   * Espelha o blueprint auth_bp do backend. Hoje o cadastro no servidor é
+   * voltado a usuários administrativos (username + role); a camada de conta
+   * do cliente (js/auth.js) só chama esta rota quando o modo backend estiver
+   * ligado. Enquanto não houver endpoint de cliente, auth.js opera em sessão
+   * local. NÃO inventamos resposta de servidor aqui.
+   * @param {{username:string,email:string,password:string,role?:string}} payload
+   */
+  function authRegister(payload) {
+    return request('/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  /**
+   * POST /api/auth/login
+   * Valida credenciais no backend e devolve { access_token, user }.
+   * @param {{username:string,password:string}} payload
+   */
+  function authLogin(payload) {
+    return request('/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {})
+    });
+  }
+
   /* ──────────────── API pública ──────────────── */
   window.AmoAPI = {
     BASE_URL,          // útil para debug no console
@@ -198,6 +230,8 @@
     listLines,
     listNeeds,
     createProduct,
+    authRegister,
+    authLogin,
     health
   };
 })();
