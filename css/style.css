@@ -18,6 +18,17 @@
   --plum: #2d2130;
   --plum-soft: #5c4660;
 
+  /* Prateleira de combos (css/combos.css) — fundo escuro premium.
+     O gradiente vai de --shelf-top → --shelf-mid → --shelf-end; o
+     texto creme é --shelf-ink. --shelf-deep (base bem escura) e
+     --shelf-light (brilho quente) alimentam as molduras e o holofote. */
+  --shelf-top:   #251b2a;
+  --shelf-mid:   #342444;
+  --shelf-end:   #2a1e31;
+  --shelf-deep:  #150d1a;
+  --shelf-light: #f5e8d0;
+  --shelf-ink:   #f6ece0;
+
   /* Lilás (da logo) */
   --lilas: #b48eb7;
   --lilas-deep: #966f9a;
