@@ -32,7 +32,8 @@ from flask_migrate import Migrate
 from sqlalchemy import select, func, Table, Column, Integer, ForeignKey
 from pydantic import BaseModel, Field, ConfigDict
 
-from security import jwt_required  # ►► JWT: decorator placeholder, ver security.py
+from security import jwt_required, jwt_manager, hash_password, verify_password, current_user_claims
+from flask_jwt_extended import create_access_token
 
 
 # ══════════════════════════════════════════════════════════════
@@ -48,6 +49,11 @@ class Config:
 
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-change-me")
     JSON_SORT_KEYS = False
+
+    # ►► JWT: chave usada para assinar os tokens. Troque via variável de
+    # ambiente JWT_SECRET_KEY em cada ambiente (nunca usar o fallback em produção).
+    JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "jwt-dev-secret-change-me")
+    JWT_ACCESS_TOKEN_EXPIRES = 3600  # 1 hora
 
     # Formato esperado: mysql+pymysql://usuario:senha@host:porta/banco?charset=utf8mb4
     SQLALCHEMY_DATABASE_URI = os.environ.get(
@@ -97,6 +103,26 @@ class ProductLine(db.Model):
     display_order = db.Column(db.SmallInteger, nullable=False, default=0)
 
     categories = db.relationship("Category", back_populates="line", order_by="Category.display_order")
+
+
+class User(db.Model):
+    """
+    Usuário administrativo do painel. A senha NUNCA é guardada em
+    texto puro — password_hash é sempre gerado por security.hash_password
+    (bcrypt). Autenticação feita via JWT (Flask-JWT-Extended), ver
+    rotas /api/auth/register e /api/auth/login.
+    """
+
+    __tablename__ = "users"
+
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), nullable=False, unique=True)
+    email = db.Column(db.String(160), nullable=False, unique=True)
+    password_hash = db.Column(db.String(255), nullable=False)
+    role = db.Column(db.Enum("admin", "editor", name="user_role"), nullable=False, default="admin")
+    is_active = db.Column(db.Boolean, nullable=False, default=True)
+    created_at = db.Column(db.DateTime, server_default=func.now())
+    updated_at = db.Column(db.DateTime, server_default=func.now(), onupdate=func.now())
 
 
 class Category(db.Model):
@@ -428,6 +454,56 @@ class ProductListQuery(BaseModel):
     page_size: int = Field(default=12, ge=1, le=60)
 
 
+class UserRegisterIn(BaseModel):
+    """Payload de entrada para POST /api/auth/register."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    username: str = Field(min_length=3, max_length=80)
+    email: str = Field(min_length=5, max_length=160)
+    password: str = Field(min_length=8, max_length=128)
+    role: str = Field(default="admin")
+
+
+class UserLoginIn(BaseModel):
+    """Payload de entrada para POST /api/auth/login."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    username: str
+    password: str
+
+
+class UserOut(BaseModel):
+    """Representação pública de um usuário (nunca inclui password_hash)."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+    email: str
+    role: str
+
+
+class ProductCreateIn(BaseModel):
+    """Payload de entrada para POST /api/products (criação de produto)."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    slug: str = Field(min_length=1, max_length=140)
+    name: str = Field(min_length=1, max_length=160)
+    brand: str = Field(min_length=1, max_length=100)
+    category_id: int
+    price: Decimal = Field(ge=0)
+    old_price: Optional[Decimal] = Field(default=None, ge=0)
+    short_description: str = Field(min_length=1, max_length=255)
+    full_description: Optional[str] = None
+    how_to_use: Optional[str] = None
+    content_size: Optional[str] = None
+    main_image_url: str = Field(min_length=1, max_length=255)
+    stock_quantity: int = Field(default=0, ge=0)
+
+
 # ══════════════════════════════════════════════════════════════
 # SERVIÇOS — regra de negócio da listagem (fica fora da rota para
 # ser testável sem precisar simular um request HTTP)
@@ -540,8 +616,67 @@ def _product_to_detail(product: Product) -> ProductDetailOut:
 # ROTAS — Blueprints
 # ══════════════════════════════════════════════════════════════
 
+auth_bp = Blueprint("auth", __name__)
 catalog_bp = Blueprint("catalog", __name__)
 categories_bp = Blueprint("categories", __name__)
+
+
+@auth_bp.post("/register")
+def register_user():
+    """
+    POST /api/auth/register
+
+    Cria um novo usuário administrativo. Rota pública por enquanto
+    (não há tela de login ainda), mas já valida username/email únicos
+    e nunca guarda a senha em texto puro.
+
+    ►► Quando o painel estiver pronto, considerar proteger esta rota
+    (ex.: só um admin existente pode criar outro) para não deixar
+    registro aberto a qualquer um em produção.
+    """
+    try:
+        payload = UserRegisterIn(**(request.get_json(silent=True) or {}))
+    except Exception as exc:
+        return jsonify({"error": "invalid_payload", "details": str(exc)}), 400
+
+    exists = db.session.scalar(
+        select(User).where((User.username == payload.username) | (User.email == payload.email))
+    )
+    if exists is not None:
+        return jsonify({"error": "user_already_exists"}), 409
+
+    user = User(
+        username=payload.username,
+        email=payload.email,
+        password_hash=hash_password(payload.password),
+        role=payload.role if payload.role in ("admin", "editor") else "admin",
+    )
+    db.session.add(user)
+    db.session.commit()
+
+    return jsonify(UserOut.model_validate(user).model_dump(mode="json")), 201
+
+
+@auth_bp.post("/login")
+def login_user():
+    """
+    POST /api/auth/login
+
+    Valida usuário/senha e devolve um access token JWT (Flask-JWT-Extended).
+    O token carrega o id do usuário como identity e a role como claim extra.
+    """
+    try:
+        payload = UserLoginIn(**(request.get_json(silent=True) or {}))
+    except Exception as exc:
+        return jsonify({"error": "invalid_payload", "details": str(exc)}), 400
+
+    user = db.session.scalar(select(User).where(User.username == payload.username))
+    if user is None or not user.is_active or not verify_password(payload.password, user.password_hash):
+        return jsonify({"error": "invalid_credentials"}), 401
+
+    token = create_access_token(identity=str(user.id), additional_claims={"role": user.role, "username": user.username})
+
+    return jsonify({"access_token": token, "user": UserOut.model_validate(user).model_dump(mode="json")})
 
 
 @catalog_bp.get("")
@@ -611,17 +746,47 @@ def get_product_detail(slug: str):
 
 
 @catalog_bp.post("")
-@jwt_required  # ►► JWT: placeholder hoje (não bloqueia nada ainda, ver security.py).
+@jwt_required  # ►► JWT: exige Authorization: Bearer <token> válido (ver /api/auth/login).
 def create_product():
     """
     POST /api/products
 
-    Criação de produto — rota de ESCRITA, por isso já nasce marcada
-    com @jwt_required. Ainda não implementada (ficará para quando o
-    CRUD administrativo do catálogo for definido); por ora, retorna
-    501 para deixar claro que o endpoint existe mas não faz nada.
+    Criação de produto. Rota de ESCRITA protegida por JWT — exige um
+    token válido obtido em /api/auth/login. Valida o payload, confere
+    se a categoria existe e se o slug já não está em uso antes de
+    gravar.
     """
-    return jsonify({"error": "not_implemented"}), 501
+    try:
+        payload = ProductCreateIn(**(request.get_json(silent=True) or {}))
+    except Exception as exc:
+        return jsonify({"error": "invalid_payload", "details": str(exc)}), 400
+
+    category = db.session.get(Category, payload.category_id)
+    if category is None:
+        return jsonify({"error": "category_not_found"}), 404
+
+    exists = db.session.scalar(select(Product).where(Product.slug == payload.slug))
+    if exists is not None:
+        return jsonify({"error": "product_slug_already_exists"}), 409
+
+    product = Product(
+        slug=payload.slug,
+        name=payload.name,
+        brand=payload.brand,
+        category_id=payload.category_id,
+        price=payload.price,
+        old_price=payload.old_price,
+        short_description=payload.short_description,
+        full_description=payload.full_description,
+        how_to_use=payload.how_to_use,
+        content_size=payload.content_size,
+        main_image_url=payload.main_image_url,
+        stock_quantity=payload.stock_quantity,
+    )
+    db.session.add(product)
+    db.session.commit()
+
+    return jsonify(_product_to_detail(product).model_dump(mode="json")), 201
 
 
 @categories_bp.get("")
@@ -738,7 +903,9 @@ def create_app(config_object: type = Config) -> Flask:
 
     db.init_app(app)
     migrate.init_app(app, db)
+    jwt_manager.init_app(app)
 
+    app.register_blueprint(auth_bp, url_prefix="/api/auth")
     app.register_blueprint(catalog_bp, url_prefix="/api/products")
     app.register_blueprint(categories_bp, url_prefix="/api/categories")
     app.register_blueprint(lines_bp, url_prefix="/api/lines")

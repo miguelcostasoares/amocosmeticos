@@ -542,49 +542,82 @@
 
   /* ══════════════════════════════════════════════
      PRATELEIRA DE COMBOS (landing)
-     Marcação própria, diferente do card comum: cada combo fica num nicho
-     em arco, sob holofote, com os produtos lado a lado separados por "+"
-     e apoiados numa tábua. A tábua de cada combo avança meio vão para
-     cada lado, então as tábuas se encontram e viram uma prateleira só.
-     Estilos em css/combos.css.
+     Marcação própria, diferente do card comum. Cada combo tem:
+       · uma bandeja com os produtos lado a lado, em molduras simples;
+       · entre eles, o botão "+" de comparação;
+       · o nome, os itens e o bloco de preço, que tem DOIS estados
+         empilhados na mesma célula do grid (a altura do card não muda):
+           - combo:     preço do combo, preço cheio riscado e a economia;
+           - separados: a notinha com o preço de cada produto e a soma,
+                        sem desconto nenhum — é o que o "+" mostra.
+     Estilos em css/combos.css; o clique do "+" é tratado em
+     alternarComparacao(), mais abaixo.
      ══════════════════════════════════════════════ */
+
+  /* um produto do combo dentro da bandeja */
+  function comboProdHTML(i) {
+    return `
+            <figure class="combo-prod">
+              <img src="${esc(i.img)}" alt="${esc(i.name)}" loading="lazy" decoding="async" draggable="false">
+            </figure>`;
+  }
+
+  /* o "+" entre os produtos: botão de comparação quando há o que comparar,
+     senão só o sinal, decorativo */
+  function comboPlusHTML(p, comparavel) {
+    if (!comparavel) return '<span class="combo-plus" aria-hidden="true">+</span>';
+    return `
+            <button class="combo-plus" type="button" data-combo-compare aria-pressed="false"
+                    aria-controls="combo-precos-${esc(p.id)}"
+                    aria-label="Comparar com o preço dos produtos separados">
+              <span class="combo-plus-ico" aria-hidden="true">+</span>
+              <span class="combo-plus-txt" aria-hidden="true">comparar</span>
+            </button>`;
+  }
+
+  /* estado "separados": uma linha por produto e a soma, a preço cheio */
+  function comboSplitHTML(itens, soma) {
+    const linhas = itens.map((i) => `
+              <li><span class="combo-split-name">${esc(i.name)}</span><span class="combo-split-val">${BRL(i.price)}</span></li>`).join('');
+    return `
+            <div class="combo-state combo-state--split">
+              <ul class="combo-split">${linhas}</ul>
+              <p class="combo-split-total"><span>Separados</span><b>${BRL(soma)}</b></p>
+            </div>`;
+  }
+
   function comboShelfHTML(p) {
     const itens = comboItems(p);
     const out = stockOf(p) <= 0;
     const save = comboSave(p);
     const cheio = comboFull(p);
+    /* a notinha soma os preços que ela mesma mostra, para a conta fechar
+       aos olhos da cliente; só compara quando todos os itens foram achados */
+    const soma = itens.reduce((s, i) => s + i.price, 0);
+    const comparavel = save > 0 && itens.length > 1 && itens.length === p.items.length;
 
-    /* os produtos do combo, com o "+" entre um e outro */
-    const palco = itens.map((i, n) => `
-            ${n ? '<span class="combo-plus" aria-hidden="true">+</span>' : ''}
-            <figure class="combo-prod">
-              <span class="combo-prod-frame">
-                <img src="${esc(i.img)}" alt="${esc(i.name)}" loading="lazy" decoding="async" draggable="false">
-              </span>
-            </figure>`).join('');
-
+    const bandeja = itens.map((i, n) => (n ? comboPlusHTML(p, comparavel) : '') + comboProdHTML(i)).join('');
     const lista = itens.map((i) => esc(i.name)).join(' <span class="combo-sep">+</span> ');
 
     return `
       <article class="combo-item${out ? ' is-out' : ''}" data-id="${esc(p.id)}">
-        <div class="combo-niche">
-          <span class="combo-spot" aria-hidden="true"></span>
-          <div class="combo-stage">${palco}</div>
-          <span class="combo-pool" aria-hidden="true"></span>
+        <div class="combo-tray">
+          <div class="combo-stage">${bandeja}</div>
         </div>
-        <span class="combo-plank" aria-hidden="true"></span>
 
         <div class="combo-info">
-          <span class="combo-count">${itens.length} produtos</span>
           <h3 class="combo-name"><a class="combo-link" href="${url(p)}">${esc(p.name)}</a></h3>
           <p class="combo-items">${lista}</p>
 
-          <div class="combo-foot">
-            <span class="combo-price">
-              <span class="now">${BRL(p.price)}</span>
-              ${save > 0 ? `<span class="old">${BRL(cheio)} separado</span>` : ''}
-            </span>
-            ${save > 0 ? `<span class="combo-save">Economize ${BRL(save)}</span>` : ''}
+          <div class="combo-prices" id="combo-precos-${esc(p.id)}" aria-live="polite">
+            <div class="combo-state combo-state--pack">
+              <p class="combo-price">
+                <span class="now">${BRL(p.price)}</span>
+                ${save > 0 ? `<s class="old">${BRL(cheio)} separados</s>` : ''}
+              </p>
+              ${save > 0 ? `<span class="combo-save">Economize ${BRL(save)}</span>` : ''}
+            </div>
+            ${comparavel ? comboSplitHTML(itens, soma) : ''}
           </div>
 
           <button class="combo-add" type="button"${out ? ' disabled' : ''}
@@ -660,6 +693,27 @@
     const btn = e.target.closest('.pcard-fav');
     if (btn) setTimeout(() => btn.setAttribute('aria-pressed', btn.classList.contains('is-fav')), 0);
   }, true);
+
+  /* Botão "+" da prateleira de combos: liga e desliga a comparação.
+     Ligado, o combo troca o preço com desconto pela notinha dos produtos
+     separados (preço cheio, sem economia); desligado, volta ao combo.
+     Os dois estados já estão no HTML — aqui só se marca qual aparece. */
+  function alternarComparacao(btn) {
+    const item = btn.closest('.combo-item');
+    if (!item) return;
+    const comparando = item.classList.toggle('is-comparing');
+    btn.setAttribute('aria-pressed', String(comparando));
+    btn.setAttribute('aria-label', comparando
+      ? 'Voltar ao preço do combo'
+      : 'Comparar com o preço dos produtos separados');
+    const txt = btn.querySelector('.combo-plus-txt');
+    if (txt) txt.textContent = comparando ? 'voltar' : 'comparar';
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-combo-compare]');
+    if (btn) alternarComparacao(btn);
+  });
 
   /* ══════════════════════════════════════════════
      QUERIDINHOS DA SEMANA (landing)
@@ -806,6 +860,11 @@
     renderVitrines();
     renderQueridinhos();
     renderCombos();
+    /* avisa o vitrines.js que os cards já estão no DOM: ele reavalia quais
+       faixas esconder (as realmente vazias) e remede a rolagem. Sem este
+       aviso, como o desenho é assíncrono, as faixas eram escondidas antes
+       de os produtos chegarem e nunca voltavam. */
+    document.dispatchEvent(new CustomEvent('amo:vitrines'));
   }
 
   /* Promise única do boot: qualquer arquivo que precise que LINES/NEEDS

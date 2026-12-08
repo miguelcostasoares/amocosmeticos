@@ -2083,7 +2083,11 @@ body {
     height: clamp(340px, 70vw, 520px);
   }
 
-  .hair-img { object-position: center top; }
+  /* No mobile os painéis fechados viram faixas horizontais baixas (116px):
+     "center top" cortava o topo da foto e deixava o assunto fora de quadro.
+     Centralizamos as fechadas; a aberta (alta) segue com o topo enquadrado. */
+  .hair-panel:not(.is-active) .hair-img { object-position: center center; }
+  .hair-panel.is-active .hair-img      { object-position: center top; }
 
   .hair-media::after {
     background: linear-gradient(90deg, rgba(45, 33, 48, 0.72) 0%, rgba(45, 33, 48, 0.15) 75%);
@@ -5406,3 +5410,114 @@ body {
 
 /* estado vazio */
 .acc-empty { font-family: var(--sans); font-size: 13.5px; color: var(--ink-muted); line-height: 1.5; padding: 4px 0; }
+
+
+/* ══════════════════════════════════════════════
+   AJUSTES RESPONSIVOS — NAVBAR & HERO (mobile)
+   Bloco agrupado para facilitar a manutenção e a
+   iteração do layout em telas pequenas.
+   ══════════════════════════════════════════════ */
+
+/* ── 1. NAVBAR: botões alinhados e compactos no celular ──
+   No desktop a logo tem 210px e os botões 46px; num celular
+   de ~375px isso não cabe e os ícones ficam espremidos/
+   transbordando. Aqui a logo encolhe e o grupo da direita
+   (.nav-right) fica menor e colado, mantendo tudo centralizado
+   verticalmente e dentro da navbar. */
+@media (max-width: 560px) {
+  .nav {
+    width: calc(100% - 20px);
+    gap: 10px;
+    padding: 10px 14px;
+    border-radius: 26px;
+  }
+
+  .nav.scrolled {
+    padding: 8px 14px;
+  }
+
+  /* logo menor libera espaço para os botões da direita */
+  .nav-logo {
+    width: 150px;
+    height: 46px;
+  }
+
+  .nav.scrolled .nav-logo {
+    width: 142px;
+    height: 44px;
+  }
+
+  /* grupo de ações: botões menores e próximos, bem alinhados */
+  .nav-right {
+    gap: 2px;
+  }
+
+  .nav-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .nav-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .nav-toggle {
+    width: 40px;
+    height: 40px;
+    padding: 0 9px;
+  }
+}
+
+/* ── Celular pequeno (≤380px): aperta um pouco mais ── */
+@media (max-width: 380px) {
+  .nav-logo {
+    width: 132px;
+    height: 42px;
+  }
+
+  .nav-btn,
+  .nav-toggle {
+    width: 38px;
+    height: 38px;
+  }
+}
+
+/* ── 2. HERO: banner mais alto em telas menores ──
+   No desktop o banner usa a proporção real 1920×560 (bem
+   panorâmico), que no celular vira uma faixa fininha (~110px).
+   Como a imagem é landscape e usa object-fit:cover, aumentar a
+   altura só a recorta nas laterais, sempre centralizada. */
+@media (max-width: 960px) {
+  .hero {
+    aspect-ratio: 2 / 1;   /* tablet: ~2x mais alto que o original */
+    /* permite rolar a página na vertical, mas deixa o arraste
+       horizontal dos slides por conta do JS (initHero) */
+    touch-action: pan-y;
+    cursor: grab;
+    -webkit-user-select: none;
+            user-select: none;
+  }
+
+  /* a imagem não "fantasma" ao arrastar */
+  .hero-slide-img {
+    -webkit-user-drag: none;
+    user-select: none;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .hero {
+    aspect-ratio: 4 / 3;   /* celular: banner com presença de verdade */
+  }
+}
+
+/* ── 3. ASSISTENTE VIRTUAL (chatbot): oculto no mobile ──
+   No celular/tablet o balão flutuante atrapalha mais do que ajuda,
+   então o removemos da tela. No desktop segue normal. */
+@media (max-width: 960px) {
+  .chatbot {
+    display: none !important;
+  }
+}

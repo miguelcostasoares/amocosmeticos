@@ -13,51 +13,49 @@ que o restante da API já referencia, para que ligar a autenticação
 no futuro seja "preencher a função", não "redesenhar a API".
 """
 
-from functools import wraps
-from flask import request, jsonify
+import bcrypt
+from flask_jwt_extended import JWTManager, jwt_required as _jwt_required, get_jwt_identity, get_jwt
+
+
+jwt_manager = JWTManager()
 
 
 def jwt_required(view_func):
     """
-    Decorator placeholder para proteger rotas com JWT no futuro.
+    Decorator real de proteção JWT, usando Flask-JWT-Extended.
 
-    Hoje ele NÃO bloqueia nada — apenas repassa a chamada para a view,
-    para que as rotas já possam ser decoradas desde já (ex.: rotas de
-    criação/edição de produto, quando existirem) sem quebrar nada
-    enquanto a autenticação não é implementada.
-
-    Quando o OAuth2/JWT for implementado, este decorator deve:
-      1. Ler o header 'Authorization: Bearer <token>' de `request`.
-      2. Validar o token (assinatura, expiração) usando a lib escolhida
-         (ex.: Flask-JWT-Extended ou Authlib).
-      3. Se inválido/ausente, retornar 401 antes de chamar a view.
-      4. Se válido, disponibilizar os dados do usuário (ex.: via
-         flask.g.current_user) para a view usar.
+    Lê o header 'Authorization: Bearer <token>', valida assinatura e
+    expiração, e retorna 401 automaticamente se ausente/inválido
+    (comportamento padrão do @jwt_required() da extensão). Os dados
+    do usuário autenticado ficam disponíveis via get_jwt_identity()
+    e get_jwt() dentro da view.
     """
+    return _jwt_required()(view_func)
 
-    @wraps(view_func)
-    def wrapper(*args, **kwargs):
-        # ►► TODO (futuro): validar token JWT aqui antes de prosseguir.
-        return view_func(*args, **kwargs)
 
-    return wrapper
+def current_user_identity():
+    """Atalho para pegar o id do usuário autenticado dentro de uma view protegida."""
+    return get_jwt_identity()
+
+
+def current_user_claims():
+    """Atalho para pegar os claims extras do token (ex.: role) dentro de uma view protegida."""
+    return get_jwt()
 
 
 def hash_password(plain_password: str) -> str:
     """
-    Placeholder para hashing de senha (quando houver cadastro de usuário).
-
-    Quando implementado, deve usar um algoritmo de hash forte e lento
-    por design (ex.: bcrypt ou argon2), nunca SHA-256/MD5 puro.
-    Sugestão de lib: `werkzeug.security.generate_password_hash`
-    (já vem com o Flask) ou `passlib`.
+    Gera o hash bcrypt da senha em texto puro, pronto para ser salvo
+    em users.password_hash. Nunca salvar plain_password diretamente.
     """
-    raise NotImplementedError("Hashing de senha ainda não implementado.")
+    salt = bcrypt.gensalt()
+    hashed = bcrypt.hashpw(plain_password.encode("utf-8"), salt)
+    return hashed.decode("utf-8")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
-    Placeholder para verificação de senha contra o hash salvo.
-    Par de `hash_password`. Ver docstring acima para a lib sugerida.
+    Compara a senha em texto puro informada no login com o hash salvo
+    em users.password_hash. Retorna True se baterem.
     """
-    raise NotImplementedError("Verificação de senha ainda não implementada.")
+    return bcrypt.checkpw(plain_password.encode("utf-8"), hashed_password.encode("utf-8"))

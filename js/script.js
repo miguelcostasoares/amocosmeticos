@@ -80,15 +80,87 @@
       if (e.key === 'ArrowLeft')  prev();
     });
 
-    // swipe
-    let startX = null;
-    hero.addEventListener('pointerdown', (e) => { startX = e.clientX; });
-    window.addEventListener('pointerup', (e) => {
-      if (startX === null) return;
-      const dx = e.clientX - startX;
-      if (Math.abs(dx) > 50) (dx < 0 ? next() : prev());
-      startX = null;
+    /* ── Arrastar para trocar de slide (somente mobile) ──
+       O slide acompanha o dedo em tempo real e dá "snap" ao soltar.
+       Fica restrito a telas de mobile (onde o site já vira mobile)
+       e a gestos de toque/caneta — no desktop vale dots + autoplay. */
+    const mqMobile = window.matchMedia('(max-width: 960px)');
+
+    let dragging = false;   // arraste horizontal ativo
+    let startX = 0, startY = 0, deltaX = 0;
+    let heroWidth = 1;      // largura da hero para converter px → %
+    let axis = null;        // 'x' (nosso arraste) | 'y' (rolagem da página)
+    let activePointer = null;
+
+    // encerra o arraste sem trocar de slide (ex.: virou rolagem vertical)
+    function cancelDrag() {
+      if (!dragging && axis === null) return;
+      slider.style.transition = '';
+      render(current);               // volta ao slide atual
+      dragging = false;
+      axis = null;
+      paused = false;
+      if (activePointer !== null) {
+        try { hero.releasePointerCapture(activePointer); } catch (_) {}
+        activePointer = null;
+      }
+    }
+
+    hero.addEventListener('pointerdown', (e) => {
+      if (!mqMobile.matches) return;            // só no mobile
+      if (e.pointerType === 'mouse') return;    // dedo/caneta apenas
+      startX = e.clientX;
+      startY = e.clientY;
+      deltaX = 0;
+      axis = null;
+      heroWidth = hero.clientWidth || 1;
+      activePointer = e.pointerId;
     });
+
+    hero.addEventListener('pointermove', (e) => {
+      if (activePointer === null || e.pointerId !== activePointer) return;
+
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+
+      // decide a direção do gesto só uma vez
+      if (axis === null) {
+        if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return; // ainda indefinido
+        axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+        if (axis === 'y') { activePointer = null; return; } // deixa rolar
+        // começou o arraste horizontal
+        dragging = true;
+        paused = true;                      // pausa o autoplay
+        slider.style.transition = 'none';   // acompanha o dedo
+        try { hero.setPointerCapture(activePointer); } catch (_) {}
+      }
+
+      if (!dragging) return;
+      deltaX = dx;
+      const pct = (deltaX / heroWidth) * 100;
+      slider.style.transform = `translateX(calc(-${current * 100}% + ${pct}%))`;
+    });
+
+    function endDrag(e) {
+      if (!dragging) { activePointer = null; return; }
+      slider.style.transition = '';          // reativa a animação (snap) do CSS
+      // limiar: 18% da largura ou 50px, o que for maior
+      const threshold = Math.max(50, heroWidth * 0.18);
+      if (deltaX <= -threshold)      render(current + 1);
+      else if (deltaX >= threshold)  render(current - 1);
+      else                           render(current);   // volta ao atual
+      elapsed = 0;
+      dragging = false;
+      axis = null;
+      paused = false;
+      if (activePointer !== null) {
+        try { hero.releasePointerCapture(activePointer); } catch (_) {}
+        activePointer = null;
+      }
+    }
+
+    hero.addEventListener('pointerup', endDrag);
+    hero.addEventListener('pointercancel', cancelDrag);
 
     render(0);
     start();

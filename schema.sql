@@ -40,6 +40,27 @@ DROP TABLE IF EXISTS products;
 DROP TABLE IF EXISTS needs;
 DROP TABLE IF EXISTS categories;
 DROP TABLE IF EXISTS product_lines;
+DROP TABLE IF EXISTS users;
+
+-- ──────────────────────────────────────────────────────────────
+-- Tabela: users
+-- Usuários administrativos do painel (autenticação via JWT).
+-- password_hash nunca guarda a senha em texto puro — sempre o hash
+-- gerado por security.py (bcrypt).
+-- ──────────────────────────────────────────────────────────────
+CREATE TABLE users (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    username      VARCHAR(80)   NOT NULL,
+    email         VARCHAR(160)  NOT NULL,
+    password_hash VARCHAR(255)  NOT NULL,
+    role          ENUM('admin','editor') NOT NULL DEFAULT 'admin',
+    is_active     TINYINT(1)    NOT NULL DEFAULT 1,
+    created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uq_users_username (username),
+    UNIQUE KEY uq_users_email (email)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
 -- Tabela: product_lines

@@ -35,6 +35,14 @@
    */
   function atualizarFaixas() {
     $$('[data-vitrine]').forEach((grid) => {
+      /* produtos.js preenche data-total/data-rendered de forma assíncrona
+         (depois do fetch da taxonomia). Enquanto a vitrine ainda não foi
+         desenhada, não dá para julgar se está vazia — esconder aqui faria
+         a faixa sumir antes mesmo de os produtos chegarem. Então só mexe
+         em faixa já renderizada; o reajuste final vem pelo evento
+         'amo:vitrines', disparado ao fim do desenho. */
+      if (grid.dataset.rendered !== '1') return;
+
       const total = parseInt(grid.dataset.total, 10) || 0;
 
       const faixa = grid.closest('.prod-sub');
@@ -106,11 +114,42 @@
     if (next) next.disabled = !rolavel || x >= max - 2;
   }
 
+  /**
+   * Leva a faixa de volta ao primeiro produto e remede setas e fades.
+   *
+   * Por que é preciso: no primeiro layout a faixa só tem o card "ver mais",
+   * que vira o ponto de snap ativo (scroll-snap-type em vitrines.css).
+   * Quando os cards chegam, o navegador refaz o snap para continuar nesse
+   * mesmo alvo — e a faixa abre no fim. Ler/escrever scrollLeft força o
+   * layout (e esse re-snap) antes de zerar; o segundo zero, no próximo
+   * frame, cobre o navegador que só refaz o snap depois da pintura.
+   */
+  function voltarAoInicio(rail) {
+    const view = $('[data-rail-view]', rail);
+    if (!view) return;
+    view.scrollLeft = 0;
+    marcarBordas(rail, view);
+    requestAnimationFrame(() => {
+      view.scrollLeft = 0;
+      marcarBordas(rail, view);
+    });
+  }
+
   /* ══════════════ INÍCIO ══════════════ */
   function init() {
     atualizarFaixas();
     $$('[data-rail]').forEach(initRail);
   }
+
+  /* produtos.js desenha as vitrines de forma assíncrona (espera o fetch da
+     taxonomia) e, ao terminar, dispara 'amo:vitrines'. Aí sim dá para
+     esconder as faixas que ficaram vazias e pôr cada faixa no primeiro
+     produto — sem este reajuste as faixas somem (data-total=0 no primeiro
+     init) ou abrem roladas até o card "ver mais". */
+  document.addEventListener('amo:vitrines', () => {
+    atualizarFaixas();
+    $$('[data-rail]').forEach(voltarAoInicio);
+  });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
