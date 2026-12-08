@@ -128,7 +128,9 @@ body {
 
 .nav-logo {
   display: block;
-  width: 240px;
+  /* a logo é quadrada: a caixa acompanha a altura para o clique não
+     sobrar para a direita da marca */
+  width: 72px;
   height: 72px;
   background-color: var(--logo-color);
   -webkit-mask: var(--logo-src) left center / contain no-repeat;
@@ -137,12 +139,24 @@ body {
 }
 
 .nav.scrolled .nav-logo {
-  width: 220px;
+  width: 66px;
   height: 66px;
 }
 
 .nav-brand:hover .nav-logo {
   opacity: 0.75;
+}
+
+/* Âncoras da navbar: a navbar é fixa, então as seções-alvo param abaixo dela,
+   com uma folga, ao rolar suave (html { scroll-behavior: smooth }).
+   --topbar-h + --nav-space é a mesma medida que afasta o conteúdo do topo. */
+#combos,
+#ofertas {
+  scroll-margin-top: calc(var(--topbar-h) + var(--nav-space) - 24px);
+}
+/* "Sobre nós" para um pouco mais acima, para a seção respirar sob a navbar */
+#nossa-historia {
+  scroll-margin-top: calc(var(--topbar-h) + var(--nav-space) + 16px);
 }
 
 .nav-monogram {
@@ -5113,7 +5127,7 @@ body {
   .mm-needs { margin-top: 14px; padding-top: 14px; }
 
   .nav-logo {
-    width: 210px;
+    width: 64px;
     height: 64px;
   }
 
@@ -5173,7 +5187,7 @@ body {
   }
 
   .nav-logo {
-    width: 180px;
+    width: 54px;
     height: 54px;
   }
 
@@ -5569,12 +5583,12 @@ body {
 
   /* logo menor libera espaço para os botões da direita */
   .nav-logo {
-    width: 150px;
+    width: 46px;
     height: 46px;
   }
 
   .nav.scrolled .nav-logo {
-    width: 142px;
+    width: 44px;
     height: 44px;
   }
 
@@ -5603,7 +5617,7 @@ body {
 /* ── Celular pequeno (≤380px): aperta um pouco mais ── */
 @media (max-width: 380px) {
   .nav-logo {
-    width: 132px;
+    width: 42px;
     height: 42px;
   }
 

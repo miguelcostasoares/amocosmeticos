@@ -562,28 +562,66 @@
             </figure>`;
   }
 
-  /* o "+" entre os produtos: botão de comparação quando há o que comparar,
-     senão só o sinal, decorativo */
+  /* a linha que interliga os dois produtos — vive atrás do botão central.
+     São duas metades: ao comparar, cada uma recua para o seu produto e o
+     traço vertical "corta" a ligação no meio. Só entra quando há comparação. */
+  function comboWireHTML() {
+    return `
+            <span class="combo-wire" aria-hidden="true">
+              <i class="combo-wire-half combo-wire-half--left"></i>
+              <i class="combo-wire-half combo-wire-half--right"></i>
+              <i class="combo-cut"></i>
+            </span>`;
+  }
+
+  /* o nó central sobre a linha: botão de comparação quando há o que comparar,
+     senão só o sinal "+", decorativo. A tesoura convida a "cortar" a ligação;
+     ao comparar vira o elo de "voltar a juntar". */
   function comboPlusHTML(p, comparavel) {
     if (!comparavel) return '<span class="combo-plus" aria-hidden="true">+</span>';
     return `
             <button class="combo-plus" type="button" data-combo-compare aria-pressed="false"
                     aria-controls="combo-precos-${esc(p.id)}"
                     aria-label="Comparar com o preço dos produtos separados">
-              <span class="combo-plus-ico" aria-hidden="true">+</span>
+              <span class="combo-plus-ico" aria-hidden="true">
+                <svg class="combo-plus-glyph combo-plus-glyph--cut" viewBox="0 0 24 24">
+                  <circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/>
+                  <path d="M20 4 8.4 15.6M14.6 14.4 20 20M8.4 8.4 12 12"/>
+                </svg>
+                <svg class="combo-plus-glyph combo-plus-glyph--join" viewBox="0 0 24 24">
+                  <path d="M9.5 13.5a4 4 0 0 0 6 .4l2.6-2.6a4 4 0 0 0-5.6-5.6l-1.3 1.2"/>
+                  <path d="M14.5 10.5a4 4 0 0 0-6-.4L5.9 12.7a4 4 0 0 0 5.6 5.6l1.3-1.2"/>
+                </svg>
+              </span>
               <span class="combo-plus-txt" aria-hidden="true">comparar</span>
             </button>`;
   }
 
-  /* estado "separados": uma linha por produto e a soma, a preço cheio */
-  function comboSplitHTML(itens, soma) {
-    const linhas = itens.map((i) => `
-              <li><span class="combo-split-name">${esc(i.name)}</span><span class="combo-split-val">${BRL(i.price)}</span></li>`).join('');
+  /* avaliação compacta (estrela + nota) ao lado do nome do combo */
+  function comboRatingHTML(p) {
+    if (!p.rating) return '';
+    const nota = p.rating.toFixed(1).replace('.', ',');
     return `
-            <div class="combo-state combo-state--split">
-              <ul class="combo-split">${linhas}</ul>
-              <p class="combo-split-total"><span>Separados</span><b>${BRL(soma)}</b></p>
-            </div>`;
+          <span class="combo-rating" aria-label="Avaliação ${nota} de 5">
+            <svg class="ico ico-fill" aria-hidden="true"><use href="#i-star"/></svg>${nota}
+          </span>`;
+  }
+
+  /* "o que vem no combo": marca, nome e tamanho de cada item. A coluna de
+     preço fica reservada e só é revelada (fade) quando a cliente compara,
+     então o layout não salta. */
+  function comboContentsHTML(itens) {
+    const linhas = itens.map((i) => `
+            <li class="combo-content">
+              <span class="combo-content-txt">
+                <span class="combo-content-name">${esc(i.name)}</span>
+                <span class="combo-content-meta">${esc(i.brand)}${i.size ? ' · ' + esc(i.size) : ''}</span>
+              </span>
+              <span class="combo-content-price">${BRL(i.price)}</span>
+            </li>`).join('');
+    return `
+          <ul class="combo-contents" aria-label="Produtos do combo">${linhas}
+          </ul>`;
   }
 
   function comboShelfHTML(p) {
@@ -591,40 +629,54 @@
     const out = stockOf(p) <= 0;
     const save = comboSave(p);
     const cheio = comboFull(p);
-    /* a notinha soma os preços que ela mesma mostra, para a conta fechar
+    /* a soma usa os mesmos preços que a lista mostra, para a conta fechar
        aos olhos da cliente; só compara quando todos os itens foram achados */
     const soma = itens.reduce((s, i) => s + i.price, 0);
     const comparavel = save > 0 && itens.length > 1 && itens.length === p.items.length;
+    const pct = cheio > 0 ? Math.round((save / cheio) * 100) : 0;
 
+    const wire = comparavel ? comboWireHTML() : '';
     const bandeja = itens.map((i, n) => (n ? comboPlusHTML(p, comparavel) : '') + comboProdHTML(i)).join('');
-    const lista = itens.map((i) => esc(i.name)).join(' <span class="combo-sep">+</span> ');
 
     return `
-      <article class="combo-item${out ? ' is-out' : ''}" data-id="${esc(p.id)}">
+      <article class="combo-item${out ? ' is-out' : ''}${comparavel ? ' is-comparable' : ''}" data-id="${esc(p.id)}">
         <div class="combo-tray">
-          <div class="combo-stage">${bandeja}</div>
+          <div class="combo-stage">${wire}${bandeja}</div>
         </div>
 
         <div class="combo-info">
-          <h3 class="combo-name"><a class="combo-link" href="${url(p)}">${esc(p.name)}</a></h3>
-          <p class="combo-items">${lista}</p>
+          <div class="combo-head">
+            <h3 class="combo-name"><a class="combo-link" href="${url(p)}">${esc(p.name)}</a></h3>
+            ${comboRatingHTML(p)}
+          </div>
+          ${p.desc ? `<p class="combo-desc">${esc(p.desc)}</p>` : ''}
+
+          ${comboContentsHTML(itens)}
 
           <div class="combo-prices" id="combo-precos-${esc(p.id)}" aria-live="polite">
             <div class="combo-state combo-state--pack">
               <p class="combo-price">
+                <span class="combo-price-label">No combo</span>
                 <span class="now">${BRL(p.price)}</span>
                 ${save > 0 ? `<s class="old">${BRL(cheio)} separados</s>` : ''}
               </p>
-              ${save > 0 ? `<span class="combo-save">Economize ${BRL(save)}</span>` : ''}
+              ${save > 0 ? `<span class="combo-save">Economize ${BRL(save)}${pct ? ` <b>· ${pct}%</b>` : ''}</span>` : ''}
             </div>
-            ${comparavel ? comboSplitHTML(itens, soma) : ''}
+            ${comparavel ? `
+            <div class="combo-state combo-state--split">
+              <p class="combo-price">
+                <span class="combo-price-label">Comprando separado</span>
+                <span class="now">${BRL(soma)}</span>
+              </p>
+              <span class="combo-split-hint">Preço de cada produto acima</span>
+            </div>` : ''}
           </div>
 
           <button class="combo-add" type="button"${out ? ' disabled' : ''}
                   data-cart-add data-id="${esc(p.id)}" data-name="${esc(p.name)}"
                   data-brand="${esc(p.brand)}" data-price="${BRL(p.price)}"
                   data-old="${save > 0 ? BRL(cheio) : ''}" data-img="${esc(p.img)}">
-            ${out ? 'Esgotado' : 'Levar o combo'}
+            <span class="combo-add-txt">${out ? 'Esgotado' : 'Levar o combo'}</span>
             ${out ? '' : '<svg class="ico"><use href="#i-arrow"/></svg>'}
           </button>
         </div>
@@ -698,6 +750,18 @@
      Ligado, o combo troca o preço com desconto pela notinha dos produtos
      separados (preço cheio, sem economia); desligado, volta ao combo.
      Os dois estados já estão no HTML — aqui só se marca qual aparece. */
+  const CORTE_MS = 560;
+
+  /* dispara o "corte" uma única vez, em qualquer sentido: reinicia a animação
+     forçando reflow e tira a classe quando ela termina */
+  function dispararCorte(item) {
+    item.classList.remove('is-cutting');
+    void item.offsetWidth;
+    item.classList.add('is-cutting');
+    clearTimeout(item._corteTimer);
+    item._corteTimer = setTimeout(() => item.classList.remove('is-cutting'), CORTE_MS);
+  }
+
   function alternarComparacao(btn) {
     const item = btn.closest('.combo-item');
     if (!item) return;
@@ -708,11 +772,109 @@
       : 'Comparar com o preço dos produtos separados');
     const txt = btn.querySelector('.combo-plus-txt');
     if (txt) txt.textContent = comparando ? 'voltar' : 'comparar';
+    dispararCorte(item);
   }
 
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-combo-compare]');
     if (btn) alternarComparacao(btn);
+  });
+
+  /* ══════════════════════════════════════════════
+     JANELA DE DESTAQUE DA FOTO (LIGHTBOX)
+     Clicar numa foto de produto da prateleira abre uma janela central com a
+     imagem em destaque e as fotos do combo num carrossel de miniaturas.
+     Estilos em css/combos.css.
+     ══════════════════════════════════════════════ */
+
+  let lbEl = null;        // o elemento da janela (criado uma vez, sob demanda)
+  let lbItens = [];       // os produtos do combo aberto, na ordem da bandeja
+  let lbRetorno = null;   // para quem devolver o foco ao fechar
+
+  /* cria a janela uma única vez e devolve o elemento */
+  function garantirLightbox() {
+    if (lbEl) return lbEl;
+    lbEl = document.createElement('div');
+    lbEl.className = 'combo-lightbox';
+    lbEl.setAttribute('aria-hidden', 'true');
+    lbEl.innerHTML = `
+      <div class="combo-lb-backdrop" data-lb-close></div>
+      <div class="combo-lb-dialog" role="dialog" aria-modal="true" aria-label="Fotos do combo">
+        <button class="combo-lb-close" type="button" data-lb-close aria-label="Fechar janela">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <figure class="combo-lb-stage">
+          <img class="combo-lb-img" alt="" draggable="false">
+          <figcaption class="combo-lb-caption"></figcaption>
+        </figure>
+        <div class="combo-lb-thumbs" role="group" aria-label="Imagens do combo"></div>
+      </div>`;
+    document.body.appendChild(lbEl);
+
+    lbEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-lb-close]')) { fecharLightbox(); return; }
+      const t = e.target.closest('[data-lb-idx]');
+      if (t) selecionarFoto(parseInt(t.dataset.lbIdx, 10));
+    });
+    return lbEl;
+  }
+
+  /* troca a foto em destaque e marca a miniatura ativa */
+  function selecionarFoto(idx) {
+    const item = lbItens[idx];
+    if (!lbEl || !item) return;
+    const img = lbEl.querySelector('.combo-lb-img');
+    img.src = item.img;
+    img.alt = item.name;
+    lbEl.querySelector('.combo-lb-caption').textContent = item.name;
+    lbEl.querySelectorAll('.combo-lb-thumb').forEach((b, n) => {
+      const ativo = n === idx;
+      b.classList.toggle('is-active', ativo);
+      b.setAttribute('aria-current', ativo ? 'true' : 'false');
+    });
+  }
+
+  function abrirLightbox(itens, idx) {
+    if (!itens || !itens.length) return;
+    lbItens = itens;
+    lbRetorno = document.activeElement;
+    const el = garantirLightbox();
+    el.querySelector('.combo-lb-thumbs').innerHTML = itens.map((i, n) => `
+      <button class="combo-lb-thumb" type="button" data-lb-idx="${n}" aria-label="Ver ${esc(i.name)}">
+        <img src="${esc(i.img)}" alt="" loading="lazy" draggable="false">
+      </button>`).join('');
+    selecionarFoto(idx || 0);
+    el.classList.add('is-open');
+    el.setAttribute('aria-hidden', 'false');
+    document.documentElement.classList.add('lb-lock');
+    el.querySelector('.combo-lb-close').focus();
+  }
+
+  function fecharLightbox() {
+    if (!lbEl) return;
+    lbEl.classList.remove('is-open');
+    lbEl.setAttribute('aria-hidden', 'true');
+    document.documentElement.classList.remove('lb-lock');
+    if (lbRetorno && lbRetorno.focus) lbRetorno.focus();
+  }
+
+  /* abre a janela ao clicar numa foto da prateleira de combos */
+  document.addEventListener('click', (e) => {
+    const fig = e.target.closest('.combo-stage .combo-prod');
+    if (!fig) return;
+    const item = fig.closest('.combo-item');
+    const p = item && find(item.dataset.id);
+    const itens = p ? comboItems(p) : [];
+    if (!itens.length) return;
+    e.preventDefault();
+    /* a posição da foto clicada define qual abre em destaque */
+    const figs = Array.from(item.querySelectorAll('.combo-stage .combo-prod'));
+    abrirLightbox(itens, Math.max(0, figs.indexOf(fig)));
+  });
+
+  /* Esc fecha a janela */
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && lbEl && lbEl.classList.contains('is-open')) fecharLightbox();
   });
 
   /* ══════════════════════════════════════════════
