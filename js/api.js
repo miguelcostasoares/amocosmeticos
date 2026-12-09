@@ -189,6 +189,15 @@
     return request('/health');
   }
 
+  /**
+   * GET /api/admin/dashboard  (►► JWT — rota ainda não existe no backend)
+   * @param {string} [token]  token de autenticação (Bearer)
+   */
+  function getAdminDashboard(token) {
+    const headers = token ? { Authorization: 'Bearer ' + token } : {};
+    return request('/admin/dashboard', { headers });
+  }
+
   /* ──────────────── autenticação (espelha auth_bp de app.py) ──────────────── */
 
   /**
@@ -232,6 +241,7 @@
     createProduct,
     authRegister,
     authLogin,
-    health
+    health,
+    getAdminDashboard
   };
 })();

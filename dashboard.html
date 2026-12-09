@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Painel | Amo Cosméticos</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600&family=DM+Sans:wght@400;500;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="shortcut icon" href="/favicon/favicon.ico" type="image/x-icon">
+</head>
+
+<body>
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <!-- ╔═══════════════════════════════════════════╗
+           ║  ►► LOGO: troque o caminho no src abaixo  ║
+           ╚═══════════════════════════════════════════╝ -->
+            <img class="sidebar-logo" src="/assets/logos/logo-amo-minimalista.jpeg" alt="Amo Cosméticos">
+        </div>
+        <nav class="menu" aria-label="Menu do painel">
+            <a href="#dashboard" data-view="dashboard" title="Dashboard"><svg viewBox="0 0 24 24">
+                    <path d="M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z" />
+                </svg><span>Dashboard</span></a>
+            <a href="#produtos" data-view="produtos" title="Produtos"><svg viewBox="0 0 24 24">
+                    <path d="M9 3h6v4H9zM7 7h10v14H7z" />
+                </svg><span>Produtos</span></a>
+            <a href="#pedidos" data-view="pedidos" title="Pedidos"><svg viewBox="0 0 24 24">
+                    <path d="M5 8h14l-1 13H6zM9 10V6a3 3 0 0 1 6 0v4" />
+                </svg><span>Pedidos</span></a>
+            <a href="#clientes" data-view="clientes" title="Clientes"><svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+                </svg><span>Clientes</span></a>
+            <a href="#financeiro" data-view="financeiro" title="Financeiro"><svg viewBox="0 0 24 24">
+                    <path d="M3 6h18v12H3z" />
+                    <circle cx="12" cy="12" r="3" />
+                </svg><span>Financeiro</span></a>
+            <a href="#configuracoes" data-view="configuracoes" title="Configurações"><svg viewBox="0 0 24 24">
+                    <path d="M4 7h16M4 17h16" />
+                    <circle cx="9" cy="7" r="2" />
+                    <circle cx="15" cy="17" r="2" />
+                </svg><span>Configurações</span></a>
+        </nav>
+    </aside>
+    <button class="arrow" id="arrow" type="button" aria-controls="sidebar" aria-label="Recolher ou expandir o menu">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+  </button>
+  <div class="overlay" id="overlay"></div>
+
+    <main class="main">
+        <header class="topbar">
+            <button class="toggle" id="toggle" type="button" aria-controls="sidebar"
+                aria-label="Abrir ou fechar o menu">☰</button>
+            <h1 id="title">Dashboard</h1>
+        </header>
+
+        <section id="dashboard">
+            <p class="status" id="status" role="status">Carregando…</p>
+            <dl class="kpis">
+                <div>
+                    <dt>Vendas do dia</dt>
+                    <dd data-kpi="salesToday">—</dd><small data-kpi="ordersToday"></small>
+                </div>
+                        <div><dt>Faturamento do mês</dt><dd data-kpi="monthRevenue">—</dd><small data-kpi="ticket"></small></div>
+                <div>
+                    <dt>Pedidos pendentes</dt>
+                    <dd data-kpi="pendingOrders">—</dd>
+                </div>
+                <div class="kpi-alert">
+                    <dt>Produtos com estoque baixo</dt>
+                    <dd data-kpi="lowStockCount">—</dd>
+                </div>
+            </dl>
+            <div class="grid">
+                <article class="panel">
+                    <h2>Vendas dos últimos 7 dias</h2>
+                    <div class="chart"><canvas id="salesChart" aria-label="Vendas dos últimos 7 dias"></canvas></div>
+                </article>
+                <article class="panel">
+                    <h2>Repor estoque</h2>
+                              <ul class="stock" id="stockList"></ul>
+        </article>
+      </div>
+      <div class="grid">
+        <article class="panel">
+          <h2>Últimos pedidos</h2>
+          <ul class="list" id="ordersList"></ul>
+        </article>
+        <article class="panel">
+          <h2>Mais vendidos no mês</h2>
+          <ul class="list" id="topList"></ul>
+        </article>
+      </div>
+        </section>
+        <p class="soon" id="soon" hidden>Esta tela será criada na próxima etapa.</p>
+    </main>
+
+    <!-- ►► MOCK: apague este <script> inteiro para usar o backend -->
+    <script>
+        window.AMO_ADMIN_MOCK = {
+            sales_today: { total: 486.7, count: 6 },
+            month_revenue: 8942.5,
+            pending_orders: 4,
+            low_stock_count: 3,
+      month_orders: 93,
+      recent_orders: [
+        { code: '#1042', customer: 'Cliente A', total: 129.9, status: 'pending' },
+        { code: '#1041', customer: 'Cliente B', total: 84.5, status: 'paid' },
+        { code: '#1040', customer: 'Cliente C', total: 59.9, status: 'shipped' }
+      ],
+      top_products: [
+        { name: 'Shampoo nutritivo', sold: 24 },
+        { name: 'Óleo capilar', sold: 18 },
+        { name: 'Kit cachos', sold: 11 }
+      ],
+            sales_7d: [
+                { date: '2026-12-03', total: 320 }, { date: '2026-12-04', total: 510 },
+                { date: '2026-12-05', total: 780 }, { date: '2026-12-06', total: 240 },
+                { date: '2026-12-07', total: 390 }, { date: '2026-12-08', total: 450 },
+                { date: '2026-12-09', total: 486.7 }
+            ],
+            low_stock: [
+                { name: 'Máscara de hidratação', variant: '500 g', stock_quantity: 0 },
+                { name: 'Óleo capilar', variant: null, stock_quantity: 2 },
+                { name: 'Batom matte', variant: 'Nude', stock_quantity: 3 }
+            ]
+        };
+    </script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <script src="/js/api.js"></script>
+    <script src="/js/dashboard.js"></script>
+</body>
+
+</html>
