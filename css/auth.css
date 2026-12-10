@@ -69,30 +69,22 @@ body.auth-locked { overflow: hidden; }
 .auth-close svg { width: 18px; height: 18px; }
 .auth-close:hover { background: var(--lilas-light); color: var(--plum); }
 
-/* cabeçalho de marca */
+/* cabeçalho de marca — logo oficial (mesma técnica de máscara da navbar;
+   o PNG é quase branco, então pintamos a silhueta com --logo-color).
+   O tamanho da máscara recorta a moldura transparente do arquivo. */
 .auth-brand {
   display: flex;
   align-items: center;
-  gap: 9px;
   margin-bottom: 20px;
 }
-.auth-brand-mark {
-  display: inline-flex;
-  width: 34px;
-  height: 34px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 50%;
-  background: var(--lilas-whisper);
-  color: var(--lilas);
-}
-.auth-brand-mark svg { width: 18px; height: 18px; }
-.auth-brand-name {
-  font-family: var(--serif);
-  font-size: 18px;
-  font-weight: 600;
-  color: var(--plum);
-  letter-spacing: 0.3px;
+.auth-logo {
+  display: block;
+  width: 196px;
+  height: 55px;
+  max-width: 100%;
+  background-color: var(--logo-color, var(--plum));
+  -webkit-mask: var(--logo-src) center / 277px no-repeat;
+          mask: var(--logo-src) center / 277px no-repeat;
 }
 
 .auth-title {
@@ -174,9 +166,35 @@ body.auth-locked { overflow: hidden; }
   border-radius: 8px;
   transition: color 0.18s ease, background 0.18s ease;
 }
-.auth-eye svg { width: 19px; height: 19px; }
+.auth-eye svg { width: 19px; height: 19px; display: block; }
 .auth-eye:hover { color: var(--lilas-deep); background: var(--lilas-whisper); }
 .auth-eye.is-on { color: var(--lilas-deep); }
+/* dois ícones sobrepostos: olho aberto (padrão) e fechado (senha visível) */
+.auth-eye-ico {
+  display: flex; align-items: center; justify-content: center;
+  transition: opacity .18s ease, transform .18s ease;
+}
+.auth-eye-off { position: absolute; inset: 0; opacity: 0; transform: scale(.6); }
+.auth-eye-open { opacity: 1; transform: scale(1); }
+.auth-eye.is-on .auth-eye-open { opacity: 0; transform: scale(.6); }
+.auth-eye.is-on .auth-eye-off  { opacity: 1; transform: scale(1); }
+@media (prefers-reduced-motion: reduce) { .auth-eye-ico { transition: none; } }
+
+/* dica abaixo da senha (cadastro) */
+.auth-hint {
+  font-family: var(--sans);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  margin: -8px 0 0;
+}
+
+/* campo com erro de validação */
+.auth-field input[aria-invalid="true"] {
+  border-color: #d98a94;
+  background: #fdf3f4;
+  box-shadow: 0 0 0 3px rgba(176, 86, 106, 0.12);
+}
 
 .auth-forgot {
   align-self: flex-end;
