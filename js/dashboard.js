@@ -3,7 +3,19 @@
     'use strict';
 
     const $ = (sel) => document.querySelector(sel);
+    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
     const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+
+    /* Estado do gráfico de vendas */
+    const chartState = { type: 'bar', period: '7d', chart: null, donut: null, lastData: null };
+
+    const PERIOD_LABELS = {
+        today: 'Vendas de hoje',
+        '7d': 'Vendas dos últimos 7 dias',
+        week: 'Vendas da semana',
+        month: 'Vendas do mês',
+        year: 'Vendas do ano'
+    };
 
     /* ── Dados: mock (se existir) ou API ── */
     function fetchDashboard() {
@@ -30,26 +42,170 @@
         Object.entries(values).forEach(([key, value]) => {
             $('[data-kpi="' + key + '"]').textContent = value;
         });
+        renderGoal(data);
+    }
+
+    /* Meta do mês: usa month_goal se existir no backend, senão estima uma meta de referência */
+    function renderGoal(data) {
+        const ring = $('#goalRingFg');
+        if (!ring) return;
+        const goal = data.month_goal || Math.round(data.month_revenue / 0.75 / 100) * 100;
+        const pct = Math.min(100, Math.round((data.month_revenue / goal) * 100));
+        const circumference = 327; // 2 * PI * 52, arredondado
+        ring.style.strokeDashoffset = String(circumference - (circumference * pct) / 100);
+        $('#goalPercent').textContent = pct + '%';
+        $('#goalText').textContent = money.format(data.month_revenue) + ' de ' + money.format(goal) + ' no mês.';
+    }
+
+        /* Tooltip externo: cria/atualiza uma div posicionada sobre o canvas */
+    function externalTooltipHandler(context) {
+        const { chart, tooltip } = context;
+        let el = chart.canvas.parentNode.querySelector('.chart-tooltip');
+        if (!el) {
+            el = document.createElement('div');
+            el.className = 'chart-tooltip';
+            chart.canvas.parentNode.appendChild(el);
+        }
+
+        if (tooltip.opacity === 0) {
+            el.classList.remove('is-visible');
+            return;
+        }
+
+        const point = tooltip.dataPoints[0];
+        const value = point.parsed.y;
+        const label = point.label;
+        const idx = point.dataIndex;
+        const series = chartState.lastData || [];
+        const prev = series[idx - 1];
+        const diff = prev && prev.total ? Math.round((value / prev.total - 1) * 100) : null;
+
+        el.innerHTML =
+            '<span class="chart-tooltip__date">' + label + '</span>' +
+            '<div class="chart-tooltip__row">' +
+                '<span><span class="chart-tooltip__dot"></span>Vendas</span>' +
+                '<strong>' + money.format(value) + '</strong>' +
+            '</div>' +
+            (diff !== null
+                ? '<div class="chart-tooltip__foot">' + (diff > 0 ? '+' : '') + diff + '% vs. dia anterior</div>'
+                : '');
+
+        const { offsetLeft, offsetTop } = chart.canvas;
+        el.style.left = offsetLeft + tooltip.caretX + 'px';
+        el.style.top = offsetTop + tooltip.caretY - 10 + 'px';
+        el.classList.add('is-visible');
+    }
+
+    function buildDataset(type, days) {
+        const base = { data: days.map((d) => d.total) };
+        if (type === 'line') {
+            return Object.assign(base, {
+                borderColor: '#966f9a',
+                backgroundColor: 'rgba(180,142,183,.18)',
+                pointBackgroundColor: '#966f9a',
+                pointRadius: 4,
+                pointHoverRadius: 6,
+                tension: .35,
+                fill: true,
+                borderWidth: 2
+            });
+        }
+        return Object.assign(base, {
+            backgroundColor: '#b48eb7',
+            hoverBackgroundColor: '#966f9a',
+            borderRadius: 6,
+            maxBarThickness: 44
+        });
     }
 
     function renderChart(days) {
         if (!window.Chart) return;
-        new window.Chart($('#salesChart'), {
-            type: 'bar',
-            data: {
-                // 'T00:00' evita que a data volte um dia por causa do fuso
-                labels: days.map((d) => new Date(d.date + 'T00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })),
-                datasets: [{ data: days.map((d) => d.total), backgroundColor: '#b48eb7', hoverBackgroundColor: '#966f9a', borderRadius: 6, maxBarThickness: 44 }]
-            },
+        chartState.lastData = days;
+
+        const labels = days.map((d) => new Date(d.date + 'T00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }));
+        const config = {
+            type: chartState.type,
+            data: { labels, datasets: [buildDataset(chartState.type, days)] },
             options: {
                 maintainAspectRatio: false,
                 plugins: {
                     legend: { display: false },
-                    tooltip: { callbacks: { label: (ctx) => money.format(ctx.parsed.y) } }
+                    tooltip: { enabled: false, external: externalTooltipHandler }
                 },
                 scales: {
                     x: { grid: { display: false } },
                     y: { beginAtZero: true, ticks: { callback: (v) => money.format(v) } }
+                }
+            }
+        };
+
+        if (chartState.chart) {
+            chartState.chart.destroy();
+        }
+        chartState.chart = new window.Chart($('#salesChart'), config);
+
+        const total = days.reduce((sum, d) => sum + d.total, 0);
+        $('#chartSubtitle').textContent = 'Total no período: ' + money.format(total);
+    }
+
+    /* Filtra o mock de 7 dias para simular os outros períodos (troque pela API real depois) */
+    function getDaysForPeriod(data, period) {
+        const all = data.sales_7d;
+        switch (period) {
+            case 'today': return all.slice(-1);
+            case 'week': return all.slice(-7);
+            case 'month': return all; // placeholder até existir endpoint mensal
+            case 'year': return all;  // placeholder até existir endpoint anual
+            default: return all;
+        }
+    }
+
+    function initChartFilters(data) {
+        $('#periodFilters').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-period]');
+            if (!btn) return;
+            chartState.period = btn.dataset.period;
+            $$('#periodFilters .chip').forEach((c) => c.classList.toggle('is-active', c === btn));
+            $('#chartTitle').textContent = PERIOD_LABELS[chartState.period] || PERIOD_LABELS['7d'];
+            renderChart(getDaysForPeriod(data, chartState.period));
+        });
+
+        $('#typeFilters').addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-chart-type]');
+            if (!btn) return;
+            chartState.type = btn.dataset.chartType;
+            $$('#typeFilters .chip-icon').forEach((c) => c.classList.toggle('is-active', c === btn));
+            renderChart(getDaysForPeriod(data, chartState.period));
+        });
+    }
+
+        const DONUT_COLORS = ['#b48eb7', '#966f9a', '#d4b8d6', '#6b5570', '#f0e4f1'];
+
+    function renderDonut(topProducts) {
+        const canvas = $('#topDonut');
+        if (!window.Chart || !canvas || !topProducts || !topProducts.length) return;
+        if (chartState.donut) chartState.donut.destroy();
+
+        chartState.donut = new window.Chart(canvas, {
+            type: 'doughnut',
+            data: {
+                labels: topProducts.map((p) => p.name),
+                datasets: [{
+                    data: topProducts.map((p) => p.sold),
+                    backgroundColor: topProducts.map((_, i) => DONUT_COLORS[i % DONUT_COLORS.length]),
+                    borderWidth: 2,
+                    borderColor: '#fff'
+                }]
+            },
+            options: {
+                maintainAspectRatio: false,
+                cutout: '68%',
+                plugins: {
+                    legend: {
+                        position: 'bottom',
+                        labels: { boxWidth: 10, font: { family: 'DM Sans', size: 11 }, color: '#6b5570' }
+                    },
+                    tooltip: { callbacks: { label: (ctx) => ctx.label + ': ' + ctx.parsed + ' un.' } }
                 }
             }
         });
@@ -57,23 +213,34 @@
 
     const STATUS = { pending: 'Pendente', paid: 'Pago', shipped: 'Enviado' };
 
-    /* Lista genérica: cada linha tem título, detalhe e valor */
-    function renderList(selector, rows, emptyText) {
+    /* Lista genérica: cada linha tem título, detalhe, valor e (opcional) ações extras */
+    function renderList(selector, rows, emptyText, renderExtra) {
         const list = $(selector);
+        list.innerHTML = '';
         if (!rows.length) {
             list.textContent = emptyText;
             return;
         }
-        rows.forEach(([title, detail, value]) => {
+        rows.forEach((row, i) => {
+            const [title, detail, value] = row;
             const li = document.createElement('li');
             const text = document.createElement('span');
             const small = document.createElement('small');
-            const strong = document.createElement('strong');
             text.textContent = title;
             small.textContent = detail;
-            strong.textContent = value;
             text.append(small);
-            li.append(text, strong);
+
+            const strong = document.createElement('strong');
+            strong.textContent = value;
+
+            if (renderExtra) {
+                const wrap = document.createElement('div');
+                wrap.className = 'row-actions';
+                wrap.append(strong, renderExtra(row, i));
+                li.append(text, wrap);
+            } else {
+                li.append(text, strong);
+            }
             list.append(li);
         });
     }
@@ -82,12 +249,61 @@
         renderList('#stockList', data.low_stock.map((p) =>
             [p.name, p.variant || '', p.stock_quantity ? p.stock_quantity + ' un.' : 'Esgotado']
         ), 'Nenhum produto precisa de reposição.');
-        renderList('#ordersList', (data.recent_orders || []).map((o) =>
-            [o.customer, o.code + ', ' + (STATUS[o.status] || o.status), money.format(o.total)]
-        ), 'Nenhum pedido ainda.');
-        renderList('#topList', (data.top_products || []).map((p) =>
-            [p.name, '', p.sold + ' un.']
-        ), 'Nenhuma venda neste mês.');
+
+        renderList('#ordersList', (data.recent_orders || []).map((o) => [o.customer, o.code, money.format(o.total), o]),
+            'Nenhum pedido ainda.',
+            (row) => {
+                const order = row[3];
+                const badge = document.createElement('span');
+                badge.className = 'status-badge status-badge--' + order.status;
+                badge.textContent = STATUS[order.status] || order.status;
+
+                const btn = document.createElement('button');
+                btn.className = 'icon-btn';
+                btn.type = 'button';
+                btn.title = 'Ver pedido ' + order.code;
+                btn.setAttribute('aria-label', 'Ver pedido ' + order.code);
+                btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 12s3.5-7 9-7 9 7 9 7-3.5 7-9 7-9-7-9-7z"/><circle cx="12" cy="12" r="3"/></svg>';
+                btn.addEventListener('click', () => { location.hash = '#pedidos'; });
+
+                const wrap = document.createDocumentFragment();
+                wrap.append(badge, btn);
+                return wrap;
+            });
+        // ajusta o "detail" dos pedidos para incluir o código junto da badge
+        $$('#ordersList li').forEach((li, i) => {
+            const order = (data.recent_orders || [])[i];
+            if (order) li.querySelector('small').textContent = order.code;
+        });
+
+        const maxSold = Math.max(1, ...((data.top_products || []).map((p) => p.sold)));
+        renderList('#topList', (data.top_products || []).map((p, i) => [p.name, '', p.sold + ' un.', p, i]),
+            'Nenhuma venda neste mês.',
+            null);
+        renderTopList(data.top_products || [], maxSold);
+
+        renderDonut(data.top_products);
+    }
+
+    /* Mais vendidos: layout especial com rank + barra de proporção */
+    function renderTopList(products, maxSold) {
+        const list = $('#topList');
+        list.innerHTML = '';
+        if (!products.length) {
+            list.textContent = 'Nenhuma venda neste mês.';
+            return;
+        }
+        products.forEach((p, i) => {
+            const li = document.createElement('li');
+            const pct = Math.round((p.sold / maxSold) * 100);
+            li.innerHTML =
+                '<div class="top-row">' +
+                    '<span><span class="top-rank">' + (i + 1) + '</span>' + p.name + '</span>' +
+                    '<strong>' + p.sold + ' un.</strong>' +
+                '</div>' +
+                '<div class="top-bar"><div class="top-bar__fill" style="width:' + pct + '%"></div></div>';
+            list.append(li);
+        });
     }
 
     async function loadDashboard() {
@@ -96,7 +312,8 @@
             const data = await fetchDashboard();
             renderKpis(data);
             renderLists(data);
-            renderChart(data.sales_7d);
+            renderChart(getDaysForPeriod(data, chartState.period));
+            initChartFilters(data);
             status.hidden = true;
         } catch (err) {
             console.error(err);

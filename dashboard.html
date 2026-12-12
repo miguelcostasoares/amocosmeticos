@@ -61,38 +61,104 @@
         <section id="dashboard">
             <p class="status" id="status" role="status">Carregando…</p>
             <dl class="kpis">
-                <div>
+                <div class="kpi-card">
+                    <span class="kpi-icon kpi-icon--sales" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 7-8M19 8h-4M19 8v4"/></svg>
+                    </span>
                     <dt>Vendas do dia</dt>
                     <dd data-kpi="salesToday">—</dd><small data-kpi="ordersToday"></small>
                 </div>
-                        <div><dt>Faturamento do mês</dt><dd data-kpi="monthRevenue">—</dd><small data-kpi="ticket"></small></div>
-                <div>
+                <div class="kpi-card">
+                    <span class="kpi-icon kpi-icon--revenue" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><circle cx="12" cy="12" r="3"/></svg>
+                    </span>
+                    <dt>Faturamento do mês</dt><dd data-kpi="monthRevenue">—</dd><small data-kpi="ticket"></small>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-icon kpi-icon--orders" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M5 8h14l-1 13H6zM9 10V6a3 3 0 0 1 6 0v4"/></svg>
+                    </span>
                     <dt>Pedidos pendentes</dt>
                     <dd data-kpi="pendingOrders">—</dd>
                 </div>
-                <div class="kpi-alert">
+                <div class="kpi-card kpi-alert">
+                    <span class="kpi-icon kpi-icon--alert" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>
+                    </span>
                     <dt>Produtos com estoque baixo</dt>
                     <dd data-kpi="lowStockCount">—</dd>
                 </div>
             </dl>
             <div class="grid">
-                <article class="panel">
-                    <h2>Vendas dos últimos 7 dias</h2>
-                    <div class="chart"><canvas id="salesChart" aria-label="Vendas dos últimos 7 dias"></canvas></div>
+                <article class="panel panel--chart">
+                    <div class="panel-head">
+                        <div>
+                            <h2 id="chartTitle">Vendas dos últimos 7 dias</h2>
+                            <span class="panel-subtitle" id="chartSubtitle"></span>
+                        </div>
+                        <div class="panel-actions">
+                            <div class="chip-group" id="periodFilters" role="tablist" aria-label="Período">
+                                <button type="button" class="chip" data-period="today">Hoje</button>
+                                <button type="button" class="chip is-active" data-period="7d">7 dias</button>
+                                <button type="button" class="chip" data-period="week">Semana</button>
+                                <button type="button" class="chip" data-period="month">Mês</button>
+                                <button type="button" class="chip" data-period="year">Ano</button>
+                            </div>
+                            <div class="chip-group chip-group--type" id="typeFilters" role="tablist" aria-label="Tipo de gráfico">
+                                <button type="button" class="chip-icon is-active" data-chart-type="bar" title="Barras" aria-label="Barras">
+                                    <svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
+                                </button>
+                                <button type="button" class="chip-icon" data-chart-type="line" title="Linhas" aria-label="Linhas">
+                                    <svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 4 7-9"/></svg>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="chart"><canvas id="salesChart" aria-label="Vendas no período"></canvas></div>
                 </article>
                 <article class="panel">
-                    <h2>Repor estoque</h2>
-                              <ul class="stock" id="stockList"></ul>
+                    <div class="panel-head">
+                        <h2>Repor estoque</h2>
+                        <a class="panel-link" href="#produtos" data-view="produtos">Ver estoque <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+                    </div>
+                    <ul class="stock" id="stockList"></ul>
         </article>
       </div>
       <div class="grid">
         <article class="panel">
-          <h2>Últimos pedidos</h2>
-          <ul class="list" id="ordersList"></ul>
+          <div class="panel-head">
+            <h2>Últimos pedidos</h2>
+            <a class="panel-link" href="#pedidos" data-view="pedidos">Ver todos <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+          </div>
+          <ul class="list list--orders" id="ordersList"></ul>
         </article>
         <article class="panel">
-          <h2>Mais vendidos no mês</h2>
-          <ul class="list" id="topList"></ul>
+          <div class="panel-head">
+            <h2>Mais vendidos no mês</h2>
+          </div>
+          <ul class="list list--top" id="topList"></ul>
+        </article>
+      </div>
+      <div class="grid grid--thirds">
+        <article class="panel panel--donut">
+          <h2>Participação por produto</h2>
+          <div class="donut-wrap">
+            <canvas id="topDonut" aria-label="Participação dos produtos mais vendidos"></canvas>
+          </div>
+        </article>
+        <article class="panel panel--goal">
+          <h2>Meta do mês</h2>
+          <div class="goal-ring" id="goalRing">
+            <svg viewBox="0 0 120 120">
+              <circle class="goal-ring__bg" cx="60" cy="60" r="52"/>
+              <circle class="goal-ring__fg" id="goalRingFg" cx="60" cy="60" r="52"/>
+            </svg>
+            <div class="goal-ring__label">
+              <strong id="goalPercent">—</strong>
+              <span>da meta</span>
+            </div>
+          </div>
+          <p class="goal-text" id="goalText"></p>
         </article>
       </div>
         </section>
