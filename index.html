@@ -17,7 +17,7 @@
 </head>
 <body>
 
-<!-- BARRA DO TOPO (dourada): promoções em slide + botão do cupom -->
+<!-- BARRA DO TOPO (roxa): promoções em slide + botão do cupom -->
 <div class="coupon-bar" aria-label="Promoções e cupom de boas-vindas">
   <div class="promo-bar" id="promoBar">
     <div class="promo-track" id="promoTrack">
@@ -93,12 +93,12 @@
 <section class="hero" id="hero">
   <div class="hero-slider" id="heroSlider">
     <div class="hero-slide">
-      <img src="assets/banners/banner-home-01.PNG" alt="Loja Amo Cosméticos" class="hero-slide-img" loading="eager">
-    </div>
-    <div class="hero-slide">
-      <img src="assets/banners/banner-home-02.jpg" alt="Amo Cosméticos — modelo com produtos" class="hero-slide-img" loading="lazy">
+      <img src="assets/banners/banner-home-01.PNG" alt="Óleo Extraordinário New Hair: nutre e restaura. Compre agora." class="hero-slide-img" loading="eager">
     </div>
   </div>
+
+  <!-- Hotspot clicável SOMENTE sobre o botão "Compre agora" do banner → óleos no catálogo -->
+  <a class="hero-cta" href="/catalogo.html?linha=capilar&amp;cat=%C3%93leos" aria-label="Compre agora os óleos New Hair no catálogo"></a>
 
   <!-- Dots de navegação -->
   <div class="hero-dots" id="heroDots"></div>
@@ -209,8 +209,8 @@
       </button>
 
       <div class="hair-media">
-        <!-- ►► FOTO: troque o arquivo em assets/modelos/cabelo-liso.webp ◄◄ -->
-        <img src="assets/modelos/cabelo-liso.webp" alt="Modelo com cabelo liso, longo e brilhante" class="hair-img" loading="lazy" width="800" height="1000">
+        <!-- ►► FOTO: troque o arquivo em assets/modelos/cabelo-quimicamente-tratado.webp ◄◄ -->
+        <img src="assets/modelos/cabelo-quimicamente-tratado.webp" alt="Modelo com cabelo longo, com coloração e mechas" class="hair-img" loading="lazy" width="800" height="1000">
       </div>
 
       <div class="hair-body" id="hair-liso-body" role="region" aria-labelledby="hair-liso-btn">
@@ -257,8 +257,8 @@
       </button>
 
       <div class="hair-media">
-        <!-- ►► FOTO: troque o arquivo em assets/modelos/cabelo-quimicamente-tratado.webp ◄◄ -->
-        <img src="assets/modelos/cabelo-quimicamente-tratado.webp" alt="Modelo com cabelo longo, com coloração e mechas" class="hair-img" loading="lazy" width="800" height="1000">
+        <!-- ►► FOTO: troque o arquivo em assets/modelos/cabelo-liso.webp ◄◄ -->
+        <img src="assets/modelos/cabelo-liso.webp" alt="Modelo com cabelo liso, longo e brilhante" class="hair-img" loading="lazy" width="800" height="1000">
       </div>
 
       <div class="hair-body" id="hair-quimicamente-tratado-body" role="region" aria-labelledby="hair-quimicamente-tratado-btn">
@@ -1159,35 +1159,6 @@
 
   </div>
 </footer>
-
-<!-- ASSISTENTE VIRTUAL (canto inferior direito) -->
-<aside class="chatbot" id="chatbot" aria-label="Assistente virtual">
-
-  <!-- Estado aberto: assistente em pé com balão -->
-  <div class="chatbot-full" id="chatbotFull">
-    <div class="chatbot-bubble">
-      <button class="chatbot-close" id="chatbotClose" type="button" aria-label="Fechar">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-      <span>Veja as ofertas da semana! 🎉</span>
-      <a href="#produtos" class="chatbot-bubble-btn">Ver ofertas →</a>
-    </div>
-    <img src="assets/chatbot/assistente-full.png" alt="Assistente Amo Cosméticos apresentando ofertas" class="chatbot-full-img" loading="lazy" decoding="async" draggable="false">
-  </div>
-  
-  <!-- Teste -->
-  <!-- Estado minimizado: peek colado no fundo -->
-  <div class="chatbot-peek chatbot-hidden" id="chatbotPeek">
-    <div class="chatbot-peek-bubble">
-      <button class="chatbot-peek-close" id="chatbotPeekClose" type="button" aria-label="Fechar">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
-      </button>
-      Já viu as promoções desse mês? 👀
-    </div>
-    <img src="assets/chatbot/assistente-peek.png" alt="Assistente Amo Cosméticos" class="chatbot-peek-img" loading="lazy" decoding="async" draggable="false">
-  </div>
-
-</aside>
 
 <script src="/js/api.js"></script>
 <script src="/js/auth.js"></script>

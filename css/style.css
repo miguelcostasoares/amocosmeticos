@@ -53,7 +53,7 @@
   /* Surface */
   --white: #ffffff;
 
-  /* altura da barra dourada do topo */
+  /* altura da barra do topo */
   --topbar-h: 46px;
   /* espaço ocupado pelo menu flutuante (margem + altura + respiro) */
   --nav-space: 126px;
@@ -63,8 +63,8 @@
   --sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* ►►► LOGO — troque o arquivo aqui para mudar a logo da navbar ◄◄◄ */
-  --logo-src: url('/assets/logos/logo-amo-principal.png');
-  --logo-color: var(--plum);   /* cor em    que a logo é exibida */
+  --logo-src: url('/assets/logos/logo-amo-roxa.png');
+  --logo-color: var(--lilas);  /* logo exibida na cor roxa da marca */
 }
 
 html {
@@ -84,7 +84,7 @@ body {
    ══════════════════════════════════════════════ */
 .nav {
   position: fixed;
-  top: calc(var(--topbar-h) + 22px); /* barra dourada + margem */
+  top: calc(var(--topbar-h) + 22px); /* barra do topo + margem */
   left: 50%;
   transform: translateX(-50%);
   z-index: 1000;
@@ -108,7 +108,7 @@ body {
 
 /* estado "rolou um pouco": navbar encolhe e ganha mais contraste */
 .nav.scrolled {
-  top: calc(var(--topbar-h) + 12px); /* barra dourada + margem scrolled */
+  top: calc(var(--topbar-h) + 12px); /* barra do topo + margem scrolled */
   padding: 7px 26px;
   background: rgba(255, 255, 255, 0.90);
   box-shadow: 0 10px 44px rgba(45, 33, 48, 0.12);
@@ -539,7 +539,7 @@ body {
 .hero {
   position: relative;
   width: 100%;
-  /* começa abaixo da barra dourada e do menu, para nada cobrir o banner */
+  /* começa abaixo da barra do topo e do menu, para nada cobrir o banner */
   margin-top: calc(var(--topbar-h) + var(--nav-space));
   /* proporção exata dos banners: a imagem aparece sempre inteira */
   aspect-ratio: 1920 / 560;
@@ -605,6 +605,52 @@ body {
   display: block;
 }
 
+/* Hotspot do CTA "Compre agora" → óleos no catálogo.
+   Fica posicionado exatamente sobre o botão embutido no banner
+   (banner-home-01, 1920×560). As porcentagens acompanham o recorte
+   do object-fit: cover em cada breakpoint. */
+.hero-cta {
+  position: absolute;
+  /* desktop: a hero tem a mesma proporção do banner, que aparece inteiro.
+     Valores medidos sobre o botão renderizado (banner-home-01). */
+  left: 19%;
+  top: 68%;
+  width: 15.5%;
+  height: 10.5%;
+  border-radius: var(--raio-sm, 6px);
+  cursor: pointer;
+  z-index: 6;
+  transition: background 0.25s ease;
+}
+.hero-cta:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+.hero-cta:focus-visible {
+  outline: 3px solid var(--white);
+  outline-offset: 2px;
+}
+
+/* Tablet: a hero vira 2/1 e o banner é recortado nas laterais (centro),
+   deixando o botão no centro-esquerda da área visível. */
+@media (max-width: 960px) {
+  .hero-cta {
+    left: 32.8%;
+    width: 24.5%;
+  }
+}
+
+/* Celular: a hero vira 4/3; alinhamos o banner à esquerda para manter o
+   título e o botão visíveis, e reposicionamos o hotspot sobre o botão. */
+@media (max-width: 560px) {
+  .hero-slide-img {
+    object-position: left center;
+  }
+  .hero-cta {
+    left: 49.5%;
+    width: 37%;
+  }
+}
+
 /* Placeholder gradient slides */
 .hero-slide-placeholder {
   width: 100%;
@@ -660,234 +706,8 @@ body {
 }
 
 /* ══════════════════════════════════════════════
-   ASSISTENTE VIRTUAL (chatbot visual)
+   ASSISTENTE VIRTUAL (chatbot) — removido do site
    ══════════════════════════════════════════════ */
-.chatbot {
-  position: fixed;
-  right: 20px;
-  bottom: 0;
-  z-index: 900;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-}
-
-/* ── Estado aberto (em pé) ── */
-.chatbot-full {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  animation: chatbot-enter 0.5s cubic-bezier(.2,.8,.2,1) both;
-  animation-delay: 1.5s;
-}
-
-@keyframes chatbot-enter {
-  from { opacity: 0; transform: translateY(40px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.chatbot-full-img {
-  width: 180px;
-  height: auto;
-  display: block;
-  filter: drop-shadow(0 4px 16px rgba(45, 33, 48, 0.18));
-}
-
-/* balão de fala */
-.chatbot-bubble {
-  position: relative;
-  background: var(--white);
-  border: 1px solid var(--lilas-light);
-  border-radius: 20px 20px 6px 20px;
-  padding: 16px 20px 16px 20px;
-  margin-bottom: 10px;
-  box-shadow: 0 8px 32px rgba(45, 33, 48, 0.14);
-  max-width: 230px;
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-/* botão fechar dentro do balão */
-.chatbot-close {
-  position: absolute;
-  top: -10px;
-  right: -10px;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: 2px solid var(--white);
-  background: var(--lilas);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  z-index: 2;
-  transition: background 0.2s, transform 0.2s;
-  box-shadow: 0 2px 8px rgba(45, 33, 48, 0.2);
-}
-
-.chatbot-close svg {
-  width: 12px;
-  height: 12px;
-}
-
-.chatbot-close:hover {
-  background: var(--lilas-deep);
-  transform: scale(1.1);
-}
-
-.chatbot-bubble span {
-  font-family: var(--sans);
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink);
-  line-height: 1.4;
-}
-
-.chatbot-bubble-btn {
-  display: inline-block;
-  font-family: var(--sans);
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--white);
-  background: var(--lilas);
-  padding: 8px 18px;
-  border-radius: 24px;
-  text-decoration: none;
-  transition: background 0.2s, transform 0.2s;
-}
-
-.chatbot-bubble-btn:hover {
-  background: var(--lilas-deep);
-  transform: translateY(-1px);
-}
-
-/* setinha do balão */
-.chatbot-bubble::after {
-  content: "";
-  position: absolute;
-  bottom: -8px;
-  right: 24px;
-  width: 0;
-  height: 0;
-  border-left: 8px solid transparent;
-  border-right: 8px solid transparent;
-  border-top: 8px solid var(--white);
-}
-
-/* ── Classe genérica para esconder elementos do chatbot ── */
-.chatbot-hidden {
-  display: none !important;
-}
-
-/* ── Estado minimizado (peek) ── */
-
-.chatbot-peek {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  cursor: pointer;
-  animation: chatbot-peek-enter 0.4s cubic-bezier(.2,.8,.2,1) both;
-}
-
-@keyframes chatbot-peek-enter {
-  from { opacity: 0; transform: translateY(40px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-.chatbot-peek-img {
-  width: 150px;
-  height: auto;
-  display: block;
-  filter: drop-shadow(0 4px 14px rgba(45, 33, 48, 0.18));
-  transition: transform 0.3s cubic-bezier(.2,.8,.2,1);
-  margin-bottom: -14px; /* afunda levemente a base para colar no fundo da tela */
-}
-
-.chatbot-peek:hover .chatbot-peek-img {
-  transform: translateY(-8px);
-}
-
-.chatbot-peek-bubble {
-  position: relative;
-  background: var(--white);
-  border: 1px solid var(--lilas-light);
-  border-radius: 16px 16px 4px 16px;
-  padding: 12px 18px;
-  padding-right: 28px; /* espaço para o botão fechar */
-  margin-bottom: 8px;
-  box-shadow: 0 6px 20px rgba(45, 33, 48, 0.12);
-  font-family: var(--sans);
-  font-size: 14px;
-  font-weight: 500;
-  color: var(--ink);
-  max-width: 220px;
-  text-align: center;
-  line-height: 1.4;
-  animation: chatbot-bubble-bounce 2s ease-in-out infinite;
-}
-
-/* setinha do balão peek */
-.chatbot-peek-bubble::after {
-  content: "";
-  position: absolute;
-  bottom: -7px;
-  right: 20px;
-  width: 0;
-  height: 0;
-  border-left: 7px solid transparent;
-  border-right: 7px solid transparent;
-  border-top: 7px solid var(--white);
-}
-
-/* botão fechar do peek */
-.chatbot-peek-close {
-  position: absolute;
-  top: -8px;
-  right: -8px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  border: 2px solid var(--white);
-  background: var(--lilas);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  z-index: 2;
-  transition: background 0.2s, transform 0.2s;
-  box-shadow: 0 2px 6px rgba(45, 33, 48, 0.2);
-}
-
-.chatbot-peek-close svg {
-  width: 10px;
-  height: 10px;
-}
-
-.chatbot-peek-close:hover {
-  background: var(--lilas-deep);
-  transform: scale(1.15);
-}
-
-@keyframes chatbot-bubble-bounce {
-  0%, 100% { transform: translateY(0); }
-  50%      { transform: translateY(-4px); }
-}
-
-/* ── Responsivo ── */
-@media (max-width: 560px) {
-  .chatbot { right: 12px; }
-  .chatbot-full-img { width: 140px; }
-  .chatbot-bubble { max-width: 180px; padding: 12px 14px; }
-  .chatbot-bubble span { font-size: 13px; }
-  .chatbot-peek-img { width: 110px; margin-bottom: -10px; }
-  .chatbot-peek-bubble { font-size: 12px; max-width: 180px; }
-}
 
 /* ══════════════════════════════════════════════
    DECK DE CARDS — desativado (HTML removido)
@@ -1248,7 +1068,7 @@ body {
 /* ══════════════════════════════════════════════
    TRUST STRIP — marquee
    ══════════════════════════════════════════════ */
-/* ── Barra de cupom (topo, tom dourado — acima das promoções) ── */
+/* ── Barra de cupom (topo, tom roxo — acima das promoções) ── */
 .coupon-bar {
   position: fixed;
   top: 0;
@@ -1256,7 +1076,8 @@ body {
   right: 0;
   z-index: 1002;
   height: var(--topbar-h);
-  background: linear-gradient(90deg, var(--gold-deep), var(--gold) 50%, var(--gold-light));
+  /* Barra do topo na cor da marca (roxo/lilás) */
+  background: linear-gradient(90deg, var(--lilas-deep), var(--lilas) 50%, var(--lilas-light));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1340,7 +1161,7 @@ body {
   .promo-ico { display: none; }
 }
 
-/* ── Slide de promoções (dentro da barra dourada, animação vertical) ── */
+/* ── Slide de promoções (dentro da barra roxa, animação vertical) ── */
 .promo-bar {
   position: relative;
   height: 36px;
@@ -5180,7 +5001,7 @@ body {
 
 @media (max-width: 560px) {
   .nav {
-    top: calc(var(--topbar-h) + 8px); /* barra dourada + margem */
+    top: calc(var(--topbar-h) + 8px); /* barra do topo + margem */
     width: calc(100% - 24px);
     padding: 12px 16px;
     border-radius: 26px;
@@ -5655,14 +5476,5 @@ body {
 @media (max-width: 560px) {
   .hero {
     aspect-ratio: 4 / 3;   /* celular: banner com presença de verdade */
-  }
-}
-
-/* ── 3. ASSISTENTE VIRTUAL (chatbot): oculto no mobile ──
-   No celular/tablet o balão flutuante atrapalha mais do que ajuda,
-   então o removemos da tela. No desktop segue normal. */
-@media (max-width: 960px) {
-  .chatbot {
-    display: none !important;
   }
 }
