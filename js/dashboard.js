@@ -42,19 +42,6 @@
         Object.entries(values).forEach(([key, value]) => {
             $('[data-kpi="' + key + '"]').textContent = value;
         });
-        renderGoal(data);
-    }
-
-    /* Meta do mês: usa month_goal se existir no backend, senão estima uma meta de referência */
-    function renderGoal(data) {
-        const ring = $('#goalRingFg');
-        if (!ring) return;
-        const goal = data.month_goal || Math.round(data.month_revenue / 0.75 / 100) * 100;
-        const pct = Math.min(100, Math.round((data.month_revenue / goal) * 100));
-        const circumference = 327; // 2 * PI * 52, arredondado
-        ring.style.strokeDashoffset = String(circumference - (circumference * pct) / 100);
-        $('#goalPercent').textContent = pct + '%';
-        $('#goalText').textContent = money.format(data.month_revenue) + ' de ' + money.format(goal) + ' no mês.';
     }
 
         /* Tooltip externo: cria/atualiza uma div posicionada sobre o canvas */
@@ -79,6 +66,8 @@
         const series = chartState.lastData || [];
         const prev = series[idx - 1];
         const diff = prev && prev.total ? Math.round((value / prev.total - 1) * 100) : null;
+        const avg = series.length ? series.reduce((s, d) => s + d.total, 0) / series.length : 0;
+        const vsAvg = avg ? Math.round((value / avg - 1) * 100) : null;
 
         el.innerHTML =
             '<span class="chart-tooltip__date">' + label + '</span>' +
@@ -86,8 +75,21 @@
                 '<span><span class="chart-tooltip__dot"></span>Vendas</span>' +
                 '<strong>' + money.format(value) + '</strong>' +
             '</div>' +
+            '<div class="chart-tooltip__row">' +
+                '<span><span class="chart-tooltip__dot"></span>Média do período</span>' +
+                '<strong>' + money.format(avg) + '</strong>' +
+            '</div>' +
             (diff !== null
-                ? '<div class="chart-tooltip__foot">' + (diff > 0 ? '+' : '') + diff + '% vs. dia anterior</div>'
+                ? '<div class="chart-tooltip__foot">' +
+                    '<span>vs. dia anterior</span>' +
+                    '<strong class="' + (diff >= 0 ? 'is-up' : 'is-down') + '">' + (diff > 0 ? '+' : '') + diff + '%</strong>' +
+                  '</div>'
+                : '') +
+            (vsAvg !== null
+                ? '<div class="chart-tooltip__foot">' +
+                    '<span>vs. média</span>' +
+                    '<strong class="' + (vsAvg >= 0 ? 'is-up' : 'is-down') + '">' + (vsAvg > 0 ? '+' : '') + vsAvg + '%</strong>' +
+                  '</div>'
                 : '');
 
         const { offsetLeft, offsetTop } = chart.canvas;

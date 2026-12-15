@@ -23,10 +23,12 @@ placeholders de criptografia/token ficam em security.py (módulo à parte).
 """
 
 import os
+import uuid
 from decimal import Decimal
 from typing import Optional, List
 
-from flask import Flask, Blueprint, request, jsonify
+from flask import Flask, Blueprint, request, jsonify, current_app, send_from_directory
+from werkzeug.utils import secure_filename
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from sqlalchemy import select, func, Table, Column, Integer, ForeignKey
@@ -69,6 +71,18 @@ class Config:
     # Paginação padrão da listagem de produtos (mesmo PER_PAGE do catalogo.js)
     DEFAULT_PAGE_SIZE = 12
     MAX_PAGE_SIZE = 60
+
+    # Upload de imagens de produto. UPLOAD_FOLDER é um caminho ABSOLUTO no
+    # disco da VPS; UPLOAD_URL_PREFIX é o prefixo público servido pelo Flask
+    # (ou pelo Nginx, se um dia passar a servir estático na frente do Flask —
+    # nesse caso só aponte UPLOAD_URL_PREFIX para onde o Nginx expõe a pasta).
+    UPLOAD_FOLDER = os.environ.get(
+        "UPLOAD_FOLDER",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "uploads", "products"),
+    )
+    UPLOAD_URL_PREFIX = os.environ.get("UPLOAD_URL_PREFIX", "/static/uploads/products")
+    ALLOWED_UPLOAD_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
+    MAX_CONTENT_LENGTH = 8 * 1024 * 1024  # 8 MB por arquivo
 
     # ►► JWT: configs futuras do token ficam aqui quando implementarmos
     # (ex.: JWT_SECRET_KEY, JWT_ACCESS_TOKEN_EXPIRES). Ver security.py.
@@ -485,8 +499,35 @@ class UserOut(BaseModel):
     role: str
 
 
+class ProductVariantIn(BaseModel):
+    """Uma variante dentro do payload de criação/edição de produto."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    id: Optional[int] = None  # presente = editar variante existente; ausente = criar nova
+    variant_group_label: str = Field(min_length=1, max_length=60)
+    name: str = Field(min_length=1, max_length=80)
+    price: Decimal = Field(ge=0)
+    old_price: Optional[Decimal] = Field(default=None, ge=0)
+    stock_quantity: int = Field(default=0, ge=0)
+    display_order: int = Field(default=0)
+
+
+class ProductSummaryOut(BaseModel):
+    """
+    Agregados para os cards de resumo no topo da tela de Produtos:
+    total cadastrado, ativos, inativos e com estoque baixo.
+    """
+
+    total_products: int
+    active_products: int
+    inactive_products: int
+    low_stock_products: int
+    out_of_stock_products: int
+
+
 class ProductCreateIn(BaseModel):
-    """Payload de entrada para POST /api/products (criação de produto)."""
+    """Payload de entrada para POST/PUT /api/products (criação e edição de produto)."""
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
@@ -502,6 +543,14 @@ class ProductCreateIn(BaseModel):
     content_size: Optional[str] = None
     main_image_url: str = Field(min_length=1, max_length=255)
     stock_quantity: int = Field(default=0, ge=0)
+    is_active: bool = Field(default=True)
+
+    # Novos campos para o CRUD completo do painel admin
+    need_slugs: List[str] = Field(default_factory=list)       # slugs de needs já cadastradas
+    benefits: List[str] = Field(default_factory=list)          # descrições, substituem a lista inteira
+    gallery: List[str] = Field(default_factory=list)           # URLs das imagens extras, substituem a galeria inteira
+    variants: List[ProductVariantIn] = Field(default_factory=list)  # substitui as variantes inteiras
+    combo_item_slugs: List[str] = Field(default_factory=list)  # slugs dos produtos que compõem o combo (se houver)
 
 
 # ══════════════════════════════════════════════════════════════
@@ -583,6 +632,67 @@ def _product_to_card(product: Product) -> ProductCardOut:
         popularity=product.popularity,
         stock_quantity=product.effective_stock,
     )
+
+
+def _sync_product_relations(product: Product, payload: "ProductCreateIn"):
+    """
+    Aplica needs, benefits, galeria, variantes e itens de combo vindos do
+    payload do modal de produto. Usa substituição total de cada coleção
+    (o modal sempre manda a lista completa e atualizada), o que é mais
+    simples e seguro do que tentar fazer diff incremental aqui.
+    """
+    # needs: troca a associação inteira pelas needs recebidas
+    if payload.need_slugs:
+        needs = db.session.scalars(
+            select(Need).where(Need.slug.in_(payload.need_slugs))
+        ).all()
+        found_slugs = {n.slug for n in needs}
+        missing = set(payload.need_slugs) - found_slugs
+        if missing:
+            raise ValueError(f"needs inexistentes: {', '.join(sorted(missing))}")
+        product.needs = needs
+    else:
+        product.needs = []
+
+    # benefits: apaga os antigos e recria na ordem recebida
+    product.benefits = [
+        ProductBenefit(description=desc, display_order=i)
+        for i, desc in enumerate(payload.benefits)
+    ]
+
+    # galeria: mesma lógica de substituição total
+    product.images = [
+        ProductImage(image_url=url, display_order=i)
+        for i, url in enumerate(payload.gallery)
+    ]
+
+    # variantes: substitui todas; variantes com `id` existente são recriadas
+    # com o mesmo preço/estoque informado (não preservamos o id antigo de
+    # propósito — cascade="all, delete-orphan" já cuida da limpeza).
+    product.variants = [
+        ProductVariant(
+            variant_group_label=v.variant_group_label,
+            name=v.name,
+            price=v.price,
+            old_price=v.old_price,
+            stock_quantity=v.stock_quantity,
+            display_order=v.display_order,
+        )
+        for v in payload.variants
+    ]
+
+    # itens de combo: associa pelos slugs informados
+    if payload.combo_item_slugs:
+        items = db.session.scalars(
+            select(Product).where(Product.slug.in_(payload.combo_item_slugs))
+        ).all()
+        found_slugs = {p.slug for p in items}
+        missing = set(payload.combo_item_slugs) - found_slugs
+        if missing:
+            raise ValueError(f"produtos de combo inexistentes: {', '.join(sorted(missing))}")
+        product.combo_items = items
+    else:
+        product.combo_items = []
 
 
 def _product_to_detail(product: Product) -> ProductDetailOut:
@@ -754,7 +864,8 @@ def create_product():
     Criação de produto. Rota de ESCRITA protegida por JWT — exige um
     token válido obtido em /api/auth/login. Valida o payload, confere
     se a categoria existe e se o slug já não está em uso antes de
-    gravar.
+    gravar. Já aplica needs, benefits, galeria, variantes e itens de
+    combo recebidos no mesmo payload (ver _sync_product_relations).
     """
     try:
         payload = ProductCreateIn(**(request.get_json(silent=True) or {}))
@@ -782,11 +893,165 @@ def create_product():
         content_size=payload.content_size,
         main_image_url=payload.main_image_url,
         stock_quantity=payload.stock_quantity,
+        is_active=payload.is_active,
     )
+
+    try:
+        _sync_product_relations(product, payload)
+    except ValueError as exc:
+        return jsonify({"error": "invalid_relations", "details": str(exc)}), 400
+
     db.session.add(product)
     db.session.commit()
 
     return jsonify(_product_to_detail(product).model_dump(mode="json")), 201
+
+
+@catalog_bp.put("/<string:slug>")
+@jwt_required  # ►► JWT: exige Authorization: Bearer <token> válido.
+def update_product(slug: str):
+    """
+    PUT /api/products/<slug>
+
+    Edição completa de um produto existente — usado pelo modal de
+    edição do painel admin. Aceita o mesmo payload de criação; troca
+    o slug só se um novo slug (ainda livre) for enviado.
+    """
+    product = db.session.scalar(select(Product).where(Product.slug == slug))
+    if product is None:
+        return jsonify({"error": "product_not_found"}), 404
+
+    try:
+        payload = ProductCreateIn(**(request.get_json(silent=True) or {}))
+    except Exception as exc:
+        return jsonify({"error": "invalid_payload", "details": str(exc)}), 400
+
+    category = db.session.get(Category, payload.category_id)
+    if category is None:
+        return jsonify({"error": "category_not_found"}), 404
+
+    if payload.slug != product.slug:
+        slug_taken = db.session.scalar(
+            select(Product).where(Product.slug == payload.slug, Product.id != product.id)
+        )
+        if slug_taken is not None:
+            return jsonify({"error": "product_slug_already_exists"}), 409
+        product.slug = payload.slug
+
+    product.name = payload.name
+    product.brand = payload.brand
+    product.category_id = payload.category_id
+    product.price = payload.price
+    product.old_price = payload.old_price
+    product.short_description = payload.short_description
+    product.full_description = payload.full_description
+    product.how_to_use = payload.how_to_use
+    product.content_size = payload.content_size
+    product.main_image_url = payload.main_image_url
+    product.stock_quantity = payload.stock_quantity
+    product.is_active = payload.is_active
+
+    try:
+        _sync_product_relations(product, payload)
+    except ValueError as exc:
+        return jsonify({"error": "invalid_relations", "details": str(exc)}), 400
+
+    db.session.commit()
+
+    return jsonify(_product_to_detail(product).model_dump(mode="json"))
+
+
+@catalog_bp.delete("/<string:slug>")
+@jwt_required  # ►► JWT: exige Authorization: Bearer <token> válido.
+def delete_product(slug: str):
+    """
+    DELETE /api/products/<slug>
+
+    Exclusão definitiva. Se o produto compuser algum combo (é item de
+    outro produto), o banco bloqueia via ON DELETE RESTRICT em
+    product_combo_items — devolvemos 409 nesse caso, em vez de deixar
+    o erro de integridade do banco estourar como 500.
+    """
+    product = db.session.scalar(select(Product).where(Product.slug == slug))
+    if product is None:
+        return jsonify({"error": "product_not_found"}), 404
+
+    is_combo_component = db.session.scalar(
+        select(func.count()).select_from(product_combo_items).where(
+            product_combo_items.c.item_product_id == product.id
+        )
+    )
+    if is_combo_component:
+        return jsonify({"error": "product_is_combo_component"}), 409
+
+    db.session.delete(product)
+    db.session.commit()
+
+    return "", 204
+
+
+@catalog_bp.patch("/<string:slug>/status")
+@jwt_required  # ►► JWT: exige Authorization: Bearer <token> válido.
+def toggle_product_status(slug: str):
+    """
+    PATCH /api/products/<slug>/status
+    Body: { "is_active": true|false }
+
+    Ativa/desativa o produto sem precisar reenviar o payload inteiro
+    de edição — usado pelo toggle rápido na listagem.
+    """
+    product = db.session.scalar(select(Product).where(Product.slug == slug))
+    if product is None:
+        return jsonify({"error": "product_not_found"}), 404
+
+    body = request.get_json(silent=True) or {}
+    if "is_active" not in body or not isinstance(body["is_active"], bool):
+        return jsonify({"error": "invalid_payload", "details": "is_active (bool) é obrigatório"}), 400
+
+    product.is_active = body["is_active"]
+    db.session.commit()
+
+    return jsonify(_product_to_detail(product).model_dump(mode="json"))
+
+
+@catalog_bp.get("/admin/summary")
+@jwt_required  # ►► JWT: dado administrativo, não é público.
+def product_summary():
+    """
+    GET /api/products/admin/summary
+
+    Agregados para os cards de resumo no topo da tela de Produtos do
+    painel. "Estoque baixo" usa o mesmo corte usado no dashboard (≤ 5
+    unidades no estoque efetivo); ajuste LOW_STOCK_THRESHOLD se o
+    critério do negócio for outro.
+    """
+    LOW_STOCK_THRESHOLD = 5
+
+    total = db.session.scalar(select(func.count()).select_from(Product))
+    active = db.session.scalar(
+        select(func.count()).select_from(Product).where(Product.is_active.is_(True))
+    )
+    inactive = total - active
+
+    # effective_stock soma variantes quando existem; como isso é uma @property
+    # em Python (não uma coluna), o filtro de baixo estoque é feito em memória
+    # sobre os produtos ativos — aceitável para o volume atual do catálogo.
+    # ►► Se o catálogo crescer muito, vale materializar o estoque efetivo
+    # numa coluna/trigger para filtrar isso direto no banco.
+    active_products = db.session.scalars(
+        select(Product).where(Product.is_active.is_(True))
+    ).all()
+    low_stock = sum(1 for p in active_products if 0 < p.effective_stock <= LOW_STOCK_THRESHOLD)
+    out_of_stock = sum(1 for p in active_products if p.effective_stock == 0)
+
+    summary = ProductSummaryOut(
+        total_products=total or 0,
+        active_products=active or 0,
+        inactive_products=inactive or 0,
+        low_stock_products=low_stock,
+        out_of_stock_products=out_of_stock,
+    )
+    return jsonify(summary.model_dump(mode="json"))
 
 
 @categories_bp.get("")
@@ -823,6 +1088,64 @@ def list_categories():
 
 lines_bp = Blueprint("lines", __name__)
 needs_bp = Blueprint("needs", __name__)
+uploads_bp = Blueprint("uploads", __name__)
+
+
+def _allowed_upload(filename: str) -> bool:
+    return (
+        "." in filename
+        and filename.rsplit(".", 1)[1].lower() in current_app.config["ALLOWED_UPLOAD_EXTENSIONS"]
+    )
+
+
+@uploads_bp.post("")
+@jwt_required  # ►► JWT: só usuário autenticado sobe arquivo no servidor.
+def upload_product_image():
+    """
+    POST /api/uploads  (multipart/form-data, campo "file")
+
+    Salva a imagem em disco na VPS, dentro de UPLOAD_FOLDER, com um
+    nome gerado (uuid4 + extensão original) para nunca colidir ou
+    permitir path traversal — o nome original do arquivo é só validado
+    quanto à extensão, nunca usado como caminho.
+
+    Devolve { "url": "/static/uploads/products/<nome>.jpg" }, pronto
+    para popular main_image_url ou um item de gallery no payload do
+    produto.
+    """
+    if "file" not in request.files:
+        return jsonify({"error": "no_file_sent"}), 400
+
+    file = request.files["file"]
+    if file.filename == "":
+        return jsonify({"error": "empty_filename"}), 400
+
+    if not _allowed_upload(file.filename):
+        allowed = ", ".join(sorted(current_app.config["ALLOWED_UPLOAD_EXTENSIONS"]))
+        return jsonify({"error": "invalid_file_type", "details": f"extensões aceitas: {allowed}"}), 400
+
+    original_name = secure_filename(file.filename)
+    extension = original_name.rsplit(".", 1)[1].lower()
+    stored_name = f"{uuid.uuid4().hex}.{extension}"
+
+    upload_folder = current_app.config["UPLOAD_FOLDER"]
+    os.makedirs(upload_folder, exist_ok=True)
+    file.save(os.path.join(upload_folder, stored_name))
+
+    public_url = f"{current_app.config['UPLOAD_URL_PREFIX']}/{stored_name}"
+    return jsonify({"url": public_url}), 201
+
+
+@uploads_bp.get("/products/<string:filename>")
+def serve_product_upload(filename: str):
+    """
+    GET /api/uploads/products/<filename>
+
+    Serve o arquivo salvo. Existe só para o Flask dev server/produção
+    simples sem Nginx na frente; se um Nginx passar a servir a pasta
+    /static diretamente, esta rota fica redundante (mas inofensiva).
+    """
+    return send_from_directory(current_app.config["UPLOAD_FOLDER"], secure_filename(filename))
 
 
 @lines_bp.get("")
@@ -910,6 +1233,7 @@ def create_app(config_object: type = Config) -> Flask:
     app.register_blueprint(categories_bp, url_prefix="/api/categories")
     app.register_blueprint(lines_bp, url_prefix="/api/lines")
     app.register_blueprint(needs_bp, url_prefix="/api/needs")
+    app.register_blueprint(uploads_bp, url_prefix="/api/uploads")
 
     @app.get("/api/health")
     def health_check():
@@ -919,6 +1243,11 @@ def create_app(config_object: type = Config) -> Flask:
     @app.errorhandler(404)
     def handle_404(_err):
         return jsonify({"error": "not_found"}), 404
+
+    @app.errorhandler(413)
+    def handle_413(_err):
+        max_mb = config_object.MAX_CONTENT_LENGTH // (1024 * 1024)
+        return jsonify({"error": "file_too_large", "details": f"limite de {max_mb} MB por arquivo"}), 413
 
     @app.errorhandler(500)
     def handle_500(_err):

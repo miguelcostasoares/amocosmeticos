@@ -161,6 +161,8 @@ CREATE TABLE products (
     KEY idx_products_price (price),
     KEY idx_products_popularity (popularity),
     KEY idx_products_active (is_active),
+    KEY idx_products_name (name),
+    KEY idx_products_brand (brand),
 
     CONSTRAINT fk_products_category
         FOREIGN KEY (category_id) REFERENCES categories(id)
@@ -176,6 +178,7 @@ CREATE TABLE product_images (
     product_id    INT UNSIGNED  NOT NULL,
     image_url     VARCHAR(255)  NOT NULL,
     display_order SMALLINT      NOT NULL DEFAULT 0,
+    created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT fk_product_images_product
         FOREIGN KEY (product_id) REFERENCES products(id)

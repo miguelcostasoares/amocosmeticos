@@ -63,7 +63,7 @@
   --sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* ►►► LOGO — troque o arquivo aqui para mudar a logo da navbar ◄◄◄ */
-  --logo-src: url('/assets/logos/logo-amo-roxa.png');
+  --logo-src: url('/assets/logos/logo-amo-roxa.PNG');
   --logo-color: var(--lilas);  /* logo exibida na cor roxa da marca */
 }
 

@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Produtos | Amo Cosméticos</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Lexend:wght@600;700&family=Inter:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/produtos-dashboard.css">
+    <link rel="shortcut icon" href="/favicon/favicon.ico" type="image/x-icon">
+</head>
+
+<body>
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-brand">
+            <img class="sidebar-logo" src="/assets/logos/logo-amo-minimalista.jpeg" alt="Amo Cosméticos">
+        </div>
+        <nav class="menu" aria-label="Menu do painel">
+            <a href="/dashboard.html" title="Dashboard"><svg viewBox="0 0 24 24">
+                    <path d="M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z" />
+                </svg><span>Dashboard</span></a>
+            <a href="/produtos.html" aria-current="page" title="Produtos"><svg viewBox="0 0 24 24">
+                    <path d="M9 3h6v4H9zM7 7h10v14H7z" />
+                </svg><span>Produtos</span></a>
+            <a href="/pedidos.html" title="Pedidos"><svg viewBox="0 0 24 24">
+                    <path d="M5 8h14l-1 13H6zM9 10V6a3 3 0 0 1 6 0v4" />
+                </svg><span>Pedidos</span></a>
+            <a href="/clientes.html" title="Clientes"><svg viewBox="0 0 24 24">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+                </svg><span>Clientes</span></a>
+            <a href="/financeiro.html" title="Financeiro"><svg viewBox="0 0 24 24">
+                    <path d="M3 6h18v12H3z" />
+                    <circle cx="12" cy="12" r="3" />
+                </svg><span>Financeiro</span></a>
+            <a href="/configuracoes.html" title="Configurações"><svg viewBox="0 0 24 24">
+                    <path d="M4 7h16M4 17h16" />
+                    <circle cx="9" cy="7" r="2" />
+                    <circle cx="15" cy="17" r="2" />
+                </svg><span>Configurações</span></a>
+        </nav>
+    </aside>
+    <button class="arrow" id="arrow" type="button" aria-controls="sidebar" aria-label="Recolher ou expandir o menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+    </button>
+    <div class="overlay" id="overlay"></div>
+
+    <main class="main">
+        <header class="topbar">
+            <button class="toggle" id="toggle" type="button" aria-controls="sidebar"
+                aria-label="Abrir ou fechar o menu">☰</button>
+            <h1>Produtos</h1>
+            <button class="btn btn--primary topbar-cta" id="btnNovoProduto" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                Novo produto
+            </button>
+        </header>
+
+        <p class="status" id="status" role="status">Carregando…</p>
+
+        <!-- Cards de resumo -->
+        <dl class="kpis" id="summaryCards">
+            <div class="kpi-card">
+                <span class="kpi-icon kpi-icon--sales" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M9 3h6v4H9zM7 7h10v14H7z" /></svg>
+                </span>
+                <dt>Total de produtos</dt>
+                <dd data-summary="total_products">—</dd>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-icon kpi-icon--revenue" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4" /><circle cx="12" cy="12" r="9" /></svg>
+                </span>
+                <dt>Produtos ativos</dt>
+                <dd data-summary="active_products">—</dd>
+            </div>
+            <div class="kpi-card">
+                <span class="kpi-icon kpi-icon--orders" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M15 9l-6 6M9 9l6 6" /></svg>
+                </span>
+                <dt>Produtos inativos</dt>
+                <dd data-summary="inactive_products">—</dd>
+            </div>
+            <div class="kpi-card kpi-alert">
+                <span class="kpi-icon kpi-icon--alert" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z" /><path d="M12 10v4M12 17h.01" /></svg>
+                </span>
+                <dt>Estoque baixo / esgotado</dt>
+                <dd><span data-summary="low_stock_products">—</span> <small>/ <span
+                            data-summary="out_of_stock_products">—</span> esgotados</small></dd>
+            </div>
+        </dl>
+
+        <!-- Filtros -->
+        <section class="panel panel--filters">
+            <div class="filters-row">
+                <div class="field field--search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7" />
+                        <path d="M21 21l-4.3-4.3" />
+                    </svg>
+                    <input type="search" id="filterSearch" placeholder="Buscar por nome ou marca…"
+                        aria-label="Buscar produtos">
+                </div>
+                <select id="filterLine" aria-label="Filtrar por linha">
+                    <option value="">Todas as linhas</option>
+                </select>
+                <select id="filterCategory" aria-label="Filtrar por categoria">
+                    <option value="">Todas as categorias</option>
+                </select>
+                <select id="filterStatus" aria-label="Filtrar por status">
+                    <option value="">Qualquer status</option>
+                    <option value="active">Ativos</option>
+                    <option value="inactive">Inativos</option>
+                </select>
+                <select id="filterStock" aria-label="Filtrar por estoque">
+                    <option value="">Qualquer estoque</option>
+                    <option value="low">Estoque baixo</option>
+                    <option value="out">Esgotado</option>
+                </select>
+                <button class="btn btn--ghost" id="btnClearFilters" type="button">Limpar</button>
+            </div>
+        </section>
+
+        <!-- Lista de produtos -->
+        <section class="panel panel--table">
+            <div class="table-wrap">
+                <table class="products-table" id="productsTable">
+                    <thead>
+                        <tr>
+                            <th class="col-image" scope="col">Foto</th>
+                            <th scope="col">Produto</th>
+                            <th scope="col">Categoria</th>
+                            <th scope="col">Preço</th>
+                            <th scope="col">Estoque</th>
+                            <th scope="col">Status</th>
+                            <th class="col-actions" scope="col">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="productsTbody">
+                        <!-- preenchido via JS -->
+                    </tbody>
+                </table>
+            </div>
+            <p class="table-empty" id="tableEmpty" hidden>Nenhum produto encontrado com esses filtros.</p>
+            <div class="pagination" id="pagination" aria-label="Paginação de produtos"></div>
+        </section>
+    </main>
+
+    <!-- Modal de criação/edição -->
+    <div class="modal-overlay" id="productModalOverlay" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="productModalTitle">
+            <header class="modal-head">
+                <h2 id="productModalTitle">Novo produto</h2>
+                <button class="icon-btn" id="btnCloseModal" type="button" aria-label="Fechar">
+                    <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+            </header>
+
+            <form id="productForm" class="product-form" novalidate>
+                <input type="hidden" id="fProductId" name="id">
+                <input type="hidden" id="fOriginalSlug" name="original_slug">
+
+                <div class="form-tabs" role="tablist">
+                    <button type="button" class="form-tab is-active" data-tab="geral" role="tab">Geral</button>
+                    <button type="button" class="form-tab" data-tab="imagens" role="tab">Imagens</button>
+                    <button type="button" class="form-tab" data-tab="variantes" role="tab">Variantes</button>
+                    <button type="button" class="form-tab" data-tab="needs" role="tab">Necessidades e
+                        benefícios</button>
+                    <button type="button" class="form-tab" data-tab="combo" role="tab">Combo</button>
+                </div>
+
+                <!-- Aba: Geral -->
+                <div class="form-pane is-active" data-pane="geral">
+                    <div class="form-grid">
+                        <label class="field-block">
+                            <span>Nome *</span>
+                            <input type="text" id="fName" name="name" required maxlength="160">
+                        </label>
+                        <label class="field-block">
+                            <span>Slug *</span>
+                            <input type="text" id="fSlug" name="slug" required maxlength="140"
+                                pattern="[a-z0-9]+(-[a-z0-9]+)*">
+                            <small>Gerado automaticamente a partir do nome — pode editar se quiser.</small>
+                        </label>
+                        <label class="field-block">
+                            <span>Marca *</span>
+                            <input type="text" id="fBrand" name="brand" required maxlength="100">
+                        </label>
+                        <label class="field-block">
+                            <span>Categoria *</span>
+                            <select id="fCategory" name="category_id" required>
+                                <option value="">Selecione…</option>
+                            </select>
+                        </label>
+                        <label class="field-block">
+                            <span>Preço *</span>
+                            <input type="number" id="fPrice" name="price" required min="0" step="0.01">
+                        </label>
+                        <label class="field-block">
+                            <span>Preço antigo (promoção)</span>
+                            <input type="number" id="fOldPrice" name="old_price" min="0" step="0.01">
+                        </label>
+                        <label class="field-block">
+                            <span>Estoque *</span>
+                            <input type="number" id="fStock" name="stock_quantity" required min="0" step="1">
+                        </label>
+                        <label class="field-block">
+                            <span>Tamanho / conteúdo</span>
+                            <input type="text" id="fContentSize" name="content_size" maxlength="120"
+                                placeholder="Ex: 250 ml">
+                        </label>
+                        <label class="field-block field-block--switch">
+                            <span>Produto ativo</span>
+                            <input type="checkbox" id="fIsActive" name="is_active" checked>
+                        </label>
+                    </div>
+                    <label class="field-block">
+                        <span>Descrição curta *</span>
+                        <input type="text" id="fShortDesc" name="short_description" required maxlength="255">
+                    </label>
+                    <label class="field-block">
+                        <span>Descrição completa</span>
+                        <textarea id="fFullDesc" name="full_description" rows="4"></textarea>
+                    </label>
+                    <label class="field-block">
+                        <span>Modo de uso</span>
+                        <textarea id="fHowToUse" name="how_to_use" rows="3"></textarea>
+                    </label>
+                </div>
+
+                <!-- Aba: Imagens -->
+                <div class="form-pane" data-pane="imagens">
+                    <div class="field-block">
+                        <span>Imagem principal *</span>
+                        <div class="dropzone" id="mainImageDropzone" tabindex="0" role="button"
+                            aria-label="Enviar imagem principal, clique ou arraste um arquivo aqui">
+                            <input type="file" id="mainImageInput" accept="image/png,image/jpeg,image/webp,image/gif"
+                                hidden>
+                            <div class="dropzone-empty" id="mainImageEmpty">
+                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                    <path d="M12 16V4M7 9l5-5 5 5" />
+                                    <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+                                </svg>
+                                <p>Arraste uma imagem aqui ou clique para escolher</p>
+                                <small>PNG, JPG, WEBP ou GIF — até 8 MB</small>
+                            </div>
+                            <div class="dropzone-preview" id="mainImagePreview" hidden>
+                                <img id="mainImagePreviewImg" alt="Pré-visualização da imagem principal">
+                                <button type="button" class="icon-btn" id="btnRemoveMainImage"
+                                    aria-label="Remover imagem">
+                                    <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                                </button>
+                            </div>
+                        </div>
+                        <input type="hidden" id="fMainImageUrl" name="main_image_url" required>
+                        <progress id="mainImageProgress" max="100" value="0" hidden></progress>
+                    </div>
+
+                    <div class="field-block">
+                        <span>Galeria de fotos extras</span>
+                        <div class="dropzone dropzone--gallery" id="galleryDropzone" tabindex="0" role="button"
+                            aria-label="Enviar fotos para a galeria, clique ou arraste arquivos aqui">
+                            <input type="file" id="galleryInput"
+                                accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <path d="M12 16V4M7 9l5-5 5 5" />
+                                <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+                            </svg>
+                            <p>Arraste várias imagens aqui ou clique para escolher</p>
+                        </div>
+                        <ul class="gallery-list" id="galleryList"></ul>
+                    </div>
+                </div>
+
+                <!-- Aba: Variantes -->
+                <div class="form-pane" data-pane="variantes">
+                    <p class="pane-hint">Use variantes quando o produto tiver opções com preço/estoque próprios (ex.:
+                        tamanhos diferentes).</p>
+                    <ul class="variants-list" id="variantsList"></ul>
+                    <button type="button" class="btn btn--ghost btn--add" id="btnAddVariant">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                        Adicionar variante
+                    </button>
+                </div>
+
+                <!-- Aba: Necessidades e benefícios -->
+                <div class="form-pane" data-pane="needs">
+                    <div class="field-block">
+                        <span>Necessidades atendidas</span>
+                        <div class="checkbox-grid" id="needsCheckboxes"></div>
+                    </div>
+                    <div class="field-block">
+                        <span>Benefícios</span>
+                        <ul class="benefits-list" id="benefitsList"></ul>
+                        <button type="button" class="btn btn--ghost btn--add" id="btnAddBenefit">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                            Adicionar benefício
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Aba: Combo -->
+                <div class="form-pane" data-pane="combo">
+                    <p class="pane-hint">Se este produto for um combo, selecione os produtos que o compõem. Deixe
+                        vazio se não for um combo.</p>
+                    <div class="field-block">
+                        <span>Buscar produto para adicionar ao combo</span>
+                        <input type="text" id="comboSearchInput" placeholder="Digite o nome do produto…">
+                        <ul class="combo-suggestions" id="comboSuggestions" hidden></ul>
+                    </div>
+                    <ul class="combo-items-list" id="comboItemsList"></ul>
+                </div>
+
+                <footer class="modal-foot">
+                    <p class="form-error" id="formError" hidden></p>
+                    <div class="modal-foot-actions">
+                        <button type="button" class="btn btn--ghost" id="btnCancelModal">Cancelar</button>
+                        <button type="submit" class="btn btn--primary" id="btnSaveProduct">Salvar produto</button>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+
+    <!-- Confirmação de exclusão -->
+    <div class="modal-overlay" id="confirmDeleteOverlay" hidden>
+        <div class="modal modal--small" role="alertdialog" aria-modal="true" aria-labelledby="confirmDeleteTitle">
+            <header class="modal-head">
+                <h2 id="confirmDeleteTitle">Excluir produto?</h2>
+            </header>
+            <p class="confirm-text" id="confirmDeleteText">Esta ação não pode ser desfeita.</p>
+            <footer class="modal-foot">
+                <div class="modal-foot-actions">
+                    <button type="button" class="btn btn--ghost" id="btnCancelDelete">Cancelar</button>
+                    <button type="button" class="btn btn--danger" id="btnConfirmDelete">Excluir</button>
+                </div>
+            </footer>
+        </div>
+    </div>
+
+    <script src="/js/api.js"></script>
+    <script src="/js/produtos-dashboard.js"></script>
+</body>
+
+</html>

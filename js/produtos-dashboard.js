@@ -1,0 +1,830 @@
+/* AMO COSMÉTICOS — TELA DE PRODUTOS (depende de api.js)
+   Sem dados mockados: tudo passa pelo window.AmoAPI, que fala com o
+   backend Flask real. O token de admin é lido de sessionStorage, do
+   mesmo jeito que o dashboard.js já faz — quando a tela de login
+   existir, basta ela gravar 'amo_admin_token' que tudo aqui já funciona. */
+(function () {
+    'use strict';
+
+    const $ = (sel, ctx) => (ctx || document).querySelector(sel);
+    const $$ = (sel, ctx) => Array.from((ctx || document).querySelectorAll(sel));
+    const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+    const LOW_STOCK_THRESHOLD = 5;
+    const PAGE_SIZE = 12;
+
+    function getToken() {
+        return sessionStorage.getItem('amo_admin_token');
+    }
+
+    /* ── Estado da tela ── */
+    const state = {
+        page: 1,
+        filters: { q: '', line: '', cat: '', status: '', stock: '' },
+        lines: [],
+        categories: [],
+        needs: [],
+        lastListResult: null,
+        searchDebounce: null
+    };
+
+    /* ── Estado do formulário em edição (produto atual do modal) ── */
+    const formState = {
+        editingSlug: null,   // null = criando; string = editando esse slug
+        mainImageUrl: '',
+        gallery: [],          // [{ url }]
+        variants: [],         // [{ id?, variant_group_label, name, price, old_price, stock_quantity, display_order }]
+        benefits: [],         // [string]
+        comboItems: []        // [{ slug, name, main_image_url }]
+    };
+
+    /* ════════════════════ Resumo (cards do topo) ════════════════════ */
+    async function loadSummary() {
+        try {
+            const summary = await window.AmoAPI.getProductSummary(getToken());
+            Object.entries(summary).forEach(([key, value]) => {
+                $$('[data-summary="' + key + '"]').forEach((el) => { el.textContent = value; });
+            });
+        } catch (err) {
+            console.error('Falha ao carregar resumo de produtos', err);
+        }
+    }
+
+    /* ════════════════════ Filtros auxiliares (linhas/categorias/needs) ════════════════════ */
+    async function loadFilterData() {
+        const [lines, categories, needs] = await Promise.all([
+            window.AmoAPI.listLines(),
+            window.AmoAPI.listCategories(),
+            window.AmoAPI.listNeeds()
+        ]);
+        state.lines = lines;
+        state.categories = categories;
+        state.needs = needs;
+
+        const lineSelect = $('#filterLine');
+        lines.forEach((line) => {
+            const opt = document.createElement('option');
+            opt.value = line.slug;
+            opt.textContent = line.name;
+            lineSelect.append(opt);
+        });
+
+        renderCategoryFilterOptions();
+        renderCategorySelectInForm();
+        renderNeedsCheckboxes();
+    }
+
+    function renderCategoryFilterOptions(lineSlug) {
+        const select = $('#filterCategory');
+        select.innerHTML = '<option value="">Todas as categorias</option>';
+        state.categories
+            .filter((c) => !lineSlug || c.line_slug === lineSlug)
+            .forEach((c) => {
+                const opt = document.createElement('option');
+                opt.value = c.slug;
+                opt.textContent = c.name;
+                select.append(opt);
+            });
+    }
+
+    function renderCategorySelectInForm() {
+        const select = $('#fCategory');
+        select.innerHTML = '<option value="">Selecione…</option>';
+        state.categories.forEach((c) => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = c.line_name + ' — ' + c.name;
+            select.append(opt);
+        });
+    }
+
+    function renderNeedsCheckboxes() {
+        const wrap = $('#needsCheckboxes');
+        wrap.innerHTML = '';
+        state.needs.forEach((need) => {
+            const label = document.createElement('label');
+            label.className = 'checkbox-chip';
+            label.innerHTML =
+                '<input type="checkbox" value="' + need.slug + '"> ' + need.name;
+            wrap.append(label);
+        });
+    }
+
+    /* ════════════════════ Listagem / tabela ════════════════════ */
+    function buildListParams() {
+        return {
+            q: state.filters.q || undefined,
+            line: state.filters.line || undefined,
+            cat: state.filters.cat || undefined,
+            page: state.page,
+            page_size: PAGE_SIZE,
+            sort: 'name'
+        };
+    }
+
+    /* sale_only e price_max não cobrem status/estoque — esses dois filtros
+       são aplicados no cliente sobre a página recebida, já que o backend
+       hoje não expõe ?status= nem ?stock=. Fica documentado aqui para,
+       se o volume crescer, migrarmos esse filtro para query params novos
+       no backend (ver app.py: ProductListQuery). */
+    function applyClientSideFilters(items) {
+        return items.filter((p) => {
+            if (state.filters.status === 'active' && !p.is_active) return false;
+            if (state.filters.status === 'inactive' && p.is_active) return false;
+            if (state.filters.stock === 'low' && !(p.stock_quantity > 0 && p.stock_quantity <= LOW_STOCK_THRESHOLD)) return false;
+            if (state.filters.stock === 'out' && p.stock_quantity !== 0) return false;
+            return true;
+        });
+    }
+
+    async function loadProducts() {
+        const status = $('#status');
+        status.hidden = false;
+        status.textContent = 'Carregando…';
+        try {
+            const result = await window.AmoAPI.listProducts(buildListParams());
+            state.lastListResult = result;
+            const filtered = applyClientSideFilters(result.items || []);
+            renderTable(filtered);
+            renderPagination(result.pagination);
+            status.hidden = true;
+        } catch (err) {
+            console.error(err);
+            status.hidden = false;
+            status.textContent = err.status === 401
+                ? 'Sua sessão expirou. Entre novamente.'
+                : 'Não foi possível carregar os produtos. Recarregue a página.';
+        }
+    }
+
+    function renderTable(items) {
+        const tbody = $('#productsTbody');
+        const empty = $('#tableEmpty');
+        tbody.innerHTML = '';
+
+        if (!items.length) {
+            empty.hidden = false;
+            return;
+        }
+        empty.hidden = true;
+
+        items.forEach((p) => {
+            const tr = document.createElement('tr');
+
+            const stockClass = p.stock_quantity === 0 ? 'is-out' : (p.stock_quantity <= LOW_STOCK_THRESHOLD ? 'is-low' : '');
+            const stockLabel = p.stock_quantity === 0 ? 'Esgotado' : p.stock_quantity + ' un.';
+
+            tr.innerHTML =
+                '<td class="col-image"><img class="product-thumb" src="' + escapeAttr(p.main_image_url) + '" alt="' + escapeAttr(p.name) + '"></td>' +
+                '<td class="product-name-cell"><strong>' + escapeHtml(p.name) + '</strong><small>' + escapeHtml(p.brand) + '</small></td>' +
+                '<td>' + escapeHtml(p.category) + '</td>' +
+                '<td class="price-cell">' + money.format(p.price) +
+                    (p.old_price ? '<s>' + money.format(p.old_price) + '</s>' : '') + '</td>' +
+                '<td class="stock-cell ' + stockClass + '">' + stockLabel + '</td>' +
+                '<td></td>' +
+                '<td class="row-actions-table"></td>';
+
+            const statusCell = tr.children[5];
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = 'status-pill ' + (p.is_active ? 'status-pill--active' : 'status-pill--inactive');
+            pill.textContent = p.is_active ? 'Ativo' : 'Inativo';
+            pill.addEventListener('click', () => toggleStatus(p));
+            statusCell.append(pill);
+
+            const actionsCell = tr.children[6];
+            const editBtn = iconButton('Editar produto', '<path d="M4 20h4L18 10l-4-4L4 16v4z"/><path d="M14 6l4 4"/>');
+            editBtn.addEventListener('click', () => openEditModal(p.slug));
+            const deleteBtn = iconButton('Excluir produto', '<path d="M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M7 7l1 13a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-13"/>');
+            deleteBtn.classList.add('icon-btn--remove');
+            deleteBtn.addEventListener('click', () => openDeleteConfirm(p));
+            actionsCell.append(editBtn, deleteBtn);
+
+            tbody.append(tr);
+        });
+    }
+
+    function iconButton(label, pathsHtml) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'icon-btn';
+        btn.title = label;
+        btn.setAttribute('aria-label', label);
+        btn.innerHTML = '<svg viewBox="0 0 24 24">' + pathsHtml + '</svg>';
+        return btn;
+    }
+
+    function renderPagination(pagination) {
+        const wrap = $('#pagination');
+        wrap.innerHTML = '';
+        if (!pagination || pagination.total_pages <= 1) return;
+
+        const makeBtn = (label, page, disabled, active) => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.textContent = label;
+            btn.disabled = !!disabled;
+            if (active) btn.classList.add('is-active');
+            btn.addEventListener('click', () => { state.page = page; loadProducts(); });
+            return btn;
+        };
+
+        wrap.append(makeBtn('‹', Math.max(1, pagination.page - 1), pagination.page === 1, false));
+        for (let i = 1; i <= pagination.total_pages; i++) {
+            wrap.append(makeBtn(String(i), i, false, i === pagination.page));
+        }
+        wrap.append(makeBtn('›', Math.min(pagination.total_pages, pagination.page + 1), pagination.page === pagination.total_pages, false));
+    }
+
+    async function toggleStatus(product) {
+        try {
+            await window.AmoAPI.toggleProductStatus(product.slug, !product.is_active, getToken());
+            loadProducts();
+            loadSummary();
+        } catch (err) {
+            console.error(err);
+            alert('Não foi possível alterar o status do produto.');
+        }
+    }
+
+    /* ════════════════════ Exclusão ════════════════════ */
+    let productPendingDelete = null;
+
+    function openDeleteConfirm(product) {
+        productPendingDelete = product;
+        $('#confirmDeleteText').textContent = 'Tem certeza que deseja excluir "' + product.name + '"? Esta ação não pode ser desfeita.';
+        $('#confirmDeleteOverlay').hidden = false;
+    }
+
+    function closeDeleteConfirm() {
+        productPendingDelete = null;
+        $('#confirmDeleteOverlay').hidden = true;
+    }
+
+    async function confirmDelete() {
+        if (!productPendingDelete) return;
+        try {
+            await window.AmoAPI.deleteProduct(productPendingDelete.slug, getToken());
+            closeDeleteConfirm();
+            loadProducts();
+            loadSummary();
+        } catch (err) {
+            console.error(err);
+            if (err.status === 409) {
+                alert('Este produto compõe um combo e não pode ser excluído. Remova-o do combo primeiro.');
+            } else {
+                alert('Não foi possível excluir o produto.');
+            }
+        }
+    }
+
+    /* ════════════════════ Modal: abrir / fechar / abas ════════════════════ */
+    function openCreateModal() {
+        resetForm();
+        $('#productModalTitle').textContent = 'Novo produto';
+        $('#productModalOverlay').hidden = false;
+        switchTab('geral');
+    }
+
+    async function openEditModal(slug) {
+        resetForm();
+        $('#productModalTitle').textContent = 'Editar produto';
+        $('#productModalOverlay').hidden = false;
+        switchTab('geral');
+
+        try {
+            const product = await window.AmoAPI.getProduct(slug);
+            fillFormWithProduct(product);
+        } catch (err) {
+            console.error(err);
+            showFormError('Não foi possível carregar os dados do produto.');
+        }
+    }
+
+    function closeModal() {
+        $('#productModalOverlay').hidden = true;
+    }
+
+    function switchTab(tabName) {
+        $$('.form-tab').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.tab === tabName));
+        $$('.form-pane').forEach((pane) => pane.classList.toggle('is-active', pane.dataset.pane === tabName));
+    }
+
+    function showFormError(message) {
+        const el = $('#formError');
+        el.textContent = message;
+        el.hidden = false;
+    }
+
+    function clearFormError() {
+        $('#formError').hidden = true;
+    }
+
+    /* ════════════════════ Form: reset e preenchimento ════════════════════ */
+    function resetForm() {
+        formState.editingSlug = null;
+        formState.mainImageUrl = '';
+        formState.gallery = [];
+        formState.variants = [];
+        formState.benefits = [];
+        formState.comboItems = [];
+
+        $('#productForm').reset();
+        $('#fProductId').value = '';
+        $('#fOriginalSlug').value = '';
+        $('#fMainImageUrl').value = '';
+        $('#fIsActive').checked = true;
+        clearFormError();
+
+        $('#mainImageEmpty').hidden = false;
+        $('#mainImagePreview').hidden = true;
+        $('#mainImageProgress').hidden = true;
+
+        renderGalleryList();
+        renderVariantsList();
+        renderBenefitsList();
+        renderComboItemsList();
+        $$('#needsCheckboxes input').forEach((cb) => { cb.checked = false; });
+    }
+
+    function fillFormWithProduct(product) {
+        formState.editingSlug = product.slug;
+        $('#fProductId').value = product.id;
+        $('#fOriginalSlug').value = product.slug;
+        $('#fName').value = product.name;
+        $('#fSlug').value = product.slug;
+        $('#fBrand').value = product.brand;
+        $('#fCategory').value = findCategoryId(product.category, product.line) || '';
+        $('#fPrice').value = product.price;
+        $('#fOldPrice').value = product.old_price || '';
+        $('#fStock').value = product.stock_quantity;
+        $('#fContentSize').value = product.content_size || '';
+        $('#fIsActive').checked = true; // a listagem admin só edita produtos achados; ajustado abaixo se vier false
+        $('#fShortDesc').value = product.short_description;
+        $('#fFullDesc').value = product.full_description || '';
+        $('#fHowToUse').value = product.how_to_use || '';
+
+        if (typeof product.is_active === 'boolean') {
+            $('#fIsActive').checked = product.is_active;
+        }
+
+        formState.mainImageUrl = product.main_image_url;
+        setMainImagePreview(product.main_image_url);
+
+        formState.gallery = (product.gallery || []).map((url) => ({ url }));
+        renderGalleryList();
+
+        formState.variants = (product.variants || []).map((v) => ({
+            id: v.id,
+            variant_group_label: v.variant_group_label,
+            name: v.name,
+            price: v.price,
+            old_price: v.old_price,
+            stock_quantity: v.stock_quantity,
+            display_order: 0
+        }));
+        renderVariantsList();
+
+        formState.benefits = (product.benefits || []).slice();
+        renderBenefitsList();
+
+        (product.needs || []).forEach((needSlug) => {
+            const cb = $('#needsCheckboxes input[value="' + needSlug + '"]');
+            if (cb) cb.checked = true;
+        });
+
+        formState.comboItems = (product.items || []).map((i) => ({
+            slug: i.slug, name: i.name, main_image_url: i.main_image_url
+        }));
+        renderComboItemsList();
+    }
+
+    function findCategoryId(categoryName, lineSlug) {
+        const match = state.categories.find((c) => c.name === categoryName && c.line_slug === lineSlug);
+        return match ? match.id : '';
+    }
+
+    /* ════════════════════ Slug automático a partir do nome ════════════════════ */
+    function slugify(text) {
+        return text
+            .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+            .toLowerCase()
+            .trim()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '');
+    }
+
+    /* ════════════════════ Upload (imagem principal e galeria) ════════════════════ */
+    function setMainImagePreview(url) {
+        $('#mainImagePreviewImg').src = url;
+        $('#mainImageEmpty').hidden = true;
+        $('#mainImagePreview').hidden = false;
+        $('#fMainImageUrl').value = url;
+    }
+
+    function clearMainImage() {
+        formState.mainImageUrl = '';
+        $('#fMainImageUrl').value = '';
+        $('#mainImageEmpty').hidden = false;
+        $('#mainImagePreview').hidden = true;
+    }
+
+    async function handleMainImageFile(file) {
+        if (!file) return;
+        const progress = $('#mainImageProgress');
+        progress.hidden = false;
+        progress.value = 30;
+        try {
+            const { url } = await window.AmoAPI.uploadProductImage(file, getToken());
+            progress.value = 100;
+            formState.mainImageUrl = url;
+            setMainImagePreview(url);
+        } catch (err) {
+            console.error(err);
+            showFormError('Falha ao enviar a imagem principal. Tente novamente.');
+        } finally {
+            setTimeout(() => { progress.hidden = true; progress.value = 0; }, 400);
+        }
+    }
+
+    function renderGalleryList() {
+        const list = $('#galleryList');
+        list.innerHTML = '';
+        formState.gallery.forEach((item, index) => {
+            const li = document.createElement('li');
+            li.innerHTML = '<img src="' + escapeAttr(item.url) + '" alt="Foto da galeria">' +
+                '<button type="button" aria-label="Remover foto"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+            li.querySelector('button').addEventListener('click', () => {
+                formState.gallery.splice(index, 1);
+                renderGalleryList();
+            });
+            list.append(li);
+        });
+    }
+
+    async function handleGalleryFiles(fileList) {
+        const files = Array.from(fileList || []);
+        for (const file of files) {
+            try {
+                const { url } = await window.AmoAPI.uploadProductImage(file, getToken());
+                formState.gallery.push({ url });
+            } catch (err) {
+                console.error(err);
+                showFormError('Falha ao enviar uma das imagens da galeria.');
+            }
+        }
+        renderGalleryList();
+    }
+
+    function initDropzone(dropzoneEl, inputEl, onFiles, multiple) {
+        dropzoneEl.addEventListener('click', () => inputEl.click());
+        dropzoneEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inputEl.click(); }
+        });
+        inputEl.addEventListener('change', () => {
+            onFiles(multiple ? inputEl.files : inputEl.files[0]);
+            inputEl.value = '';
+        });
+        ['dragenter', 'dragover'].forEach((evt) => {
+            dropzoneEl.addEventListener(evt, (e) => {
+                e.preventDefault();
+                dropzoneEl.classList.add('is-dragover');
+            });
+        });
+        ['dragleave', 'drop'].forEach((evt) => {
+            dropzoneEl.addEventListener(evt, (e) => {
+                e.preventDefault();
+                dropzoneEl.classList.remove('is-dragover');
+            });
+        });
+        dropzoneEl.addEventListener('drop', (e) => {
+            const files = e.dataTransfer.files;
+            if (!files || !files.length) return;
+            onFiles(multiple ? files : files[0]);
+        });
+    }
+
+    /* ════════════════════ Variantes (lista dinâmica) ════════════════════ */
+    function renderVariantsList() {
+        const list = $('#variantsList');
+        list.innerHTML = '';
+        formState.variants.forEach((variant, index) => {
+            const li = document.createElement('li');
+            li.className = 'variant-row';
+            li.innerHTML =
+                '<input type="text" placeholder="Grupo (ex: Tamanho)" value="' + escapeAttr(variant.variant_group_label || '') + '" data-field="variant_group_label">' +
+                '<input type="text" placeholder="Nome (ex: 120 ml)" value="' + escapeAttr(variant.name || '') + '" data-field="name">' +
+                '<input type="number" placeholder="Preço" min="0" step="0.01" value="' + (variant.price ?? '') + '" data-field="price">' +
+                '<input type="number" placeholder="Preço antigo" min="0" step="0.01" value="' + (variant.old_price ?? '') + '" data-field="old_price">' +
+                '<input type="number" placeholder="Estoque" min="0" step="1" value="' + (variant.stock_quantity ?? 0) + '" data-field="stock_quantity">' +
+                '<button type="button" class="icon-btn icon-btn--remove" aria-label="Remover variante"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+
+            $$('input', li).forEach((input) => {
+                input.addEventListener('input', () => {
+                    const field = input.dataset.field;
+                    const raw = input.value;
+                    formState.variants[index][field] = (field === 'price' || field === 'old_price' || field === 'stock_quantity')
+                        ? (raw === '' ? (field === 'old_price' ? null : 0) : Number(raw))
+                        : raw;
+                });
+            });
+            $('button', li).addEventListener('click', () => {
+                formState.variants.splice(index, 1);
+                renderVariantsList();
+            });
+            list.append(li);
+        });
+    }
+
+    function addVariant() {
+        formState.variants.push({ variant_group_label: '', name: '', price: 0, old_price: null, stock_quantity: 0, display_order: formState.variants.length });
+        renderVariantsList();
+    }
+
+    /* ════════════════════ Benefícios (lista dinâmica) ════════════════════ */
+    function renderBenefitsList() {
+        const list = $('#benefitsList');
+        list.innerHTML = '';
+        formState.benefits.forEach((text, index) => {
+            const li = document.createElement('li');
+            li.className = 'benefit-row';
+            li.innerHTML =
+                '<input type="text" placeholder="Ex: Hidrata profundamente" value="' + escapeAttr(text) + '">' +
+                '<button type="button" class="icon-btn icon-btn--remove" aria-label="Remover benefício"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+            $('input', li).addEventListener('input', (e) => { formState.benefits[index] = e.target.value; });
+            $('button', li).addEventListener('click', () => {
+                formState.benefits.splice(index, 1);
+                renderBenefitsList();
+            });
+            list.append(li);
+        });
+    }
+
+    function addBenefit() {
+        formState.benefits.push('');
+        renderBenefitsList();
+    }
+
+    /* ════════════════════ Combo (busca + lista de itens) ════════════════════ */
+    let comboSearchDebounce = null;
+
+    async function handleComboSearch(term) {
+        clearTimeout(comboSearchDebounce);
+        const suggestions = $('#comboSuggestions');
+        if (!term || term.length < 2) {
+            suggestions.hidden = true;
+            suggestions.innerHTML = '';
+            return;
+        }
+        comboSearchDebounce = setTimeout(async () => {
+            try {
+                const result = await window.AmoAPI.listProducts({ q: term, page_size: 8 });
+                const existingSlugs = new Set(formState.comboItems.map((i) => i.slug));
+                const options = (result.items || []).filter((p) => p.slug !== formState.editingSlug && !existingSlugs.has(p.slug));
+                suggestions.innerHTML = '';
+                if (!options.length) {
+                    suggestions.hidden = true;
+                    return;
+                }
+                options.forEach((p) => {
+                    const li = document.createElement('li');
+                    li.textContent = p.name + ' — ' + p.brand;
+                    li.addEventListener('click', () => {
+                        formState.comboItems.push({ slug: p.slug, name: p.name, main_image_url: p.main_image_url });
+                        renderComboItemsList();
+                        suggestions.hidden = true;
+                        $('#comboSearchInput').value = '';
+                    });
+                    suggestions.append(li);
+                });
+                suggestions.hidden = false;
+            } catch (err) {
+                console.error(err);
+            }
+        }, 300);
+    }
+
+    function renderComboItemsList() {
+        const list = $('#comboItemsList');
+        list.innerHTML = '';
+        formState.comboItems.forEach((item, index) => {
+            const li = document.createElement('li');
+            li.className = 'combo-item-row';
+            li.innerHTML =
+                '<img src="' + escapeAttr(item.main_image_url || '') + '" alt="">' +
+                '<strong>' + escapeHtml(item.name) + '</strong>' +
+                '<button type="button" class="icon-btn icon-btn--remove" aria-label="Remover do combo"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+            $('button', li).addEventListener('click', () => {
+                formState.comboItems.splice(index, 1);
+                renderComboItemsList();
+            });
+            list.append(li);
+        });
+    }
+
+    /* ════════════════════ Submit do formulário ════════════════════ */
+    async function handleSubmit(e) {
+        e.preventDefault();
+        clearFormError();
+
+        if (!formState.mainImageUrl) {
+            showFormError('Envie a imagem principal do produto antes de salvar.');
+            switchTab('imagens');
+            return;
+        }
+
+        const selectedNeeds = $$('#needsCheckboxes input:checked').map((cb) => cb.value);
+
+        const payload = {
+            slug: $('#fSlug').value.trim() || slugify($('#fName').value),
+            name: $('#fName').value.trim(),
+            brand: $('#fBrand').value.trim(),
+            category_id: Number($('#fCategory').value),
+            price: Number($('#fPrice').value),
+            old_price: $('#fOldPrice').value ? Number($('#fOldPrice').value) : null,
+            short_description: $('#fShortDesc').value.trim(),
+            full_description: $('#fFullDesc').value.trim() || null,
+            how_to_use: $('#fHowToUse').value.trim() || null,
+            content_size: $('#fContentSize').value.trim() || null,
+            main_image_url: formState.mainImageUrl,
+            stock_quantity: Number($('#fStock').value),
+            is_active: $('#fIsActive').checked,
+            need_slugs: selectedNeeds,
+            benefits: formState.benefits.filter((b) => b.trim() !== ''),
+            gallery: formState.gallery.map((g) => g.url),
+            variants: formState.variants
+                .filter((v) => v.variant_group_label.trim() && v.name.trim())
+                .map((v) => ({
+                    id: v.id,
+                    variant_group_label: v.variant_group_label.trim(),
+                    name: v.name.trim(),
+                    price: v.price,
+                    old_price: v.old_price,
+                    stock_quantity: v.stock_quantity,
+                    display_order: v.display_order || 0
+                })),
+            combo_item_slugs: formState.comboItems.map((i) => i.slug)
+        };
+
+        if (!payload.category_id) {
+            showFormError('Selecione uma categoria.');
+            switchTab('geral');
+            return;
+        }
+
+        const saveBtn = $('#btnSaveProduct');
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Salvando…';
+
+        try {
+            if (formState.editingSlug) {
+                await window.AmoAPI.updateProduct(formState.editingSlug, payload, getToken());
+            } else {
+                await window.AmoAPI.createProduct(payload, getToken());
+            }
+            closeModal();
+            loadProducts();
+            loadSummary();
+        } catch (err) {
+            console.error(err);
+            const details = err.message || 'Não foi possível salvar o produto.';
+            if (err.status === 409) {
+                showFormError('Já existe um produto com esse slug. Ajuste o slug e tente novamente.');
+            } else if (err.status === 400) {
+                showFormError('Dados inválidos. Confira os campos obrigatórios em cada aba.');
+            } else {
+                showFormError(details);
+            }
+        } finally {
+            saveBtn.disabled = false;
+            saveBtn.textContent = 'Salvar produto';
+        }
+    }
+
+    /* ════════════════════ Helpers de escape (XSS-safe ao montar HTML via string) ════════════════════ */
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str == null ? '' : String(str);
+        return div.innerHTML;
+    }
+    function escapeAttr(str) {
+        return escapeHtml(str).replace(/"/g, '&quot;');
+    }
+
+    /* ════════════════════ Sidebar (igual ao dashboard, duplicado aqui pois
+       produtos.html é página separada e não compartilha runtime com dashboard.js) ════════════════════ */
+    function initSidebar() {
+        const mobile = window.matchMedia('(max-width: 900px)');
+        const body = document.body;
+        const toggle = $('#toggle');
+        const arrow = $('#arrow');
+        const sync = () => {
+            toggle.setAttribute('aria-expanded', String(body.classList.contains('menu-open')));
+            arrow.setAttribute('aria-expanded', String(!body.classList.contains('collapsed')));
+        };
+        const close = () => { body.classList.remove('menu-open'); sync(); };
+
+        try { body.classList.toggle('collapsed', localStorage.getItem('amo_admin_collapsed') === '1'); } catch (e) { }
+
+        toggle.addEventListener('click', () => { body.classList.toggle('menu-open'); sync(); });
+        arrow.addEventListener('click', () => {
+            const collapsed = body.classList.toggle('collapsed');
+            try { localStorage.setItem('amo_admin_collapsed', collapsed ? '1' : '0'); } catch (e) { }
+            sync();
+        });
+        $('#overlay').addEventListener('click', close);
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+        mobile.addEventListener('change', close);
+        sync();
+    }
+
+    /* ════════════════════ Listeners ════════════════════ */
+    function initEvents() {
+        $('#btnNovoProduto').addEventListener('click', openCreateModal);
+        $('#btnCloseModal').addEventListener('click', closeModal);
+        $('#btnCancelModal').addEventListener('click', closeModal);
+        $('#productModalOverlay').addEventListener('click', (e) => { if (e.target.id === 'productModalOverlay') closeModal(); });
+
+        $('#btnCancelDelete').addEventListener('click', closeDeleteConfirm);
+        $('#btnConfirmDelete').addEventListener('click', confirmDelete);
+        $('#confirmDeleteOverlay').addEventListener('click', (e) => { if (e.target.id === 'confirmDeleteOverlay') closeDeleteConfirm(); });
+
+        $$('.form-tab').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+
+        $('#productForm').addEventListener('submit', handleSubmit);
+
+        $('#fName').addEventListener('input', (e) => {
+            if (!formState.editingSlug) $('#fSlug').value = slugify(e.target.value);
+        });
+
+        // Imagem principal
+        initDropzone($('#mainImageDropzone'), $('#mainImageInput'), handleMainImageFile, false);
+        $('#btnRemoveMainImage').addEventListener('click', (e) => { e.stopPropagation(); clearMainImage(); });
+
+        // Galeria
+        initDropzone($('#galleryDropzone'), $('#galleryInput'), handleGalleryFiles, true);
+
+        $('#btnAddVariant').addEventListener('click', addVariant);
+        $('#btnAddBenefit').addEventListener('click', addBenefit);
+
+        $('#comboSearchInput').addEventListener('input', (e) => handleComboSearch(e.target.value.trim()));
+
+        // Filtros
+        $('#filterSearch').addEventListener('input', (e) => {
+            clearTimeout(state.searchDebounce);
+            state.searchDebounce = setTimeout(() => {
+                state.filters.q = e.target.value.trim();
+                state.page = 1;
+                loadProducts();
+            }, 350);
+        });
+        $('#filterLine').addEventListener('change', (e) => {
+            state.filters.line = e.target.value;
+            renderCategoryFilterOptions(e.target.value);
+            state.filters.cat = '';
+            state.page = 1;
+            loadProducts();
+        });
+        $('#filterCategory').addEventListener('change', (e) => {
+            state.filters.cat = e.target.value;
+            state.page = 1;
+            loadProducts();
+        });
+        $('#filterStatus').addEventListener('change', (e) => {
+            state.filters.status = e.target.value;
+            state.page = 1;
+            loadProducts();
+        });
+        $('#filterStock').addEventListener('change', (e) => {
+            state.filters.stock = e.target.value;
+            state.page = 1;
+            loadProducts();
+        });
+        $('#btnClearFilters').addEventListener('click', () => {
+            state.filters = { q: '', line: '', cat: '', status: '', stock: '' };
+            $('#filterSearch').value = '';
+            $('#filterLine').value = '';
+            $('#filterCategory').value = '';
+            $('#filterStatus').value = '';
+            $('#filterStock').value = '';
+            renderCategoryFilterOptions();
+            state.page = 1;
+            loadProducts();
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                if (!$('#productModalOverlay').hidden) closeModal();
+                if (!$('#confirmDeleteOverlay').hidden) closeDeleteConfirm();
+            }
+        });
+    }
+
+    async function init() {
+        initSidebar();
+        initEvents();
+        await loadFilterData();
+        await Promise.all([loadSummary(), loadProducts()]);
+    }
+
+    init();
+})();

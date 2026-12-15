@@ -166,10 +166,11 @@
   } 
 
   /**
-   * POST /api/products  (►► JWT — hoje o backend ainda devolve 501)
-   * Preparado para a futura tela de administração do catálogo.
+   * POST /api/products  (►► JWT)
+   * Cria um produto completo (needs, benefits, galeria, variantes e,
+   * se for o caso, itens de combo vão juntos no mesmo payload).
    * @param {object} payload  dados do produto a criar
-   * @param {string} [token]  token de autenticação (Bearer), quando existir
+   * @param {string} [token]  token de autenticação (Bearer)
    */
   function createProduct(payload, token) {
     const headers = { 'Content-Type': 'application/json' };
@@ -179,6 +180,90 @@
       headers,
       body: JSON.stringify(payload || {})
     });
+  }
+
+  /**
+   * PUT /api/products/<slug>  (►► JWT)
+   * Edição completa do produto — mesmo shape de payload da criação.
+   * @param {string} slug
+   * @param {object} payload
+   * @param {string} [token]
+   */
+  function updateProduct(slug, payload, token) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return request('/products/' + encodeURIComponent(slug), {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  /**
+   * DELETE /api/products/<slug>  (►► JWT)
+   * @param {string} slug
+   * @param {string} [token]
+   */
+  function deleteProduct(slug, token) {
+    const headers = token ? { Authorization: 'Bearer ' + token } : {};
+    return request('/products/' + encodeURIComponent(slug), {
+      method: 'DELETE',
+      headers
+    });
+  }
+
+  /**
+   * PATCH /api/products/<slug>/status  (►► JWT)
+   * Ativa/desativa sem reenviar o produto inteiro.
+   * @param {string} slug
+   * @param {boolean} isActive
+   * @param {string} [token]
+   */
+  function toggleProductStatus(slug, isActive, token) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return request('/products/' + encodeURIComponent(slug) + '/status', {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ is_active: isActive })
+    });
+  }
+
+  /**
+   * GET /api/products/admin/summary  (►► JWT)
+   * Agregados para os cards de resumo da tela de Produtos.
+   * @param {string} [token]
+   */
+  function getProductSummary(token) {
+    const headers = token ? { Authorization: 'Bearer ' + token } : {};
+    return request('/products/admin/summary', { headers });
+  }
+
+  /**
+   * POST /api/uploads  (►► JWT, multipart/form-data)
+   * Sobe um arquivo de imagem e devolve { url }. NÃO usa a função
+   * request() genérica porque o corpo é FormData, não JSON — não dá
+   * pra setar Content-Type manualmente (o browser precisa gerar o
+   * boundary do multipart sozinho).
+   * @param {File} file
+   * @param {string} [token]
+   * @returns {Promise<{url: string}>}
+   */
+  async function uploadProductImage(file, token) {
+    const form = new FormData();
+    form.append('file', file);
+    const headers = token ? { Authorization: 'Bearer ' + token } : {};
+    const res = await fetch(BASE_URL + '/uploads', {
+      method: 'POST',
+      headers,
+      body: form
+    });
+    if (!res.ok) {
+      const err = new Error('Upload falhou com status ' + res.status);
+      err.status = res.status;
+      throw err;
+    }
+    return res.json();
   }
 
   /**
@@ -239,6 +324,11 @@
     listLines,
     listNeeds,
     createProduct,
+    updateProduct,
+    deleteProduct,
+    toggleProductStatus,
+    getProductSummary,
+    uploadProductImage,
     authRegister,
     authLogin,
     health,

@@ -6,10 +6,13 @@
 
 .checkout-page {
   min-height: 70vh;
-  padding: calc(var(--nav-space) + 8px) 20px 72px;
+  /* --co-nav-clear é a borda inferior real da navbar flutuante, medida por
+     js/checkout.js. O fallback cobre o carregamento antes do JS rodar. */
+  padding: calc(var(--co-nav-clear, 170px) + 22px) 20px 72px;
   background:
     radial-gradient(1200px 420px at 50% -120px, var(--lilas-whisper), transparent 70%),
     var(--white);
+  transition: padding-top .35s cubic-bezier(.4, 0, .2, 1);
 }
 .checkout-wrap { max-width: 1120px; margin: 0 auto; }
 
@@ -104,9 +107,31 @@
 .co-addr:hover { border-color: var(--lilas-light); }
 .co-addr.is-selected { border-color: var(--lilas); background: var(--lilas-whisper); }
 .co-addr input { margin-top: 3px; accent-color: var(--lilas); }
-.co-addr-body { display: flex; flex-direction: column; gap: 2px; }
+.co-addr-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .co-addr-body b { font-family: var(--sans); font-size: 14px; color: var(--ink); }
 .co-addr-body span { font-family: var(--sans); font-size: 13px; color: var(--ink-secondary); line-height: 1.5; }
+/* botão de edição rápida do endereço */
+.co-addr-edit {
+  flex-shrink: 0; align-self: center;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 7px 12px; border-radius: 999px;
+  font-family: var(--sans); font-size: 12.5px; font-weight: 600;
+  color: var(--lilas-deep); background: var(--lilas-whisper);
+  border: 1px solid var(--lilas-ghost); cursor: pointer;
+  transition: background .18s, color .18s, border-color .18s;
+}
+.co-addr-edit svg { width: 15px; height: 15px; }
+.co-addr-edit:hover { background: var(--lilas); color: var(--white); border-color: var(--lilas); }
+
+/* título do formulário (modo edição) */
+.co-form-title { font-family: var(--sans); font-size: 13px; font-weight: 700; color: var(--lilas-deep); margin: 0; text-transform: uppercase; letter-spacing: .4px; }
+
+/* status da verificação de CEP */
+.co-cep-status { font-family: var(--sans); font-size: 12.5px; line-height: 1.4; margin: -4px 0 0; padding: 0; }
+.co-cep-status.is-loading { color: var(--ink-muted); }
+.co-cep-status.is-ok { color: var(--green-success); font-weight: 600; }
+.co-cep-status.is-error { color: #9a2f3b; font-weight: 600; }
+.co-cep-status.is-warn { color: var(--gold-deep); font-weight: 600; }
 
 /* ──────────────── frete ──────────────── */
 .co-cep-row { display: flex; gap: 10px; margin-bottom: 8px; }
@@ -117,6 +142,16 @@
 .co-frete:hover { border-color: var(--lilas-light); }
 .co-frete.is-selected { border-color: var(--lilas); background: var(--lilas-whisper); }
 .co-frete input { accent-color: var(--lilas); }
+/* ícone de entrega (caminhão) — neutro, no estilo lilás da marca */
+.co-carrier {
+  flex-shrink: 0;
+  width: 40px; height: 40px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 9px;
+  background: var(--lilas-whisper); color: var(--lilas-deep);
+}
+.co-carrier svg { width: 22px; height: 22px; }
+.co-frete.is-selected .co-carrier { background: var(--lilas); color: var(--white); }
 .co-frete-info { flex: 1; display: flex; flex-direction: column; gap: 1px; }
 .co-frete-info b { font-family: var(--sans); font-size: 14px; color: var(--ink); }
 .co-frete-info span { font-family: var(--sans); font-size: 12.5px; color: var(--ink-muted); }
@@ -129,30 +164,76 @@
 .co-pay-opt:hover { border-color: var(--lilas-light); }
 .co-pay-opt.is-selected { border-color: var(--lilas); background: var(--lilas-whisper); }
 .co-pay-opt input { accent-color: var(--lilas); }
-.co-pay-info { display: flex; flex-direction: column; gap: 1px; }
+/* ícone discreto do meio de pagamento */
+.co-pay-ico {
+  flex-shrink: 0;
+  width: 38px; height: 38px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 10px;
+  background: var(--lilas-whisper);
+  color: var(--ink-secondary);
+  transition: background .18s, color .18s;
+}
+.co-pay-ico svg { width: 20px; height: 20px; }
+.co-pay-opt:hover .co-pay-ico { color: var(--lilas-deep); }
+.co-pay-opt.is-selected .co-pay-ico { background: var(--lilas); color: var(--white); }
+.co-pay-info { flex: 1; display: flex; flex-direction: column; gap: 1px; }
 .co-pay-info b { font-family: var(--sans); font-size: 14px; color: var(--ink); }
 .co-pay-info span { font-family: var(--sans); font-size: 12.5px; color: var(--ink-muted); }
 
 /* ──────────────── resumo (direita) ──────────────── */
-.checkout-aside { position: sticky; top: calc(var(--nav-space) + 8px); }
+.checkout-aside { position: sticky; top: calc(var(--co-nav-clear, 150px) + 14px); }
 .co-summary {
   background: var(--white);
   border: 1px solid var(--lilas-ghost);
   border-radius: 20px;
   box-shadow: var(--sombra-md, 0 4px 20px rgba(45,33,48,.08));
-  padding: 22px;
+  padding: 24px 22px;
 }
-.co-summary-title { font-family: var(--serif); font-size: 20px; font-weight: 600; color: var(--ink); margin: 0 0 14px; }
-.co-summary-rows { display: flex; flex-direction: column; gap: 9px; padding-bottom: 12px; border-bottom: 1px solid var(--lilas-ghost); }
-.co-summary-row { display: flex; justify-content: space-between; font-family: var(--sans); font-size: 14px; color: var(--ink-secondary); }
-.co-summary-row.is-discount span:last-child { color: var(--green-success); font-weight: 600; }
-.co-summary-total { display: flex; justify-content: space-between; align-items: baseline; padding: 14px 0 2px; }
-.co-summary-total span { font-family: var(--sans); font-size: 15px; color: var(--ink); }
-.co-summary-total b { font-family: var(--serif); font-size: 26px; font-weight: 600; color: var(--plum); }
-.co-summary-pix { font-family: var(--sans); font-size: 12.5px; color: var(--green-success); margin: 0 0 6px; }
-.co-summary-meta { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; padding: 14px 0; border-top: 1px solid var(--lilas-ghost); }
-.co-summary-meta span { font-family: var(--sans); font-size: 12.5px; color: var(--ink-secondary); line-height: 1.4; }
-.co-summary-meta b { color: var(--ink); font-weight: 600; }
+.co-summary-title {
+  font-family: var(--serif); font-size: 21px; font-weight: 600; color: var(--ink);
+  margin: 0 0 16px; padding-bottom: 14px; border-bottom: 1px solid var(--lilas-ghost);
+}
+.co-summary-rows { display: flex; flex-direction: column; gap: 11px; }
+.co-summary-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-family: var(--sans); font-size: 14px; }
+.co-summary-row > span:first-child { color: var(--ink-secondary); }
+.co-summary-row > span:last-child { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.co-summary-row .co-free { color: var(--green-success); font-weight: 700; }
+.co-summary-row .co-pending { color: var(--ink-muted); font-weight: 500; font-style: italic; }
+.co-summary-row.is-discount span:last-child { color: var(--green-success); font-weight: 700; }
+
+/* total em destaque */
+.co-summary-total {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  margin-top: 14px; padding-top: 16px; border-top: 1.5px solid var(--lilas-ghost);
+}
+.co-summary-total span { font-family: var(--sans); font-size: 15px; font-weight: 600; color: var(--ink); }
+.co-summary-total b { font-family: var(--serif); font-size: 30px; font-weight: 700; color: var(--plum); line-height: 1; font-variant-numeric: tabular-nums; }
+
+/* linha do Pix destacada num chip suave */
+.co-summary-pix {
+  display: flex; align-items: center; gap: 8px;
+  margin: 12px 0 0; padding: 9px 12px;
+  background: #eaf6ef; border: 1px solid #cfe9db; border-radius: 12px;
+  font-family: var(--sans); font-size: 12.5px; color: #2f6b4e; line-height: 1.3;
+}
+.co-summary-pix b { color: var(--green-success); font-weight: 700; }
+.co-summary-pix em { font-style: normal; font-weight: 600; opacity: .85; }
+.co-pix-dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--green-success); }
+
+/* bloco entrega / pagamento / endereço */
+.co-summary-meta { display: flex; flex-direction: column; gap: 12px; margin: 18px 0; padding: 16px 0; border-top: 1px solid var(--lilas-ghost); }
+.co-meta-row { display: flex; align-items: flex-start; gap: 10px; }
+.co-meta-ico {
+  flex-shrink: 0; width: 30px; height: 30px; margin-top: 1px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 8px; background: var(--lilas-whisper); color: var(--lilas-deep);
+}
+.co-meta-ico svg { width: 17px; height: 17px; }
+.co-meta-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.co-meta-k { font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--ink-muted); }
+.co-meta-v { font-family: var(--sans); font-size: 13.5px; font-weight: 600; color: var(--ink); line-height: 1.35; }
+.co-meta-row.is-pending .co-meta-v { color: var(--ink-muted); font-weight: 500; font-style: italic; }
 .co-confirm {
   width: 100%;
   font-family: var(--sans); font-size: 15.5px; font-weight: 700;
@@ -185,8 +266,147 @@
   .checkout-aside { position: static; }
 }
 @media (max-width: 560px) {
-  .checkout-page { padding: calc(var(--nav-space) - 8px) 14px 56px; }
+  /* mantém a folga da navbar (var medida no JS) e só ajusta laterais/base */
+  .checkout-page { padding-right: 14px; padding-left: 14px; padding-bottom: 56px; }
   .checkout-title { font-size: 28px; }
   .co-row-2 { grid-template-columns: 1fr; }
   .co-step-body { padding: 18px; }
+}
+
+/* ══════════════════════════════════════════════
+   ANIMAÇÃO DE CONFIRMAÇÃO DO PAGAMENTO
+   Overlay roxo que se expande de forma esférica, com a logo, as bolinhas
+   de carregamento e, ao final, o sinal de sucesso. Fecha sozinho.
+   ══════════════════════════════════════════════ */
+.co-pay-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    radial-gradient(circle at 50% 36%, var(--lilas) 0%, var(--lilas-deep) 46%, var(--plum) 100%);
+  /* revelação "esférica": o círculo cresce do centro para fora */
+  clip-path: circle(0% at 50% 50%);
+  visibility: hidden;
+  transition: clip-path .7s cubic-bezier(.65, 0, .35, 1), opacity .5s ease;
+}
+.co-pay-overlay.is-active { visibility: visible; clip-path: circle(150% at 50% 50%); }
+.co-pay-overlay.is-closing { opacity: 0; }
+
+.co-pay-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity .45s ease .22s, transform .55s cubic-bezier(.4, 0, .2, 1) .22s;
+}
+.co-pay-overlay.is-active .co-pay-stage { opacity: 1; transform: none; }
+
+/* logo branca (mesma máscara usada na navbar) */
+.co-pay-logo {
+  display: block;
+  width: 190px;
+  height: 120px;
+  background-color: #fff;
+  -webkit-mask: var(--logo-src) center / contain no-repeat;
+          mask: var(--logo-src) center / contain no-repeat;
+}
+
+/* bolinhas de carregamento */
+.co-pay-dots { display: flex; gap: 11px; height: 12px; }
+.co-pay-dots span {
+  width: 11px; height: 11px; border-radius: 50%;
+  background: rgba(255, 255, 255, .9);
+  animation: coPayDot 1s infinite ease-in-out;
+}
+.co-pay-dots span:nth-child(2) { animation-delay: .16s; }
+.co-pay-dots span:nth-child(3) { animation-delay: .32s; }
+@keyframes coPayDot {
+  0%, 80%, 100% { transform: scale(.55); opacity: .45; }
+  40%           { transform: scale(1);   opacity: 1; }
+}
+
+.co-pay-status {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: .2px;
+  color: rgba(255, 255, 255, .95);
+}
+
+/* sinal de sucesso (aparece só no estado concluído) */
+.co-pay-check {
+  position: absolute;
+  width: 92px; height: 92px;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; transform: scale(.5);
+  transition: opacity .35s ease, transform .5s cubic-bezier(.34, 1.56, .64, 1);
+}
+.co-pay-check svg { width: 92px; height: 92px; }
+.co-pay-check circle {
+  fill: none; stroke: rgba(255, 255, 255, .95); stroke-width: 2.5;
+  stroke-dasharray: 151; stroke-dashoffset: 151;
+}
+.co-pay-check path {
+  fill: none; stroke: #fff; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 44; stroke-dashoffset: 44;
+}
+.co-pay-overlay.is-done .co-pay-dots { opacity: 0; }
+.co-pay-overlay.is-done .co-pay-check { position: static; opacity: 1; transform: scale(1); }
+.co-pay-overlay.is-done .co-pay-check circle { animation: coDraw .5s ease forwards; }
+.co-pay-overlay.is-done .co-pay-check path { animation: coDraw .4s ease .35s forwards; }
+@keyframes coDraw { to { stroke-dashoffset: 0; } }
+
+/* ──────────────── aviso flutuante de pedido finalizado ──────────────── */
+.co-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 26px;
+  z-index: 2100;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 13px 20px;
+  background: var(--ink);
+  color: var(--white);
+  border-radius: 46px;
+  box-shadow: 0 12px 34px rgba(45, 33, 48, .3);
+  transform: translate(-50%, 140%);
+  opacity: 0;
+  transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), opacity .4s;
+  max-width: calc(100% - 32px);
+}
+.co-toast.is-on { transform: translate(-50%, 0); opacity: 1; }
+.co-toast-ico {
+  display: flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; flex-shrink: 0;
+  border-radius: 50%; background: var(--green-success);
+}
+.co-toast-ico svg { width: 15px; height: 15px; stroke: var(--white); }
+.co-toast-text { font-family: var(--sans); font-size: 13.5px; font-weight: 500; }
+.co-toast-text b { font-weight: 700; }
+.co-toast-link {
+  margin-left: 4px;
+  font-family: var(--sans); font-size: 13px; font-weight: 600;
+  color: var(--lilas-light);
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+/* respeita quem prefere menos movimento */
+@media (prefers-reduced-motion: reduce) {
+  .checkout-page { transition: none; }
+  .co-pay-overlay { transition: opacity .3s ease; clip-path: none; }
+  .co-pay-overlay:not(.is-active) { clip-path: circle(0% at 50% 50%); }
+  .co-pay-stage { transition: opacity .3s ease; transform: none; }
+  .co-pay-dots span,
+  .co-pay-check circle,
+  .co-pay-check path { animation-duration: .01ms; }
+  .co-toast { transition: opacity .3s ease; transform: translate(-50%, 0); }
+  .co-toast:not(.is-on) { opacity: 0; visibility: hidden; }
 }
