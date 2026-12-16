@@ -146,6 +146,15 @@ CREATE TABLE products (
     how_to_use           TEXT        NULL,
     content_size         VARCHAR(120) NULL,
 
+    -- Identificação e logística (envio pelos Correios)
+    sku             VARCHAR(60)       NULL,
+    barcode         VARCHAR(20)       NULL,
+    weight_grams    INT UNSIGNED      NULL,             -- peso do produto já embalado, em gramas
+    length_cm       DECIMAL(5,1)      NULL,
+    width_cm        DECIMAL(5,1)      NULL,
+    height_cm       DECIMAL(5,1)      NULL,
+    handling_days   SMALLINT UNSIGNED NOT NULL DEFAULT 1, -- dias úteis para postar
+
     main_image_url  VARCHAR(255)   NOT NULL,
 
     rating          DECIMAL(2,1)   NOT NULL DEFAULT 0.0,
@@ -157,6 +166,7 @@ CREATE TABLE products (
     updated_at      DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     UNIQUE KEY uq_products_slug (slug),
+    UNIQUE KEY uq_products_sku (sku),
     KEY idx_products_category (category_id),
     KEY idx_products_price (price),
     KEY idx_products_popularity (popularity),

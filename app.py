@@ -32,7 +32,7 @@ from werkzeug.utils import secure_filename
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from sqlalchemy import select, func, Table, Column, Integer, ForeignKey
-from pydantic import BaseModel, Field, ConfigDict
+from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 from security import jwt_required, jwt_manager, hash_password, verify_password, current_user_claims
 from flask_jwt_extended import create_access_token
@@ -221,6 +221,15 @@ class Product(db.Model):
     full_description = db.Column(db.Text, nullable=True)
     how_to_use = db.Column(db.Text, nullable=True)
     content_size = db.Column(db.String(120), nullable=True)
+
+    # Identificação e logística (envio pelos Correios)
+    sku = db.Column(db.String(60), nullable=True, unique=True)
+    barcode = db.Column(db.String(20), nullable=True)
+    weight_grams = db.Column(db.Integer, nullable=True)
+    length_cm = db.Column(db.Numeric(5, 1), nullable=True)
+    width_cm = db.Column(db.Numeric(5, 1), nullable=True)
+    height_cm = db.Column(db.Numeric(5, 1), nullable=True)
+    handling_days = db.Column(db.SmallInteger, nullable=False, default=1)
 
     main_image_url = db.Column(db.String(255), nullable=False)
 
@@ -437,6 +446,14 @@ class ProductDetailOut(BaseModel):
     full_description: Optional[str] = None
     how_to_use: Optional[str] = None
     content_size: Optional[str] = None
+    sku: Optional[str] = None
+    barcode: Optional[str] = None
+    weight_grams: Optional[int] = None
+    length_cm: Optional[Decimal] = None
+    width_cm: Optional[Decimal] = None
+    height_cm: Optional[Decimal] = None
+    handling_days: int = 1
+    is_active: bool = True
     main_image_url: str
     gallery: List[str] = Field(default_factory=list)
     benefits: List[str] = Field(default_factory=list)
@@ -545,12 +562,30 @@ class ProductCreateIn(BaseModel):
     stock_quantity: int = Field(default=0, ge=0)
     is_active: bool = Field(default=True)
 
+    # Identificação e logística. Opcionais na API (não quebram produtos antigos);
+    # o formulário do painel é que torna peso e medidas obrigatórios.
+    sku: Optional[str] = Field(default=None, max_length=60)
+    barcode: Optional[str] = Field(default=None, pattern=r"^\d{8,14}$")  # EAN-8 até GTIN-14
+    weight_grams: Optional[int] = Field(default=None, ge=1, le=30000)    # limite PAC/Sedex: 30 kg
+    length_cm: Optional[Decimal] = Field(default=None, gt=0, le=100)
+    width_cm: Optional[Decimal] = Field(default=None, gt=0, le=100)
+    height_cm: Optional[Decimal] = Field(default=None, gt=0, le=100)
+    handling_days: int = Field(default=1, ge=0, le=30)
+
     # Novos campos para o CRUD completo do painel admin
     need_slugs: List[str] = Field(default_factory=list)       # slugs de needs já cadastradas
     benefits: List[str] = Field(default_factory=list)          # descrições, substituem a lista inteira
     gallery: List[str] = Field(default_factory=list)           # URLs das imagens extras, substituem a galeria inteira
     variants: List[ProductVariantIn] = Field(default_factory=list)  # substitui as variantes inteiras
     combo_item_slugs: List[str] = Field(default_factory=list)  # slugs dos produtos que compõem o combo (se houver)
+
+    @model_validator(mode="after")
+    def check_package_size(self):
+        """Correios (PAC/Sedex): a soma de comprimento + largura + altura não passa de 200 cm."""
+        dims = [self.length_cm, self.width_cm, self.height_cm]
+        if all(d is not None for d in dims) and sum(dims) > 200:
+            raise ValueError("a soma de comprimento + largura + altura não pode passar de 200 cm")
+        return self
 
 
 # ══════════════════════════════════════════════════════════════
@@ -711,6 +746,14 @@ def _product_to_detail(product: Product) -> ProductDetailOut:
         full_description=product.full_description,
         how_to_use=product.how_to_use,
         content_size=product.content_size,
+        sku=product.sku,
+        barcode=product.barcode,
+        weight_grams=product.weight_grams,
+        length_cm=product.length_cm,
+        width_cm=product.width_cm,
+        height_cm=product.height_cm,
+        handling_days=product.handling_days,
+        is_active=product.is_active,
         main_image_url=product.main_image_url,
         gallery=[img.image_url for img in product.images],
         benefits=[b.description for b in product.benefits],
@@ -880,6 +923,9 @@ def create_product():
     if exists is not None:
         return jsonify({"error": "product_slug_already_exists"}), 409
 
+    if payload.sku and db.session.scalar(select(Product.id).where(Product.sku == payload.sku)) is not None:
+        return jsonify({"error": "product_sku_already_exists"}), 409
+
     product = Product(
         slug=payload.slug,
         name=payload.name,
@@ -894,6 +940,13 @@ def create_product():
         main_image_url=payload.main_image_url,
         stock_quantity=payload.stock_quantity,
         is_active=payload.is_active,
+        sku=payload.sku,
+        barcode=payload.barcode,
+        weight_grams=payload.weight_grams,
+        length_cm=payload.length_cm,
+        width_cm=payload.width_cm,
+        height_cm=payload.height_cm,
+        handling_days=payload.handling_days,
     )
 
     try:
@@ -938,6 +991,11 @@ def update_product(slug: str):
             return jsonify({"error": "product_slug_already_exists"}), 409
         product.slug = payload.slug
 
+    if payload.sku and db.session.scalar(
+        select(Product.id).where(Product.sku == payload.sku, Product.id != product.id)
+    ) is not None:
+        return jsonify({"error": "product_sku_already_exists"}), 409
+
     product.name = payload.name
     product.brand = payload.brand
     product.category_id = payload.category_id
@@ -950,6 +1008,13 @@ def update_product(slug: str):
     product.main_image_url = payload.main_image_url
     product.stock_quantity = payload.stock_quantity
     product.is_active = payload.is_active
+    product.sku = payload.sku
+    product.barcode = payload.barcode
+    product.weight_grams = payload.weight_grams
+    product.length_cm = payload.length_cm
+    product.width_cm = payload.width_cm
+    product.height_cm = payload.height_cm
+    product.handling_days = payload.handling_days
 
     try:
         _sync_product_relations(product, payload)

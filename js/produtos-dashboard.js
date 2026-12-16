@@ -282,14 +282,14 @@
         resetForm();
         $('#productModalTitle').textContent = 'Novo produto';
         $('#productModalOverlay').hidden = false;
-        switchTab('geral');
+        showStep(1, true);
     }
 
     async function openEditModal(slug) {
         resetForm();
         $('#productModalTitle').textContent = 'Editar produto';
         $('#productModalOverlay').hidden = false;
-        switchTab('geral');
+        showStep(1, true);
 
         try {
             const product = await window.AmoAPI.getProduct(slug);
@@ -304,9 +304,162 @@
         $('#productModalOverlay').hidden = true;
     }
 
-    function switchTab(tabName) {
-        $$('.form-tab').forEach((btn) => btn.classList.toggle('is-active', btn.dataset.tab === tabName));
-        $$('.form-pane').forEach((pane) => pane.classList.toggle('is-active', pane.dataset.pane === tabName));
+    /* ════════════════════ Wizard: etapas do modal ════════════════════ */
+    const STEP_COUNT = 7;
+    const STEP_ANIMATION_MS = 380;
+    const wizard = { current: 1, cleanupTimer: null };
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const ANIMATION_CLASSES = ['is-leaving', 'slide-in-next', 'slide-in-prev', 'slide-out-next', 'slide-out-prev'];
+
+    function paneOf(step) {
+        return $('.form-pane[data-pane="' + step + '"]');
+    }
+
+    function updateWizardUi() {
+        const step = wizard.current;
+        $$('.stepper li').forEach((li) => {
+            const n = Number(li.dataset.step);
+            li.classList.toggle('is-active', n === step);
+            li.classList.toggle('is-done', n < step);
+            const btn = $('.step', li);
+            if (n === step) btn.setAttribute('aria-current', 'step');
+            else btn.removeAttribute('aria-current');
+        });
+        const label = $('.stepper li[data-step="' + step + '"] .step-label').textContent;
+        $('#stepCaption').textContent = 'Etapa ' + step + ' de ' + STEP_COUNT + ' — ' + label;
+        $('#btnPrevStep').hidden = step === 1;
+        $('#btnNextStep').hidden = step === STEP_COUNT;
+        $('#btnSaveProduct').hidden = step !== STEP_COUNT;
+    }
+
+    /* Só troca o painel na tela (não valida). Avançar = painel novo entra pela
+       direita; voltar = entra pela esquerda. `instant` pula a animação (abrir o modal). */
+    function showStep(target, instant) {
+        const from = wizard.current;
+        const fromPane = paneOf(from);
+        const toPane = paneOf(target);
+
+        // encerra qualquer animação anterior que ainda esteja rodando
+        clearTimeout(wizard.cleanupTimer);
+        $$('.form-pane').forEach((p) => p.classList.remove(...ANIMATION_CLASSES));
+
+        const animate = !instant && !reducedMotion.matches && from !== target;
+        const dir = target > from ? 'next' : 'prev';
+
+        $$('.form-pane').forEach((p) => p.classList.toggle('is-active', p === toPane));
+        toPane.scrollTop = 0;
+
+        if (animate) {
+            fromPane.classList.add('is-leaving', 'slide-out-' + dir);
+            toPane.classList.add('slide-in-' + dir);
+            wizard.cleanupTimer = setTimeout(() => {
+                fromPane.classList.remove(...ANIMATION_CLASSES);
+                toPane.classList.remove(...ANIMATION_CLASSES);
+            }, STEP_ANIMATION_MS);
+        }
+
+        wizard.current = target;
+        updateWizardUi();
+    }
+
+    /* Valida os campos da etapa usando as regras do próprio HTML (required, min, max, pattern)
+       e mais algumas regras que o HTML não cobre. */
+    function validateStep(step) {
+        const pane = paneOf(step);
+        const fields = $$('input, select, textarea', pane).filter((f) => f.type !== 'file' && f.type !== 'hidden');
+
+        for (const field of fields) {
+            if (!field.checkValidity()) {
+                const block = field.closest('.field-block');
+                const span = block && block.querySelector('span');
+                const name = (span ? span.textContent : field.placeholder || 'Campo').replace('*', '').trim();
+                return { ok: false, field, message: name + ': ' + field.validationMessage };
+            }
+        }
+
+        if (step === 2) {
+            const old = $('#fOldPrice').value;
+            if (old !== '' && Number(old) <= Number($('#fPrice').value)) {
+                return { ok: false, field: $('#fOldPrice'), message: 'Preço antigo: precisa ser maior que o preço atual (ou deixe vazio).' };
+            }
+        }
+
+        if (step === 3 && shippingDimsSum() > 200) {
+            return {
+                ok: false,
+                field: $('#fLength'),
+                message: 'A soma de comprimento + largura + altura não pode passar de 200 cm (hoje: ' + shippingDimsSum() + ' cm).'
+            };
+        }
+
+        if (step === 5 && !formState.mainImageUrl) {
+            return { ok: false, field: $('#mainImageDropzone'), message: 'Envie a imagem principal do produto.' };
+        }
+
+        return { ok: true };
+    }
+
+    function flagInvalid(result) {
+        showFormError(result.message);
+        if (result.field) {
+            result.field.classList.add('is-invalid');
+            // espera o painel terminar de deslizar para focar o campo
+            setTimeout(() => result.field.focus(), STEP_ANIMATION_MS * 0.6);
+        }
+    }
+
+    function validateAllSteps() {
+        for (let s = 1; s <= STEP_COUNT; s++) {
+            const result = validateStep(s);
+            if (!result.ok) {
+                if (s !== wizard.current) showStep(s);
+                flagInvalid(result);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /* Navegação com trava: para frente, só passa se as etapas intermediárias forem válidas.
+       Para trás é livre. */
+    function goToStep(target) {
+        target = Math.max(1, Math.min(STEP_COUNT, target));
+        if (target === wizard.current) return;
+        clearFormError();
+
+        if (target > wizard.current) {
+            for (let s = wizard.current; s < target; s++) {
+                const result = validateStep(s);
+                if (!result.ok) {
+                    if (s !== wizard.current) showStep(s);
+                    flagInvalid(result);
+                    return;
+                }
+            }
+        }
+        showStep(target);
+    }
+
+    /* ── Resumo de frete (soma das medidas e peso cúbico) ── */
+    function shippingDimsSum() {
+        const sum = ['#fLength', '#fWidth', '#fHeight']
+            .reduce((total, sel) => total + (Number($(sel).value) || 0), 0);
+        return Math.round(sum * 10) / 10;
+    }
+
+    function updateShippingSummary() {
+        const l = Number($('#fLength').value) || 0;
+        const w = Number($('#fWidth').value) || 0;
+        const h = Number($('#fHeight').value) || 0;
+        const realKg = (Number($('#fWeight').value) || 0) / 1000;
+        const cubicKg = (l * w * h) / 6000; // coeficiente de cubagem usado nos cálculos de frete
+        const fmtKg = (kg) => kg ? kg.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' kg' : '—';
+        const sum = shippingDimsSum();
+
+        $('#shipSum').textContent = sum ? sum.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' cm' : '—';
+        $('#shipCubic').textContent = fmtKg(cubicKg);
+        $('#shipBilled').textContent = fmtKg(Math.max(realKg, cubicKg));
+        $('#shippingSummary').classList.toggle('is-warning', sum > 200);
     }
 
     function showFormError(message) {
@@ -334,6 +487,7 @@
         $('#fMainImageUrl').value = '';
         $('#fIsActive').checked = true;
         clearFormError();
+        updateShippingSummary();
 
         $('#mainImageEmpty').hidden = false;
         $('#mainImagePreview').hidden = true;
@@ -358,7 +512,15 @@
         $('#fOldPrice').value = product.old_price || '';
         $('#fStock').value = product.stock_quantity;
         $('#fContentSize').value = product.content_size || '';
-        $('#fIsActive').checked = true; // a listagem admin só edita produtos achados; ajustado abaixo se vier false
+        $('#fSku').value = product.sku || '';
+        $('#fBarcode').value = product.barcode || '';
+        $('#fWeight').value = product.weight_grams || '';
+        $('#fLength').value = product.length_cm || '';
+        $('#fWidth').value = product.width_cm || '';
+        $('#fHeight').value = product.height_cm || '';
+        $('#fHandlingDays').value = product.handling_days ?? 1;
+        $('#fIsActive').checked = product.is_active !== false;
+        updateShippingSummary();
         $('#fShortDesc').value = product.short_description;
         $('#fFullDesc').value = product.full_description || '';
         $('#fHowToUse').value = product.how_to_use || '';
@@ -626,11 +788,14 @@
         e.preventDefault();
         clearFormError();
 
-        if (!formState.mainImageUrl) {
-            showFormError('Envie a imagem principal do produto antes de salvar.');
-            switchTab('imagens');
+        // submissão implícita (Enter) antes da última etapa só avança
+        if (wizard.current < STEP_COUNT) {
+            goToStep(wizard.current + 1);
             return;
         }
+
+        // na última etapa revalida tudo; se algo estiver errado, volta para a etapa com problema
+        if (!validateAllSteps()) return;
 
         const selectedNeeds = $$('#needsCheckboxes input:checked').map((cb) => cb.value);
 
@@ -647,6 +812,13 @@
             content_size: $('#fContentSize').value.trim() || null,
             main_image_url: formState.mainImageUrl,
             stock_quantity: Number($('#fStock').value),
+            sku: $('#fSku').value.trim() || null,
+            barcode: $('#fBarcode').value.trim() || null,
+            weight_grams: Number($('#fWeight').value),
+            length_cm: Number($('#fLength').value),
+            width_cm: Number($('#fWidth').value),
+            height_cm: Number($('#fHeight').value),
+            handling_days: Number($('#fHandlingDays').value || 0),
             is_active: $('#fIsActive').checked,
             need_slugs: selectedNeeds,
             benefits: formState.benefits.filter((b) => b.trim() !== ''),
@@ -665,12 +837,6 @@
             combo_item_slugs: formState.comboItems.map((i) => i.slug)
         };
 
-        if (!payload.category_id) {
-            showFormError('Selecione uma categoria.');
-            switchTab('geral');
-            return;
-        }
-
         const saveBtn = $('#btnSaveProduct');
         saveBtn.disabled = true;
         saveBtn.textContent = 'Salvando…';
@@ -687,7 +853,12 @@
         } catch (err) {
             console.error(err);
             const details = err.message || 'Não foi possível salvar o produto.';
-            if (err.status === 409) {
+            const code = err.data && err.data.error;
+            if (code === 'product_sku_already_exists') {
+                showStep(2);
+                showFormError('Já existe um produto com esse SKU. Use outro código.');
+            } else if (err.status === 409) {
+                showStep(1);
                 showFormError('Já existe um produto com esse slug. Ajuste o slug e tente novamente.');
             } else if (err.status === 400) {
                 showFormError('Dados inválidos. Confira os campos obrigatórios em cada aba.');
@@ -748,7 +919,29 @@
         $('#btnConfirmDelete').addEventListener('click', confirmDelete);
         $('#confirmDeleteOverlay').addEventListener('click', (e) => { if (e.target.id === 'confirmDeleteOverlay') closeDeleteConfirm(); });
 
-        $$('.form-tab').forEach((btn) => btn.addEventListener('click', () => switchTab(btn.dataset.tab)));
+        // Etapas do modal
+        $$('.stepper .step').forEach((btn) => {
+            btn.addEventListener('click', () => goToStep(Number(btn.closest('li').dataset.step)));
+        });
+        $('#btnNextStep').addEventListener('click', () => goToStep(wizard.current + 1));
+        $('#btnPrevStep').addEventListener('click', () => goToStep(wizard.current - 1));
+
+        // tirar a borda vermelha assim que a pessoa mexe no campo
+        $('#productForm').addEventListener('input', (e) => e.target.classList.remove('is-invalid'));
+
+        // Enter num campo nunca salva o produto: só avança de etapa
+        $('#productForm').addEventListener('keydown', (e) => {
+            const t = e.target;
+            if (e.key !== 'Enter' || t.tagName !== 'INPUT' || t.type === 'checkbox') return;
+            e.preventDefault();
+            if (!t.closest('.variant-row, .benefit-row') && wizard.current < STEP_COUNT) {
+                goToStep(wizard.current + 1);
+            }
+        });
+
+        ['#fWeight', '#fLength', '#fWidth', '#fHeight'].forEach((sel) => {
+            $(sel).addEventListener('input', updateShippingSummary);
+        });
 
         $('#productForm').addEventListener('submit', handleSubmit);
 

@@ -350,34 +350,122 @@
     flex: 1;
 }
 
-.form-tabs {
-    display: flex;
-    gap: 4px;
-    padding: 14px 26px 0;
-    border-bottom: 1px solid var(--lilas-ghost);
-    overflow-x: auto;
+/* Modal em formato de wizard: altura fixa para não "pular" entre etapas */
+.modal--wizard {
+    width: min(860px, 100%);
+    height: min(760px, 92vh);
+    max-height: 92vh;
 }
 
-.form-tab {
+/* Stepper (etapas numeradas) */
+.stepper {
+    list-style: none;
+    display: flex;
+    padding: 20px 26px 14px;
+    border-bottom: 1px solid var(--lilas-ghost);
+}
+
+.stepper li {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+}
+
+/* linha que liga uma bolinha à próxima */
+.stepper li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 15px;
+    left: calc(50% + 20px);
+    width: calc(100% - 40px);
+    height: 2px;
+    border-radius: 2px;
+    background: var(--lilas-ghost);
+    transition: background .3s;
+}
+
+.stepper li.is-done:not(:last-child)::after {
+    background: var(--lilas-deep);
+}
+
+.step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 0 2px;
     border: none;
     background: transparent;
-    padding: 10px 14px;
-    font-family: 'Inter', sans-serif;
-    font-size: .84rem;
-    font-weight: 600;
-    color: var(--muted);
+    font-family: inherit;
     cursor: pointer;
-    white-space: nowrap;
-    border-bottom: 2px solid transparent;
 }
 
-.form-tab:hover {
+.step-num {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: var(--lilas-ghost);
+    color: var(--muted);
+    font-size: .8rem;
+    font-weight: 700;
+    transition: background .25s, color .25s, box-shadow .25s;
+}
+
+.step-label {
+    font-size: .72rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: center;
+    color: var(--muted);
+    transition: color .25s;
+}
+
+.step:hover .step-label {
     color: var(--plum);
 }
 
-.form-tab.is-active {
-    color: var(--lilas-deep);
-    border-bottom-color: var(--lilas-deep);
+.stepper li.is-active .step-num {
+    background: var(--lilas-deep);
+    color: var(--white);
+    box-shadow: 0 0 0 4px var(--lilas-ghost);
+}
+
+.stepper li.is-active .step-label {
+    color: var(--plum);
+}
+
+.stepper li.is-done .step-num {
+    background: var(--lilas);
+    color: var(--white);
+    font-size: 0;
+}
+
+.stepper li.is-done .step-num::before {
+    content: "✓";
+    font-size: .85rem;
+}
+
+.step-caption {
+    display: none;
+    padding: 10px 26px 0;
+    font-size: .8rem;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+/* Área das etapas: cada painel entra/sai deslizando */
+.steps-viewport {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
 }
 
 .form-pane {
@@ -388,7 +476,30 @@
 
 .form-pane.is-active {
     display: block;
+    flex: 1;
+    min-height: 0;
 }
+
+/* painel que está saindo fica por cima do espaço, em posição absoluta */
+.form-pane.is-leaving {
+    display: block;
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.form-pane.slide-in-next  { animation: paneInNext  .38s cubic-bezier(.22, .8, .3, 1) both; }
+.form-pane.slide-out-next { animation: paneOutNext .38s cubic-bezier(.22, .8, .3, 1) both; }
+.form-pane.slide-in-prev  { animation: paneInPrev  .38s cubic-bezier(.22, .8, .3, 1) both; }
+.form-pane.slide-out-prev { animation: paneOutPrev .38s cubic-bezier(.22, .8, .3, 1) both; }
+
+/* avançar: o painel novo entra pela direita e o atual sai pela esquerda */
+@keyframes paneInNext  { from { transform: translateX(100%);  opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes paneOutNext { from { transform: none; opacity: 1; } to { transform: translateX(-100%); opacity: 0; } }
+/* voltar: o sentido inverso */
+@keyframes paneInPrev  { from { transform: translateX(-100%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes paneOutPrev { from { transform: none; opacity: 1; } to { transform: translateX(100%);  opacity: 0; } }
 
 .form-grid {
     display: grid;
@@ -722,9 +833,91 @@ progress {
     font-size: .9rem;
 }
 
+#btnCancelModal {
+    margin-right: auto;
+}
+
+.form-grid--3 {
+    grid-template-columns: repeat(3, 1fr);
+}
+
+.shipping-summary {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    padding: 14px 16px;
+    background: var(--bg);
+    border-radius: 12px;
+}
+
+.shipping-summary div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.shipping-summary span {
+    font-size: .72rem;
+    color: var(--muted);
+}
+
+.shipping-summary strong {
+    font-family: 'Lexend', 'Inter', sans-serif;
+    font-size: 1.05rem;
+}
+
+.shipping-summary.is-warning #shipSum {
+    color: var(--alert);
+}
+
+.pane-title {
+    font-family: 'Lexend', 'Inter', sans-serif;
+    font-size: 1rem;
+    margin-bottom: 12px;
+}
+
+.pane-section + .pane-section {
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px solid var(--lilas-ghost);
+}
+
+/* campo com erro (marcado pelo JS ao tentar avançar de etapa) */
+.field-block input.is-invalid,
+.field-block select.is-invalid,
+.field-block textarea.is-invalid,
+.dropzone.is-invalid {
+    border-color: var(--alert);
+    box-shadow: 0 0 0 3px #faeaec;
+}
+
 @media (max-width: 720px) {
     .form-grid {
         grid-template-columns: 1fr;
+    }
+
+    .form-grid--3 {
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .shipping-summary {
+        grid-template-columns: 1fr;
+    }
+
+    .stepper {
+        padding: 16px 16px 8px;
+    }
+
+    .step-label {
+        display: none;
+    }
+
+    .step-caption {
+        display: block;
+    }
+
+    .form-pane {
+        padding: 18px 16px;
     }
 
     .variant-row {

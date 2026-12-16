@@ -99,6 +99,7 @@
     if (!res.ok) {
       const err = new Error('API respondeu ' + res.status + ' em ' + path);
       err.status = res.status;
+      try { err.data = JSON.parse(await res.text()); } catch (e) { err.data = null; }
       throw err;
     }
     // 204/healthcheck podem vir sem corpo JSON
