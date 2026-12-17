@@ -28,8 +28,6 @@
   /* ──────────────── chaves e config ──────────────── */
   const SESSION_KEY  = 'amo_session_v1';  // { email, name, token, loggedAt }
   const PROFILE_KEY  = 'amo_user_v1';     // compartilhada com account.js
-  const ACCOUNTS_KEY = 'amo_accounts_v1'; // { [email]: { name, email, pass(hash), createdAt } } — sessão local (dev)
-  const USE_BACKEND  = window.AMO_AUTH_BACKEND === true;
   const MIN_SENHA    = 8;
 
   const $  = (s, c) => (c || document).querySelector(s);
@@ -48,35 +46,6 @@
     .replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
 
   const emailOk = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(v || '').trim());
-
-  /* ──────────────── contas locais (modo sem backend) ──────────────── */
-  // Guarda as contas criadas no dispositivo para que o login seja de fato
-  // verificado (e-mail existe + senha confere) e o cadastro não duplique
-  // e-mail. A senha é guardada como hash — nunca em texto puro.
-  const getAccounts  = () => (read(ACCOUNTS_KEY, {}) || {});
-  const findAccount  = (email) => getAccounts()[String(email || '').trim().toLowerCase()] || null;
-  function saveAccount(acc) {
-    const all = getAccounts();
-    all[String(acc.email).trim().toLowerCase()] = acc;
-    write(ACCOUNTS_KEY, all);
-  }
-
-  /**
-   * Gera um hash da senha (com o e-mail como sal). Usa SHA-256 quando há
-   * contexto seguro (https/localhost); se não houver, cai num hash simples —
-   * o objetivo é não guardar a senha em texto puro no dispositivo.
-   */
-  function hashPass(email, password) {
-    const base = 'amo::' + String(email || '').trim().toLowerCase() + '::' + String(password);
-    if (window.crypto && crypto.subtle && crypto.subtle.digest) {
-      const bytes = new TextEncoder().encode(base);
-      return crypto.subtle.digest('SHA-256', bytes).then((buf) =>
-        Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join(''));
-    }
-    let h = 0;
-    for (let i = 0; i < base.length; i++) { h = (h * 31 + base.charCodeAt(i)) | 0; }
-    return Promise.resolve('f' + (h >>> 0).toString(16));
-  }
 
   /* ──────────────── estado de sessão ──────────────── */
   function getSession() { return read(SESSION_KEY, null); }
@@ -417,55 +386,26 @@
    * @returns {Promise<object>} usuário autenticado
    */
   function login(creds) {
-    if (USE_BACKEND && window.AmoAPI && window.AmoAPI.authLogin) {
-      return window.AmoAPI.authLogin({ username: creds.email, password: creds.password })
-        .then((res) => {
-          const user = (res && res.user) || {};
-          setSession({ email: creds.email, name: user.username || '', token: res && res.access_token });
-          return getUser();
-        })
-        .catch((err) => {
-          if (err && err.status === 401) throw new Error('E-mail ou senha incorretos.');
-          throw new Error('Não foi possível entrar agora.');
-        });
-    }
-    // Sessão local (sem backend de cliente): verifica a conta no dispositivo.
-    return hashPass(creds.email, creds.password).then((h) => {
-      const acc = findAccount(creds.email);
-      if (!acc) {
-        const e = new Error('Não encontramos uma conta com este e-mail.');
-        e.code = 'no-account';
-        throw e;
-      }
-      // contas antigas (criadas antes do hash) não têm senha: aceita e migra.
-      if (acc.pass && acc.pass !== h) throw new Error('E-mail ou senha incorretos.');
-      if (!acc.pass) saveAccount(Object.assign({}, acc, { pass: h }));
-      setSession({ email: acc.email, name: acc.name || '' });
-      return getUser();
-    });
+    return window.AmoAPI.authLogin({ username: creds.email, password: creds.password })
+      .then((res) => {
+        const user = (res && res.user) || {};
+        setSession({ email: creds.email, name: user.username || '', token: res && res.access_token });
+        return getUser();
+      })
+      .catch((err) => {
+        if (err && err.status === 401) throw new Error('E-mail ou senha incorretos.');
+        throw new Error('Não foi possível entrar agora.');
+      });
   }
 
   function register(data) {
-    if (USE_BACKEND && window.AmoAPI && window.AmoAPI.authRegister) {
-      return window.AmoAPI.authRegister({ username: data.email, email: data.email, password: data.password })
-        .then(() => login({ email: data.email, password: data.password }))
-        .then(() => { setSession({ email: data.email, name: data.name }); return getUser(); })
-        .catch((err) => {
-          if (err && err.status === 409) throw new Error('Já existe uma conta com este e-mail.');
-          throw new Error('Não foi possível criar a conta agora.');
-        });
-    }
-    // Sessão local: cria o cadastro no dispositivo (sem duplicar e-mail).
-    return hashPass(data.email, data.password).then((h) => {
-      if (findAccount(data.email)) {
-        const e = new Error('Já existe uma conta com este e-mail.');
-        e.code = 'exists';
-        throw e;
-      }
-      saveAccount({ name: data.name, email: data.email, pass: h, createdAt: new Date().toISOString() });
-      setSession({ email: data.email, name: data.name });
-      return getUser();
-    });
+    return window.AmoAPI.authRegister({ username: data.email, email: data.email, password: data.password })
+      .then(() => login({ email: data.email, password: data.password }))
+      .then(() => { setSession({ email: data.email, name: data.name }); return getUser(); })
+      .catch((err) => {
+        if (err && err.status === 409) throw new Error('Já existe uma conta com este e-mail.');
+        throw new Error('Não foi possível criar a conta agora.');
+      });
   }
 
   /**
