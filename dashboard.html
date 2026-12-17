@@ -5,91 +5,141 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Painel administrativo da Amo Cosméticos.">
     <title>Painel | Amo Cosméticos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Lexend:wght@600;700&family=Inter:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="/css/dashboard.css">
     <link rel="shortcut icon" href="/favicon/favicon.ico" type="image/x-icon">
 </head>
 
 <body>
+    <!-- ░░░ SIDEBAR ░░░ -->
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-brand">
-            <!-- ╔═══════════════════════════════════════════╗
-           ║  ►► LOGO: troque o caminho no src abaixo  ║
-           ╚═══════════════════════════════════════════╝ -->
-            <img class="sidebar-logo" src="/assets/logos/logo-amo-minimalista.jpeg" alt="Amo Cosméticos">
+            <!-- Logo da marca; se não carregar, aparece o wordmark ao lado. -->
+            <img class="sidebar-logo" src="/assets/logos/logo-amo-minimalista.jpeg"
+                alt="Amo Cosméticos" onerror="this.classList.add('is-hidden')">
+            <span class="sidebar-wordmark">Amo<strong>Cosméticos</strong></span>
         </div>
-        <nav class="menu" aria-label="Menu do painel">
-            <a href="/dashboard.html" aria-current="page" title="Dashboard"><svg viewBox="0 0 24 24">
-                    <path d="M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z" />
-                </svg><span>Dashboard</span></a>
-            <a href="/produtos.html" title="Produtos"><svg viewBox="0 0 24 24">
-                    <path d="M9 3h6v4H9zM7 7h10v14H7z" />
-                </svg><span>Produtos</span></a>
-            <a href="/pedidos.html" title="Pedidos"><svg viewBox="0 0 24 24">
-                    <path d="M5 8h14l-1 13H6zM9 10V6a3 3 0 0 1 6 0v4" />
-                </svg><span>Pedidos</span></a>
-            <a href="/clientes.html" title="Clientes"><svg viewBox="0 0 24 24">
-                    <circle cx="12" cy="8" r="4" />
-                    <path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
-                </svg><span>Clientes</span></a>
-            <a href="/financeiro.html" title="Financeiro"><svg viewBox="0 0 24 24">
-                    <path d="M3 6h18v12H3z" />
-                    <circle cx="12" cy="12" r="3" />
-                </svg><span>Financeiro</span></a>
-            <a href="/configuracoes.html" title="Configurações"><svg viewBox="0 0 24 24">
-                    <path d="M4 7h16M4 17h16" />
-                    <circle cx="9" cy="7" r="2" />
-                    <circle cx="15" cy="17" r="2" />
-                </svg><span>Configurações</span></a>
-        </nav>
-    </aside>
-    <button class="arrow" id="arrow" type="button" aria-controls="sidebar" aria-label="Recolher ou expandir o menu">
-    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-  </button>
-  <div class="overlay" id="overlay"></div>
 
+        <nav class="menu" aria-label="Menu do painel">
+            <p class="menu-label">Visão geral</p>
+            <a href="/dashboard.html" aria-current="page" title="Dashboard">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z"/></svg>
+                <span>Dashboard</span>
+            </a>
+            <a href="/pedidos.html" title="Pedidos">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 10V6a3 3 0 0 1 6 0v4"/></svg>
+                <span>Pedidos</span>
+                <span class="menu-pill" data-menu-pill="pending">3</span>
+            </a>
+            <a href="/clientes.html" title="Clientes">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+                <span>Clientes</span>
+            </a>
+
+            <p class="menu-label">Catálogo</p>
+            <a href="/produtos.html" title="Produtos">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4H9zM7 7h10v14H7z"/></svg>
+                <span>Produtos</span>
+            </a>
+            <a href="/financeiro.html" title="Financeiro">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span>Financeiro</span>
+            </a>
+
+            <p class="menu-label">Conta</p>
+            <a href="/configuracoes.html" title="Configurações">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>
+                <span>Configurações</span>
+            </a>
+        </nav>
+
+        <!-- Rodapé: usuário logado -->
+        <div class="sidebar-foot">
+            <span class="avatar avatar--brand">AC</span>
+            <div class="sidebar-foot__info">
+                <span class="sidebar-foot__name">Equipe Amo</span>
+                <span class="sidebar-foot__role">Administrador</span>
+            </div>
+            <a class="sidebar-foot__logout" href="/index.html" title="Sair" aria-label="Sair do painel">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12H4M9 7l-5 5 5 5M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg>
+            </a>
+        </div>
+    </aside>
+
+    <button class="arrow" id="arrow" type="button" aria-controls="sidebar" aria-label="Recolher ou expandir o menu">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <div class="overlay" id="overlay"></div>
+
+    <!-- ░░░ CONTEÚDO ░░░ -->
     <main class="main">
         <header class="topbar">
             <button class="toggle" id="toggle" type="button" aria-controls="sidebar"
                 aria-label="Abrir ou fechar o menu">☰</button>
-            <h1 id="title">Dashboard</h1>
+            <div class="topbar-title">
+                <h1 id="title">Visão geral</h1>
+                <p class="topbar-sub">Resumo do mês <span class="period-badge" id="periodBadge">—</span></p>
+            </div>
         </header>
 
         <section id="dashboard">
             <p class="status" id="status" role="status">Carregando…</p>
+
+            <!-- KPIs -->
             <dl class="kpis">
-                <div class="kpi-card">
-                    <span class="kpi-icon kpi-icon--sales" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 7-8M19 8h-4M19 8v4"/></svg>
-                    </span>
-                    <dt>Vendas do dia</dt>
-                    <dd data-kpi="salesToday">—</dd><small data-kpi="ordersToday"></small>
+                <div class="kpi-card kpi-card--revenue">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--revenue" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </span>
+                        <dt>Faturamento do mês</dt>
+                    </div>
+                    <dd data-kpi="monthRevenue">—</dd>
+                    <div class="kpi-foot" data-kpi="monthRevenueDelta"></div>
                 </div>
-                <div class="kpi-card">
-                    <span class="kpi-icon kpi-icon--revenue" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><circle cx="12" cy="12" r="3"/></svg>
-                    </span>
-                    <dt>Faturamento do mês</dt><dd data-kpi="monthRevenue">—</dd><small data-kpi="ticket"></small>
+
+                <div class="kpi-card kpi-card--sales">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--sales" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 7-8M19 8h-4M19 8v4"/></svg>
+                        </span>
+                        <dt>Vendas de hoje</dt>
+                    </div>
+                    <dd data-kpi="salesToday">—</dd>
+                    <div class="kpi-foot" data-kpi="salesTodayDelta"></div>
                 </div>
-                <div class="kpi-card">
-                    <span class="kpi-icon kpi-icon--orders" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="M5 8h14l-1 13H6zM9 10V6a3 3 0 0 1 6 0v4"/></svg>
-                    </span>
-                    <dt>Pedidos pendentes</dt>
+
+                <div class="kpi-card kpi-card--ticket">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--ticket" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 0 0 6 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2 2 2 0 0 0 0-6z"/><path d="M12 7v10"/></svg>
+                        </span>
+                        <dt>Ticket médio</dt>
+                    </div>
+                    <dd data-kpi="avgTicket">—</dd>
+                    <div class="kpi-foot" data-kpi="avgTicketDelta"></div>
+                </div>
+
+                <div class="kpi-card kpi-card--pending">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--pending" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                        </span>
+                        <dt>Pedidos pendentes</dt>
+                    </div>
                     <dd data-kpi="pendingOrders">—</dd>
-                </div>
-                <div class="kpi-card kpi-alert">
-                    <span class="kpi-icon kpi-icon--alert" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg>
-                    </span>
-                    <dt>Produtos com estoque baixo</dt>
-                    <dd data-kpi="lowStockCount">—</dd>
+                    <div class="kpi-foot" data-kpi="pendingOrdersDelta"></div>
                 </div>
             </dl>
-            <div class="grid grid--full">
+
+            <!-- Gráfico de vendas + Estoque -->
+            <div class="grid grid--main">
                 <article class="panel panel--chart">
                     <div class="panel-head">
                         <div>
@@ -100,9 +150,8 @@
                             <div class="chip-group" id="periodFilters" role="tablist" aria-label="Período">
                                 <button type="button" class="chip" data-period="today">Hoje</button>
                                 <button type="button" class="chip is-active" data-period="7d">7 dias</button>
-                                <button type="button" class="chip" data-period="week">Semana</button>
-                                <button type="button" class="chip" data-period="month">Mês</button>
-                                <button type="button" class="chip" data-period="year">Ano</button>
+                                <button type="button" class="chip" data-period="30d">30 dias</button>
+                                <button type="button" class="chip" data-period="12m">12 meses</button>
                             </div>
                             <div class="chip-group chip-group--type" id="typeFilters" role="tablist" aria-label="Tipo de gráfico">
                                 <button type="button" class="chip-icon is-active" data-chart-type="bar" title="Barras" aria-label="Barras">
@@ -116,74 +165,150 @@
                     </div>
                     <div class="chart"><canvas id="salesChart" aria-label="Vendas no período"></canvas></div>
                 </article>
+
+                <!-- Estoque: card de alta relevância -->
+                <article class="panel panel--stock">
+                    <div class="panel-head">
+                        <h2>Saúde do estoque</h2>
+                        <a class="panel-link" href="/produtos.html">Gerenciar
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+                    </div>
+                    <div class="stock-overview">
+                        <div class="stock-ring">
+                            <canvas id="stockRing" aria-label="Distribuição do estoque"></canvas>
+                            <div class="stock-ring__center">
+                                <strong data-stock="attention">—</strong>
+                                <span>precisam<br>de atenção</span>
+                            </div>
+                        </div>
+                        <ul class="stock-legend">
+                            <li><span class="dot dot--ok"></span>Saudável <b data-stock="healthy">—</b></li>
+                            <li><span class="dot dot--low"></span>Estoque baixo <b data-stock="low">—</b></li>
+                            <li><span class="dot dot--out"></span>Esgotado <b data-stock="out">—</b></li>
+                            <li class="stock-legend__units" data-stock="units">—</li>
+                        </ul>
+                    </div>
+                    <p class="panel-divider">Fila de reposição</p>
+                    <ul class="stock" id="stockList"></ul>
+                </article>
             </div>
-      <div class="grid grid--lower">
-        <div class="lower-col lower-col--left">
-          <article class="panel">
-            <div class="panel-head">
-              <h2>Últimos pedidos</h2>
-              <a class="panel-link" href="#pedidos" data-view="pedidos">Ver todos <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+
+            <!-- Mais vendidos + Clientes + Pedidos -->
+            <div class="grid grid--trio">
+                <article class="panel">
+                    <div class="panel-head">
+                        <h2>Mais vendidos no mês</h2>
+                    </div>
+                    <ul class="list list--top" id="topList"></ul>
+                </article>
+
+                <article class="panel panel--customers">
+                    <div class="panel-head">
+                        <h2>Clientes</h2>
+                        <a class="panel-link" href="/clientes.html">Ver todos
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+                    </div>
+                    <div class="cust-overview">
+                        <div class="cust-ring">
+                            <canvas id="custRing" aria-label="Taxa de recorrência"></canvas>
+                            <div class="cust-ring__center">
+                                <strong data-cust="returning">—</strong>
+                                <span>recorrência</span>
+                            </div>
+                        </div>
+                        <div class="cust-stats">
+                            <div><strong data-cust="total">—</strong><span>clientes</span></div>
+                            <div><strong class="is-new" data-cust="new">—</strong><span>novos no mês</span></div>
+                        </div>
+                    </div>
+                    <p class="panel-divider">Top clientes</p>
+                    <ul class="list list--cust" id="custList"></ul>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-head">
+                        <h2>Últimos pedidos</h2>
+                        <a class="panel-link" href="/pedidos.html">Ver todos
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+                    </div>
+                    <ul class="list list--orders" id="ordersList"></ul>
+                </article>
             </div>
-            <ul class="list list--orders" id="ordersList"></ul>
-          </article>
-          <article class="panel panel--donut">
-            <div class="panel-head">
-              <h2>Participação por produto</h2>
-            </div>
-            <div class="donut-wrap">
-              <canvas id="topDonut" aria-label="Participação dos produtos mais vendidos"></canvas>
-            </div>
-          </article>
-        </div>
-        <div class="lower-col lower-col--right">
-          <article class="panel">
-            <div class="panel-head">
-              <h2>Mais vendidos no mês</h2>
-            </div>
-            <ul class="list list--top" id="topList"></ul>
-          </article>
-          <article class="panel">
-            <div class="panel-head">
-              <h2>Repor estoque</h2>
-              <a class="panel-link" href="#produtos" data-view="produtos">Ver estoque <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-            </div>
-            <ul class="stock" id="stockList"></ul>
-          </article>
-        </div>
-      </div>
         </section>
     </main>
 
-    <!-- ►► MOCK: apague este <script> inteiro para usar o backend -->
+    <!-- ►► DEMONSTRAÇÃO: dados usados só quando o backend não responde.
+         Com o backend ligado (GET /api/admin/dashboard), isto é ignorado.
+         Para forçar o modo demo offline, mantenha este bloco. -->
     <script>
-        window.AMO_ADMIN_MOCK = {
-            sales_today: { total: 486.7, count: 6 },
-            month_revenue: 8942.5,
-            pending_orders: 4,
-            low_stock_count: 3,
-      month_orders: 93,
-      recent_orders: [
-        { code: '#1042', customer: 'Cliente A', total: 129.9, status: 'pending' },
-        { code: '#1041', customer: 'Cliente B', total: 84.5, status: 'paid' },
-        { code: '#1040', customer: 'Cliente C', total: 59.9, status: 'shipped' }
-      ],
-      top_products: [
-        { name: 'Shampoo nutritivo', sold: 24 },
-        { name: 'Óleo capilar', sold: 18 },
-        { name: 'Kit cachos', sold: 11 }
-      ],
-            sales_7d: [
-                { date: '2026-12-03', total: 320 }, { date: '2026-12-04', total: 510 },
-                { date: '2026-12-05', total: 780 }, { date: '2026-12-06', total: 240 },
-                { date: '2026-12-07', total: 390 }, { date: '2026-12-08', total: 450 },
-                { date: '2026-12-09', total: 486.7 }
-            ],
-            low_stock: [
-                { name: 'Máscara de hidratação', variant: '500 g', stock_quantity: 0 },
-                { name: 'Óleo capilar', variant: null, stock_quantity: 2 },
-                { name: 'Batom matte', variant: 'Nude', stock_quantity: 3 }
-            ]
-        };
+        window.AMO_ADMIN_DEMO = (function () {
+            const hoje = new Date();
+            const iso = (d) => d.toISOString().slice(0, 10);
+
+            // 30 dias de vendas (padrão realista com fins de semana mais fortes).
+            const base = [410, 520, 760, 540, 610, 980, 870, 430, 560, 720, 640, 590,
+                1020, 910, 480, 530, 690, 770, 650, 1080, 940, 510, 600, 820, 700,
+                660, 1140, 990, 720, 1486];
+            const daily = base.map((total, i) => {
+                const d = new Date(hoje); d.setDate(hoje.getDate() - (29 - i));
+                return { date: iso(d), total, count: Math.max(1, Math.round(total / 135)) };
+            });
+
+            const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+            const mesesVal = [28900, 31200, 34800, 33100, 37600, 41200, 39800, 43100, 40500, 44800, 43200, 48730];
+            const monthly = mesesVal.map((total, i) => {
+                const d = new Date(hoje.getFullYear(), hoje.getMonth() - (11 - i), 1);
+                return { date: iso(d), label: MES[d.getMonth()], total, count: Math.round(total / 128) };
+            });
+
+            return {
+                generated_at: new Date().toISOString(),
+                period_label: hoje.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
+                kpis: {
+                    month_revenue: { value: 48730.5, delta_pct: 12 },
+                    sales_today: { value: 1486.7, orders: 11, delta_pct: 8 },
+                    avg_ticket: { value: 128.4, orders: 380 },
+                    pending_orders: { value: 3, oldest_days: 2 }
+                },
+                sales_daily: daily,
+                sales_monthly: monthly,
+                top_products: [
+                    { name: 'Kit Cachos Perfeitos', brand: 'Amo Cosméticos', image_url: '/assets/produtos/kit-cachos.webp', sold: 42, revenue: 5875.8 },
+                    { name: 'Shampoo Nutritivo Amo', brand: 'Amo Cosméticos', image_url: '/assets/produtos/shampoo-nutritivo.webp', sold: 38, revenue: 1630.2 },
+                    { name: 'Leave-in Multifuncional 10 em 1', brand: 'Amo Cosméticos', image_url: '/assets/produtos/leave-in.webp', sold: 31, revenue: 1488.0 },
+                    { name: 'Body Splash Floral', brand: 'Amo Cosméticos', image_url: '/assets/produtos/body-splash.webp', sold: 27, revenue: 1482.3 },
+                    { name: 'Óleo Reparador Noturno', brand: 'Amo Cosméticos', image_url: '/assets/produtos/oleo-reparador.webp', sold: 19, revenue: 1328.1 }
+                ],
+                customers: {
+                    total: 312, new_this_month: 23, returning_pct: 41,
+                    top: [
+                        { name: 'Mariana Souza', orders: 7, spent: 1289.5 },
+                        { name: 'Camila Oliveira', orders: 5, spent: 942.0 },
+                        { name: 'Larissa Costa', orders: 4, spent: 760.4 },
+                        { name: 'Patrícia Lima', orders: 4, spent: 688.9 },
+                        { name: 'Aline Pereira', orders: 3, spent: 512.3 }
+                    ]
+                },
+                stock: {
+                    total_products: 48, units: 1234, healthy: 39, low: 6, out: 3,
+                    reposicao: [
+                        { name: 'Máscara de Hidratação Intensa', variant: '500 g', stock: 0, threshold: 5 },
+                        { name: 'Touca de Cetim Antifrizz', variant: 'Tamanho único', stock: 0, threshold: 5 },
+                        { name: 'Perfume Capilar Doce', variant: '120 ml', stock: 2, threshold: 5 },
+                        { name: 'Óleo Reparador Noturno', variant: '60 ml', stock: 3, threshold: 5 },
+                        { name: 'Hidratante Corporal Karité', variant: '250 ml', stock: 5, threshold: 5 }
+                    ]
+                },
+                recent_orders: [
+                    { code: '#1016', customer: 'Larissa Costa', total: 42.9, status: 'pending', created_at: new Date().toISOString() },
+                    { code: '#1015', customer: 'Mariana Souza', total: 150.9, status: 'paid', created_at: new Date(Date.now() - 864e5).toISOString() },
+                    { code: '#1014', customer: 'Patrícia Lima', total: 69.9, status: 'pending', created_at: new Date(Date.now() - 864e5).toISOString() },
+                    { code: '#1013', customer: 'Camila Oliveira', total: 225.7, status: 'paid', created_at: new Date(Date.now() - 2 * 864e5).toISOString() },
+                    { code: '#1012', customer: 'Renata Alves', total: 44.9, status: 'pending', created_at: new Date(Date.now() - 2 * 864e5).toISOString() },
+                    { code: '#1011', customer: 'Larissa Costa', total: 169.7, status: 'shipped', created_at: new Date(Date.now() - 3 * 864e5).toISOString() }
+                ]
+            };
+        })();
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
     <script src="/js/api.js"></script>

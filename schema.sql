@@ -31,6 +31,9 @@
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS order_items;
+DROP TABLE IF EXISTS orders;
+DROP TABLE IF EXISTS customers;
 DROP TABLE IF EXISTS product_combo_items;
 DROP TABLE IF EXISTS product_needs;
 DROP TABLE IF EXISTS product_variants;
@@ -292,6 +295,81 @@ CREATE TABLE product_combo_items (
     -- um produto não pode compor a si mesmo
     CONSTRAINT chk_combo_items_no_self_reference
         CHECK (combo_product_id <> item_product_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ──────────────────────────────────────────────────────────────
+-- Tabela: customers
+-- Clientes da loja (quem compra). Separada de `users`, que guarda só
+-- o time administrativo do painel. created_at é a base do indicador
+-- "clientes novos no mês" exibido no dashboard.
+-- ──────────────────────────────────────────────────────────────
+CREATE TABLE customers (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    name          VARCHAR(160)  NOT NULL,
+    email         VARCHAR(160)  NULL,
+    phone         VARCHAR(40)   NULL,
+    city          VARCHAR(120)  NULL,
+    state         CHAR(2)       NULL,                 -- UF (ex.: 'SC')
+    created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uq_customers_email (email),
+    KEY idx_customers_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ──────────────────────────────────────────────────────────────
+-- Tabela: orders
+-- Pedido de um cliente. `total` fica materializado (soma dos itens no
+-- fechamento) para o painel não recalcular a cada leitura. `status`
+-- acompanha o ciclo de vida e alimenta o KPI de pedidos pendentes;
+-- 'canceled' é o único status que NÃO entra no faturamento.
+-- ──────────────────────────────────────────────────────────────
+CREATE TABLE orders (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    code          VARCHAR(20)   NOT NULL,             -- ex.: '#1042'
+    customer_id   INT UNSIGNED  NOT NULL,
+    total         DECIMAL(10,2) NOT NULL DEFAULT 0,
+    status        ENUM('pending','paid','shipped','delivered','canceled')
+                      NOT NULL DEFAULT 'pending',
+    created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uq_orders_code (code),
+    KEY idx_orders_customer (customer_id),
+    KEY idx_orders_status (status),
+    KEY idx_orders_created (created_at),
+
+    CONSTRAINT fk_orders_customer
+        FOREIGN KEY (customer_id) REFERENCES customers(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ──────────────────────────────────────────────────────────────
+-- Tabela: order_items
+-- Linha de um pedido: produto, quantidade e preço unitário CONGELADO
+-- no momento da compra (o preço do produto pode mudar depois, mas o
+-- histórico do pedido não). É a base do ranking de mais vendidos.
+-- ──────────────────────────────────────────────────────────────
+CREATE TABLE order_items (
+    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    order_id      INT UNSIGNED  NOT NULL,
+    product_id    INT UNSIGNED  NOT NULL,
+    quantity      INT UNSIGNED  NOT NULL DEFAULT 1,
+    unit_price    DECIMAL(10,2) NOT NULL,
+
+    KEY idx_order_items_order (order_id),
+    KEY idx_order_items_product (product_id),
+
+    CONSTRAINT fk_order_items_order
+        FOREIGN KEY (order_id) REFERENCES orders(id)
+        ON UPDATE CASCADE
+        ON DELETE CASCADE,
+
+    CONSTRAINT fk_order_items_product
+        FOREIGN KEY (product_id) REFERENCES products(id)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

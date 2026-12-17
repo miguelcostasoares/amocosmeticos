@@ -25,6 +25,7 @@ placeholders de criptografia/token ficam em security.py (módulo à parte).
 import os
 import uuid
 from decimal import Decimal
+from datetime import datetime, date, timedelta
 from typing import Optional, List
 
 from flask import Flask, Blueprint, request, jsonify, current_app, send_from_directory
@@ -337,6 +338,76 @@ class ProductVariant(db.Model):
     @property
     def is_on_sale(self) -> bool:
         return self.old_price is not None and self.old_price > self.price
+
+
+# ──────────────────────────────────────────────────────────────
+# Tabela: customers
+# Clientes da loja (quem compra). Separado de `users`, que é só o
+# time administrativo do painel. Um cliente nasce no primeiro pedido
+# ou cadastro; created_at serve de base para "clientes novos no mês".
+# ──────────────────────────────────────────────────────────────
+class Customer(db.Model):
+    __tablename__ = "customers"
+
+    id = db.Column(db.Integer, primary_key=True)
+    name = db.Column(db.String(160), nullable=False)
+    email = db.Column(db.String(160), nullable=True, unique=True)
+    phone = db.Column(db.String(40), nullable=True)
+    city = db.Column(db.String(120), nullable=True)
+    state = db.Column(db.String(2), nullable=True)  # UF (ex.: 'SC')
+    created_at = db.Column(db.DateTime, server_default=func.now())
+
+    orders = db.relationship("Order", back_populates="customer")
+
+
+# ──────────────────────────────────────────────────────────────
+# Tabela: orders
+# Pedido feito por um cliente. O valor total fica materializado em
+# `total` (soma dos itens no momento do fechamento) para o painel não
+# precisar recalcular a cada leitura. status acompanha o ciclo de
+# vida do pedido e alimenta o KPI de "pedidos pendentes".
+# ──────────────────────────────────────────────────────────────
+class Order(db.Model):
+    __tablename__ = "orders"
+
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(20), nullable=False, unique=True)  # ex.: '#1042'
+    customer_id = db.Column(db.Integer, db.ForeignKey("customers.id"), nullable=False)
+    total = db.Column(db.Numeric(10, 2), nullable=False, default=0)
+    status = db.Column(
+        db.Enum("pending", "paid", "shipped", "delivered", "canceled"),
+        nullable=False, default="pending",
+    )
+    created_at = db.Column(db.DateTime, server_default=func.now())
+
+    customer = db.relationship("Customer", back_populates="orders")
+    items = db.relationship(
+        "OrderItem", back_populates="order", cascade="all, delete-orphan"
+    )
+
+
+# ──────────────────────────────────────────────────────────────
+# Tabela: order_items
+# Cada linha de um pedido: qual produto, quantas unidades e por qual
+# preço unitário (congelado no momento da compra — o preço do produto
+# pode mudar depois, mas o histórico do pedido não). É a base do
+# ranking de "mais vendidos do mês".
+# ──────────────────────────────────────────────────────────────
+class OrderItem(db.Model):
+    __tablename__ = "order_items"
+
+    id = db.Column(db.Integer, primary_key=True)
+    order_id = db.Column(db.Integer, db.ForeignKey("orders.id"), nullable=False)
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=False)
+    quantity = db.Column(db.Integer, nullable=False, default=1)
+    unit_price = db.Column(db.Numeric(10, 2), nullable=False)
+
+    order = db.relationship("Order", back_populates="items")
+    product = db.relationship("Product")
+
+    @property
+    def line_total(self) -> Decimal:
+        return (self.unit_price or Decimal(0)) * self.quantity
 
 
 # ══════════════════════════════════════════════════════════════
@@ -1281,6 +1352,287 @@ def list_needs():
 
 
 # ══════════════════════════════════════════════════════════════
+# PAINEL ADMIN — DASHBOARD
+# Agrega, numa única chamada, tudo que a tela inicial do painel
+# precisa: KPIs do mês, série de vendas para o gráfico, ranking de
+# mais vendidos, visão de clientes e saúde do estoque. Tudo vem de
+# consultas reais (orders / order_items / customers / products).
+# ══════════════════════════════════════════════════════════════
+
+admin_bp = Blueprint("admin", __name__)
+
+# Corte de estoque baixo: mesmo critério do resumo de Produtos.
+LOW_STOCK_THRESHOLD = 5
+# Status que NÃO contam como receita (pedido cancelado não fatura).
+REVENUE_STATUSES = ("pending", "paid", "shipped", "delivered")
+
+
+def _f(value) -> float:
+    """Converte Decimal/None em float arredondado — jsonify não serializa Decimal."""
+    return round(float(value or 0), 2)
+
+
+def _month_start(reference: date) -> datetime:
+    """Primeiro instante do mês da data informada."""
+    return datetime(reference.year, reference.month, 1)
+
+
+def _pct_change(current, previous) -> Optional[int]:
+    """Variação percentual arredondada de `previous` para `current` (None se não há base)."""
+    if not previous:
+        return None
+    return round((float(current) / float(previous) - 1) * 100)
+
+
+def _revenue_between(start: datetime, end: datetime) -> float:
+    """Soma o total dos pedidos faturáveis criados no intervalo [start, end)."""
+    total = db.session.scalar(
+        select(func.coalesce(func.sum(Order.total), 0))
+        .where(Order.status.in_(REVENUE_STATUSES))
+        .where(Order.created_at >= start, Order.created_at < end)
+    )
+    return _f(total)
+
+
+def _orders_count_between(start: datetime, end: datetime) -> int:
+    return db.session.scalar(
+        select(func.count()).select_from(Order)
+        .where(Order.status.in_(REVENUE_STATUSES))
+        .where(Order.created_at >= start, Order.created_at < end)
+    ) or 0
+
+
+def _build_kpis(today: date, month_start: datetime) -> dict:
+    """Cards do topo: faturamento do mês, vendas de hoje, ticket médio e pendentes."""
+    now = datetime.now()
+    next_month = _month_start((month_start + timedelta(days=32)).date())
+    prev_month_start = _month_start((month_start - timedelta(days=1)).date())
+
+    month_revenue = _revenue_between(month_start, next_month)
+    prev_revenue = _revenue_between(prev_month_start, month_start)
+    month_orders = _orders_count_between(month_start, next_month)
+
+    day_start = datetime(today.year, today.month, today.day)
+    yesterday_start = day_start - timedelta(days=1)
+    sales_today = _revenue_between(day_start, day_start + timedelta(days=1))
+    orders_today = _orders_count_between(day_start, day_start + timedelta(days=1))
+    sales_yesterday = _revenue_between(yesterday_start, day_start)
+
+    # Pedidos pendentes e há quantos dias está o mais antigo (urgência).
+    pending = db.session.scalar(
+        select(func.count()).select_from(Order).where(Order.status == "pending")
+    ) or 0
+    oldest_pending = db.session.scalar(
+        select(func.min(Order.created_at)).where(Order.status == "pending")
+    )
+    oldest_days = (now - oldest_pending).days if oldest_pending else 0
+
+    avg_ticket = _f(month_revenue / month_orders) if month_orders else 0.0
+
+    return {
+        "month_revenue": {"value": month_revenue, "delta_pct": _pct_change(month_revenue, prev_revenue)},
+        "sales_today": {"value": sales_today, "orders": orders_today,
+                        "delta_pct": _pct_change(sales_today, sales_yesterday)},
+        "avg_ticket": {"value": avg_ticket, "orders": month_orders},
+        "pending_orders": {"value": pending, "oldest_days": oldest_days},
+    }
+
+
+def _build_sales_series(today: date):
+    """Série diária (últimos 30 dias) e mensal (últimos 12 meses) para o gráfico."""
+    start = today - timedelta(days=29)
+    day_start = datetime(start.year, start.month, start.day)
+    rows = db.session.execute(
+        select(
+            func.date(Order.created_at).label("d"),
+            func.coalesce(func.sum(Order.total), 0).label("total"),
+            func.count(Order.id).label("count"),
+        )
+        .where(Order.status.in_(REVENUE_STATUSES))
+        .where(Order.created_at >= day_start)
+        .group_by(func.date(Order.created_at))
+    ).all()
+    by_day = {str(r.d): (_f(r.total), int(r.count)) for r in rows}
+
+    daily = []
+    for i in range(30):
+        d = (start + timedelta(days=i)).isoformat()
+        total, count = by_day.get(d, (0.0, 0))
+        daily.append({"date": d, "total": total, "count": count})
+
+    # Mensal: 12 meses até o atual.
+    monthly = []
+    ref = date(today.year, today.month, 1)
+    months = []
+    for _ in range(12):
+        months.append(ref)
+        ref = _month_start((ref - timedelta(days=1)).date()).date()
+    MES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"]
+    for m in reversed(months):
+        m_start = datetime(m.year, m.month, 1)
+        m_end = _month_start((m_start + timedelta(days=32)).date())
+        monthly.append({
+            "date": m.isoformat(),
+            "label": MES[m.month - 1],
+            "total": _revenue_between(m_start, m_end),
+            "count": _orders_count_between(m_start, m_end),
+        })
+    return daily, monthly
+
+
+def _build_top_products(month_start: datetime, next_month: datetime, limit: int = 6):
+    """Mais vendidos no mês: soma de unidades em order_items dos pedidos faturáveis."""
+    rows = db.session.execute(
+        select(
+            Product.name,
+            Product.brand,
+            Product.main_image_url,
+            func.sum(OrderItem.quantity).label("sold"),
+            func.sum(OrderItem.unit_price * OrderItem.quantity).label("revenue"),
+        )
+        .join(Order, OrderItem.order_id == Order.id)
+        .join(Product, OrderItem.product_id == Product.id)
+        .where(Order.status.in_(REVENUE_STATUSES))
+        .where(Order.created_at >= month_start, Order.created_at < next_month)
+        .group_by(Product.id)
+        .order_by(func.sum(OrderItem.quantity).desc())
+        .limit(limit)
+    ).all()
+    return [
+        {"name": r.name, "brand": r.brand, "image_url": r.main_image_url,
+         "sold": int(r.sold or 0), "revenue": _f(r.revenue)}
+        for r in rows
+    ]
+
+
+def _build_customers(month_start: datetime, next_month: datetime):
+    """Visão de clientes: total, novos no mês, taxa de recorrência e top por gasto."""
+    total = db.session.scalar(select(func.count()).select_from(Customer)) or 0
+    new_month = db.session.scalar(
+        select(func.count()).select_from(Customer)
+        .where(Customer.created_at >= month_start, Customer.created_at < next_month)
+    ) or 0
+
+    # Clientes com mais de um pedido faturável = recorrentes.
+    order_counts = db.session.execute(
+        select(Order.customer_id, func.count(Order.id).label("n"))
+        .where(Order.status.in_(REVENUE_STATUSES))
+        .group_by(Order.customer_id)
+    ).all()
+    with_orders = len(order_counts)
+    returning = sum(1 for _, n in order_counts if n > 1)
+    returning_pct = round(returning / with_orders * 100) if with_orders else 0
+
+    top_rows = db.session.execute(
+        select(
+            Customer.name,
+            func.count(Order.id).label("orders"),
+            func.coalesce(func.sum(Order.total), 0).label("spent"),
+        )
+        .join(Order, Order.customer_id == Customer.id)
+        .where(Order.status.in_(REVENUE_STATUSES))
+        .group_by(Customer.id)
+        .order_by(func.sum(Order.total).desc())
+        .limit(5)
+    ).all()
+    top = [
+        {"name": r.name, "orders": int(r.orders), "spent": _f(r.spent)}
+        for r in top_rows
+    ]
+    return {
+        "total": total, "new_this_month": new_month,
+        "returning_pct": returning_pct, "top": top,
+    }
+
+
+def _build_stock():
+    """Saúde do estoque: contagem saudável/baixo/esgotado + fila de reposição."""
+    active = db.session.scalars(
+        select(Product).where(Product.is_active.is_(True))
+    ).all()
+
+    healthy = low = out = 0
+    units = 0
+    fila = []
+    for p in active:
+        stock = p.effective_stock
+        units += stock
+        if stock == 0:
+            out += 1
+        elif stock <= LOW_STOCK_THRESHOLD:
+            low += 1
+        else:
+            healthy += 1
+        if stock <= LOW_STOCK_THRESHOLD:
+            fila.append({
+                "name": p.name,
+                "variant": p.content_size or "",
+                "stock": stock,
+                "threshold": LOW_STOCK_THRESHOLD,
+            })
+
+    # Esgotados primeiro, depois menor estoque — ordem de urgência.
+    fila.sort(key=lambda it: it["stock"])
+    return {
+        "total_products": len(active),
+        "units": units,
+        "healthy": healthy,
+        "low": low,
+        "out": out,
+        "reposicao": fila[:8],
+    }
+
+
+def _build_recent_orders(limit: int = 6):
+    rows = db.session.execute(
+        select(Order, Customer.name)
+        .join(Customer, Order.customer_id == Customer.id)
+        .order_by(Order.created_at.desc())
+        .limit(limit)
+    ).all()
+    return [
+        {
+            "code": order.code,
+            "customer": customer_name,
+            "total": _f(order.total),
+            "status": order.status,
+            "created_at": order.created_at.isoformat() if order.created_at else None,
+        }
+        for order, customer_name in rows
+    ]
+
+
+@admin_bp.get("/dashboard")
+@jwt_required  # ►► JWT: dado administrativo, nunca público.
+def admin_dashboard():
+    """
+    GET /api/admin/dashboard
+
+    Devolve, de uma vez, o estado completo do painel inicial. Se ainda
+    não houver pedidos/clientes cadastrados, cada bloco volta zerado ou
+    vazio (a tela trata estados vazios) — nunca quebra por falta de dado.
+    """
+    today = date.today()
+    month_start = _month_start(today)
+    next_month = _month_start((month_start + timedelta(days=32)).date())
+
+    daily, monthly = _build_sales_series(today)
+
+    payload = {
+        "generated_at": datetime.now().isoformat(timespec="seconds"),
+        "period_label": today.strftime("%m/%Y"),
+        "kpis": _build_kpis(today, month_start),
+        "sales_daily": daily,
+        "sales_monthly": monthly,
+        "top_products": _build_top_products(month_start, next_month),
+        "customers": _build_customers(month_start, next_month),
+        "stock": _build_stock(),
+        "recent_orders": _build_recent_orders(),
+    }
+    return jsonify(payload)
+
+
+# ══════════════════════════════════════════════════════════════
 # APPLICATION FACTORY
 # ══════════════════════════════════════════════════════════════
 
@@ -1299,6 +1651,7 @@ def create_app(config_object: type = Config) -> Flask:
     app.register_blueprint(lines_bp, url_prefix="/api/lines")
     app.register_blueprint(needs_bp, url_prefix="/api/needs")
     app.register_blueprint(uploads_bp, url_prefix="/api/uploads")
+    app.register_blueprint(admin_bp, url_prefix="/api/admin")
 
     @app.get("/api/health")
     def health_check():
