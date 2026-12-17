@@ -56,7 +56,7 @@ CREATE TABLE users (
     username      VARCHAR(80)   NOT NULL,
     email         VARCHAR(160)  NOT NULL,
     password_hash VARCHAR(255)  NOT NULL,
-    role          ENUM('admin','editor') NOT NULL DEFAULT 'admin',
+    role          ENUM('admin','customer') NOT NULL DEFAULT 'customer',
     is_active     TINYINT(1)    NOT NULL DEFAULT 1,
     created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

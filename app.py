@@ -35,7 +35,7 @@ from flask_migrate import Migrate
 from sqlalchemy import select, func, Table, Column, Integer, ForeignKey
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
-from security import jwt_required, jwt_manager, hash_password, verify_password, current_user_claims
+from security import jwt_required, admin_required, jwt_manager, hash_password, verify_password, current_user_claims
 from flask_jwt_extended import create_access_token
 
 
@@ -134,7 +134,7 @@ class User(db.Model):
     username = db.Column(db.String(80), nullable=False, unique=True)
     email = db.Column(db.String(160), nullable=False, unique=True)
     password_hash = db.Column(db.String(255), nullable=False)
-    role = db.Column(db.Enum("admin", "editor", name="user_role"), nullable=False, default="admin")
+    role = db.Column(db.Enum("admin", "customer", name="user_role"), nullable=False, default="customer")
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, server_default=func.now())
     updated_at = db.Column(db.DateTime, server_default=func.now(), onupdate=func.now())
@@ -557,14 +557,21 @@ class ProductListQuery(BaseModel):
 
 
 class UserRegisterIn(BaseModel):
-    """Payload de entrada para POST /api/auth/register."""
+    """
+    Payload de entrada para POST /api/auth/register.
+
+    Propositalmente SEM campo `role`: este endpoint é o cadastro público
+    usado pela tela "Criar conta" do site (auth.js), então todo usuário
+    criado por aqui é sempre `customer` — a rota decide isso sozinha,
+    nunca a partir do que o cliente envia. Criar um admin é sempre um
+    passo manual direto no banco (ver orientação em register_user).
+    """
 
     model_config = ConfigDict(str_strip_whitespace=True)
 
     username: str = Field(min_length=3, max_length=80)
     email: str = Field(min_length=5, max_length=160)
     password: str = Field(min_length=8, max_length=128)
-    role: str = Field(default="admin")
 
 
 class UserLoginIn(BaseModel):
@@ -850,13 +857,17 @@ def register_user():
     """
     POST /api/auth/register
 
-    Cria um novo usuário administrativo. Rota pública por enquanto
-    (não há tela de login ainda), mas já valida username/email únicos
-    e nunca guarda a senha em texto puro.
+    Cadastro PÚBLICO de cliente — é o endpoint que a tela "Criar conta"
+    do site (auth.js) chama. Todo usuário criado aqui recebe
+    role="customer" fixo no código, nunca a partir do payload: mesmo que
+    alguém monte a requisição manualmente (fora do front) e tente mandar
+    um campo "role": "admin", ele é ignorado, porque UserRegisterIn nem
+    aceita esse campo e o valor abaixo é hardcoded.
 
-    ►► Quando o painel estiver pronto, considerar proteger esta rota
-    (ex.: só um admin existente pode criar outro) para não deixar
-    registro aberto a qualquer um em produção.
+    ►► A conta de admin (Sara) é criada manualmente direto no banco
+    (INSERT com password_hash gerado por security.hash_password), nunca
+    por este endpoint. Não existe e não deve existir rota pública que
+    crie admin.
     """
     try:
         payload = UserRegisterIn(**(request.get_json(silent=True) or {}))
@@ -873,7 +884,7 @@ def register_user():
         username=payload.username,
         email=payload.email,
         password_hash=hash_password(payload.password),
-        role=payload.role if payload.role in ("admin", "editor") else "admin",
+        role="customer",
     )
     db.session.add(user)
     db.session.commit()
@@ -970,7 +981,7 @@ def get_product_detail(slug: str):
 
 
 @catalog_bp.post("")
-@jwt_required  # ►► JWT: exige Authorization: Bearer <token> válido (ver /api/auth/login).
+@admin_required  # só admin pode criar produto — cliente autenticado não passa.
 def create_product():
     """
     POST /api/products
@@ -1032,7 +1043,7 @@ def create_product():
 
 
 @catalog_bp.put("/<string:slug>")
-@jwt_required  # ►► JWT: exige Authorization: Bearer <token> válido.
+@admin_required  # só admin pode editar produto.
 def update_product(slug: str):
     """
     PUT /api/products/<slug>
@@ -1098,7 +1109,7 @@ def update_product(slug: str):
 
 
 @catalog_bp.delete("/<string:slug>")
-@jwt_required  # ►► JWT: exige Authorization: Bearer <token> válido.
+@admin_required  # só admin pode excluir produto.
 def delete_product(slug: str):
     """
     DELETE /api/products/<slug>
@@ -1127,7 +1138,7 @@ def delete_product(slug: str):
 
 
 @catalog_bp.patch("/<string:slug>/status")
-@jwt_required  # ►► JWT: exige Authorization: Bearer <token> válido.
+@admin_required  # só admin pode ativar/desativar produto.
 def toggle_product_status(slug: str):
     """
     PATCH /api/products/<slug>/status
@@ -1151,7 +1162,7 @@ def toggle_product_status(slug: str):
 
 
 @catalog_bp.get("/admin/summary")
-@jwt_required  # ►► JWT: dado administrativo, não é público.
+@admin_required  # dado administrativo — não pode vazar para customer.
 def product_summary():
     """
     GET /api/products/admin/summary
@@ -1235,7 +1246,7 @@ def _allowed_upload(filename: str) -> bool:
 
 
 @uploads_bp.post("")
-@jwt_required  # ►► JWT: só usuário autenticado sobe arquivo no servidor.
+@admin_required  # só admin sobe imagem de produto no servidor — não qualquer autenticado.
 def upload_product_image():
     """
     POST /api/uploads  (multipart/form-data, campo "file")

@@ -13,7 +13,10 @@ que o restante da API já referencia, para que ligar a autenticação
 no futuro seja "preencher a função", não "redesenhar a API".
 """
 
+from functools import wraps
+
 import bcrypt
+from flask import jsonify
 from flask_jwt_extended import JWTManager, jwt_required as _jwt_required, get_jwt_identity, get_jwt
 
 
@@ -29,8 +32,50 @@ def jwt_required(view_func):
     (comportamento padrão do @jwt_required() da extensão). Os dados
     do usuário autenticado ficam disponíveis via get_jwt_identity()
     e get_jwt() dentro da view.
+
+    Só confirma QUEM é o usuário (autenticação). Não confirma O QUE
+    ele pode fazer — para isso, ver admin_required abaixo.
     """
     return _jwt_required()(view_func)
+
+
+def admin_required(view_func):
+    """
+    Decorator de AUTORIZAÇÃO: exige um token válido (como jwt_required)
+    e, além disso, exige que a claim "role" do token seja "admin".
+
+    Por que isso é necessário além de @jwt_required: um token válido
+    só prova que a pessoa fez login com sucesso — não diz se ela é a
+    Sara (admin) ou uma cliente comum (customer). Toda rota que mexe
+    em catálogo (criar/editar/excluir produto, upload de imagem,
+    resumo administrativo) precisa deste decorator, nunca só do
+    jwt_required sozinho, senão qualquer cliente autenticado consegue
+    chamar rotas de admin.
+
+    Uso: aplicar @admin_required no lugar de @jwt_required (não os
+    dois empilhados — admin_required já inclui a checagem de token).
+    """
+    @wraps(view_func)
+    def wrapper(*args, **kwargs):
+        return _jwt_required()(_check_admin_then_call(view_func))(*args, **kwargs)
+    return wrapper
+
+
+def _check_admin_then_call(view_func):
+    """
+    Função auxiliar de admin_required: roda DEPOIS que o
+    @jwt_required() interno já validou o token (então get_jwt() aqui
+    dentro é seguro de chamar). Se a role não for "admin", devolve 403
+    (Forbidden) — token válido, mas sem permissão — em vez de deixar a
+    view rodar.
+    """
+    @wraps(view_func)
+    def inner(*args, **kwargs):
+        claims = get_jwt()
+        if claims.get("role") != "admin":
+            return jsonify({"error": "admin_required"}), 403
+        return view_func(*args, **kwargs)
+    return inner
 
 
 def current_user_identity():
