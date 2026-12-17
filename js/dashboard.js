@@ -355,22 +355,6 @@
         sync();
     }
 
-    /* ── Navegação por hash ── */
-    function route() {
-        const links = Array.from(document.querySelectorAll('.menu a'));
-        const active = links.find((a) => a.hash === location.hash) || links[0];
-        links.forEach((a) => a.removeAttribute('aria-current'));
-        active.setAttribute('aria-current', 'page');
-        $('#title').textContent = active.title;
-        const isDashboard = active.dataset.view === 'dashboard';
-        // a seção usa o id "dashboard"
-        $('#dashboard').hidden = !isDashboard;
-        $('#soon').hidden = isDashboard;
-        window.scrollTo(0, 0);
-    }
-
-    window.addEventListener('hashchange', route);
     initSidebar();
-    route();
     loadDashboard();
 })();

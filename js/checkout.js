@@ -532,6 +532,8 @@
     const total = Math.max(0, s.subtotal - s.discount) + shipping;
     const cfg = s.config || {};
     const pagar = co.payment === 'pix' ? total * (1 - (cfg.pixDiscount || 0)) : total;
+    // desconto aplicado pela forma de pagamento (ex.: Pix à vista)
+    const paymentDiscount = +(total - pagar).toFixed(2);
     const orderId = '#' + Date.now().toString().slice(-6);
 
     // registra o pedido no histórico (Minha conta / perfil) — pronto para o backend
@@ -543,7 +545,20 @@
         count: s.count,
         status: 'Aguardando pagamento',
         delivery: co.delivery.name,
-        items: s.items
+        items: s.items,
+        // resumo detalhado: valores, descontos e frete
+        subtotal: s.subtotal,
+        discount: s.discount || 0,
+        coupon: s.coupon || '',
+        shipping: shipping,
+        paymentDiscount: paymentDiscount > 0 ? paymentDiscount : 0,
+        paymentDiscountLabel: paymentDiscount > 0 ? payLabel(co.payment) + ' à vista' : '',
+        // endereço de entrega, pagamento e dados do cliente/fiscais
+        address: addr,
+        payment: payLabel(co.payment),
+        customer: { name, email, phone, cpf },
+        billingSame: co.billingSame,
+        billing: co.billingSame ? null : co.billing
       });
     }
 

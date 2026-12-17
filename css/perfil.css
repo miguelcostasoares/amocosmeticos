@@ -455,6 +455,40 @@ body.perfil-modal-open { overflow: hidden; }
 .omodal-item-total { flex-shrink: 0; font-family: var(--sans); font-size: 14px; font-weight: 700; color: var(--lilas-deep); }
 .omodal-empty { font-family: var(--sans); font-size: 13px; color: var(--ink-muted); }
 
+/* item como link para a página do produto */
+.omodal-item-link {
+  flex: 1; min-width: 0;
+  display: flex; align-items: center; gap: 12px;
+  text-decoration: none; color: inherit;
+  padding: 6px; margin: -6px;
+  border-radius: 12px;
+  transition: background .2s ease;
+}
+.omodal-item-link.is-static { cursor: default; }
+a.omodal-item-link:hover { background: var(--lilas-whisper); }
+a.omodal-item-link:hover .omodal-item-name { color: var(--lilas-deep); }
+a.omodal-item-link:focus-visible { outline: 2px solid var(--lilas); outline-offset: 2px; }
+.omodal-item-name { transition: color .2s ease; }
+/* seta "abrir produto": discreta, aparece/realça ao passar o mouse */
+.omodal-item-go {
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  width: 26px; height: 26px; border-radius: 50%;
+  color: var(--lilas-deep); background: var(--lilas-ghost);
+  opacity: 0; transform: translateX(-4px);
+  transition: opacity .2s ease, transform .2s ease;
+}
+.omodal-item-go svg { width: 14px; height: 14px; }
+a.omodal-item-link:hover .omodal-item-go,
+a.omodal-item-link:focus-visible .omodal-item-go { opacity: 1; transform: translateX(0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .omodal-item-link, .omodal-item-name, .omodal-item-go { transition: none; }
+}
+/* em telas sem hover (toque), a seta fica sempre visível */
+@media (hover: none) {
+  .omodal-item-go { opacity: 1; transform: none; }
+}
+
 .omodal-totais {
   border-top: 1px solid var(--lilas-ghost);
   padding-top: 14px; margin-bottom: 18px;

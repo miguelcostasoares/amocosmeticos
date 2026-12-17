@@ -94,7 +94,8 @@
     // alvo de localização (geolocalização)
     geo:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.2"/><path d="M12 2v3.2M12 18.8V22M2 12h3.2M18.8 12H22"/></svg>',
     close:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 6l12 12M18 6 6 18"/></svg>',
-    chevron:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>'
+    chevron:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>',
+    arrow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>'
   };
 
   /* ════════════ guarda de autenticação ════════════ */
@@ -340,10 +341,10 @@
     return card(ico.heart, 'Produtos favoritos', 'Toque para abrir o produto que você salvou.', inner);
   }
 
-  /** Link do favorito: vai direto ao produto (produto.html?id=…), não ao catálogo. */
-  function favHref(p) {
+  /** Link direto ao produto (produto.html?id=…); cai no catálogo quando não há id. */
+  function prodHref(p) {
     if (p && p.id) return '/produto.html?id=' + encodeURIComponent(p.id);
-    // fallback p/ favoritos antigos (sem id): tenta resolver pelo nome no catálogo
+    // fallback p/ registros antigos (sem id): tenta resolver pelo nome no catálogo
     if (p && p.name && window.Amo && typeof window.Amo.byName === 'function') {
       const found = window.Amo.byName(p.name);
       if (found) return '/produto.html?id=' + encodeURIComponent(found.id);
@@ -351,6 +352,15 @@
     // último recurso: busca no catálogo
     return '/catalogo.html?q=' + encodeURIComponent((p && p.name) || '');
   }
+
+  /** Só há link confiável quando o item tem id ou é resolvível pelo nome. */
+  function temLink(p) {
+    if (p && p.id) return true;
+    return !!(p && p.name && window.Amo && typeof window.Amo.byName === 'function' && window.Amo.byName(p.name));
+  }
+
+  /** Mantido por compatibilidade com a seção de favoritos. */
+  const favHref = prodHref;
 
   function favCard(p) {
     return '<a class="perfil-fav" href="' + esc(favHref(p)) + '">' +
@@ -632,18 +642,26 @@
     const d = o.date ? new Date(o.date) : null;
     const ds = d && !isNaN(d) ? d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' }) : '';
 
-    // itens
+    // itens — thumb + infos viram link para a página do produto quando possível
     const itensHtml = (o.items || []).map((it) => {
       const qty = it.qty || 1;
       const unit = brl(it.price);
       const linha = (typeof it.price === 'number') ? brl(it.price * qty) : '';
-      return '<li class="omodal-item">' +
-        '<span class="omodal-item-thumb"><img src="' + esc(it.img || '') + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'"></span>' +
+      const miolo =
+        '<span class="omodal-item-thumb"><img src="' + esc(it.img || '') + '" alt="' + esc(it.name || '') + '" loading="lazy" onerror="this.style.visibility=\'hidden\'"></span>' +
         '<div class="omodal-item-info">' +
           (it.brand ? '<span class="omodal-item-brand">' + esc(it.brand) + '</span>' : '') +
           '<span class="omodal-item-name">' + esc(it.name || '') + '</span>' +
           '<span class="omodal-item-unit">' + esc(qty) + ' × ' + esc(unit) + '</span>' +
-        '</div>' +
+        '</div>';
+      // envolve em <a> só quando há destino confiável; senão mantém como bloco estático
+      const corpo = temLink(it)
+        ? '<a class="omodal-item-link" href="' + esc(prodHref(it)) + '" aria-label="Ver ' + esc(it.name || 'produto') + '">' +
+            miolo + '<span class="omodal-item-go" aria-hidden="true">' + ico.arrow + '</span>' +
+          '</a>'
+        : '<div class="omodal-item-link is-static">' + miolo + '</div>';
+      return '<li class="omodal-item">' +
+        corpo +
         (linha ? '<span class="omodal-item-total">' + esc(linha) + '</span>' : '') +
       '</li>';
     }).join('');
@@ -653,6 +671,7 @@
     if (o.subtotal != null) rows.push(resumoLinha('Subtotal', brl(o.subtotal)));
     if (o.discount)         rows.push(resumoLinha('Desconto' + (o.coupon ? ' (' + o.coupon + ')' : ''), '− ' + brl(o.discount), 'is-discount'));
     if (o.shipping != null) rows.push(resumoLinha('Frete' + (o.delivery ? ' (' + o.delivery + ')' : ''), o.shipping === 0 ? 'Grátis' : brl(o.shipping)));
+    if (o.paymentDiscount)  rows.push(resumoLinha('Desconto' + (o.paymentDiscountLabel ? ' (' + o.paymentDiscountLabel + ')' : ' no pagamento'), '− ' + brl(o.paymentDiscount), 'is-discount'));
     const totaisHtml = rows.length
       ? '<div class="omodal-totais">' + rows.join('') + '<div class="omodal-total-row"><span>Total</span><strong>' + esc(o.total || '') + '</strong></div></div>'
       : '<div class="omodal-totais"><div class="omodal-total-row"><span>Total</span><strong>' + esc(o.total || '') + '</strong></div></div>';

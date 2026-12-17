@@ -242,6 +242,8 @@
     trackView: (p) => { if (p && p.name) pushUnique(VIEWS_KEY, p, MAX_VIEWS); },
     recordOrder: (o) => {
       o = o || {};
+      // Monta o pedido preservando o resumo detalhado (endereço, descontos,
+      // frete, pagamento e cliente) para que a tela de perfil o exiba por completo.
       const order = {
         id: o.id || ('#' + Date.now().toString().slice(-6)),
         date: o.date || new Date().toISOString(),
@@ -251,6 +253,19 @@
         delivery: o.delivery || '',
         items: Array.isArray(o.items) ? o.items : []
       };
+      // Valores do resumo (números) — gravados só quando informados pelo checkout.
+      if (o.subtotal != null)        order.subtotal = o.subtotal;
+      if (o.discount != null)        order.discount = o.discount;
+      if (o.coupon)                  order.coupon = o.coupon;
+      if (o.shipping != null)        order.shipping = o.shipping;
+      if (o.paymentDiscount != null) order.paymentDiscount = o.paymentDiscount;
+      if (o.paymentDiscountLabel)    order.paymentDiscountLabel = o.paymentDiscountLabel;
+      // Endereço de entrega, pagamento e dados do cliente/fiscais.
+      if (o.address)                 order.address = o.address;
+      if (o.payment)                 order.payment = o.payment;
+      if (o.customer)                order.customer = o.customer;
+      if (o.billingSame != null)     order.billingSame = o.billingSame;
+      if (o.billing)                 order.billing = o.billing;
       write(ORDERS_KEY, [order].concat(read(ORDERS_KEY, [])).slice(0, 20));
     }
   };
