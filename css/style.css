@@ -459,14 +459,36 @@ body {
 }
 
 /* botão "Entrar na área de admin" — some por padrão (hidden no HTML);
-   só aparece quando js/auth.js confirma role === 'admin' */
+   só aparece quando js/auth.js confirma role === 'admin'.
+   Pílula com ícone + texto (não usa mais .nav-btn, que é p/ ícone só). */
 .nav-admin {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 16px 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--gold-deep);
+  background: transparent;
   color: var(--gold-deep);
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.25s, color 0.25s, transform 0.2s;
+}
+
+.nav-admin svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
 }
 
 .nav-admin:hover {
-  background: var(--lilas-ghost);
-  color: var(--gold-deep);
+  background: var(--gold-deep);
+  color: var(--white);
+  transform: translateY(-1px);
 }
 
 .nav-admin[hidden] {
@@ -5445,6 +5467,20 @@ body {
   .nav-btn svg {
     width: 20px;
     height: 20px;
+  }
+
+  /* No mobile o texto some e a pílula vira um ícone redondo,
+     igual aos outros botões da nav, pra não espremer o header. */
+  .nav-admin {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    justify-content: center;
+  }
+
+  .nav-admin span {
+    display: none;
   }
 
   .nav-toggle {
