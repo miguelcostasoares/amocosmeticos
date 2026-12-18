@@ -1614,7 +1614,7 @@ def _build_recent_orders(limit: int = 6):
 
 
 @admin_bp.get("/dashboard")
-@jwt_required  # ►► JWT: dado administrativo, nunca público.
+@admin_required  # dado administrativo — nunca customer.
 def admin_dashboard():
     """
     GET /api/admin/dashboard

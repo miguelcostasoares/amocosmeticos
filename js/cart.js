@@ -353,7 +353,7 @@
     box.dataset.opts = JSON.stringify(opts);
   }
 
-  /* ──────────────── NAVBAR (contador + trava + anim) ──────────────── */
+  /* ──────────────── NAVBAR (contador + anim) ──────────────── */
   function syncBag(n) {
     const badge = $('.nav-bag-count');
     const bag = $('.nav-bag');
@@ -361,8 +361,6 @@
       badge.textContent = n;
       badge.classList.toggle('is-zero', n === 0);
     }
-    // TRAVA: body.cart-has-items faz a navbar não sumir ao rolar
-    document.body.classList.toggle('cart-has-items', n > 0);
     if (bag) bag.setAttribute('aria-label', n > 0 ? `Sacola — ${n} ${n === 1 ? 'item' : 'itens'}` : 'Sacola');
   }
   function bumpBag() {

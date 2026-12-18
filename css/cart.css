@@ -504,13 +504,6 @@
   100% { transform: none; }
 }
 
-/* ── Trava da navbar: quando há item na sacola, ela
-   não some ao rolar (a classe é controlada por cart.js
-   e lida por initNav em script.js). Mantém o encolher. ── */
-body.cart-has-items .nav.nav-hidden {
-  transform: translateX(-50%) translateY(0);
-}
-
 /* "voo" do produto até a sacola ao adicionar (opcional, sutil) */
 .cart-fly {
   position: fixed;

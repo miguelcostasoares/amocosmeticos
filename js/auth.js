@@ -54,7 +54,7 @@
     const s = getSession();
     if (!s) return null;
     const profile = read(PROFILE_KEY, {}) || {};
-    return { email: s.email, name: s.name || profile.name || '', token: s.token || null };
+    return { email: s.email, name: s.name || profile.name || '', token: s.token || null, role: s.role || null };
   }
   function getToken() { const s = getSession(); return (s && s.token) || null; }
 
@@ -66,6 +66,7 @@
       email: data.email,
       name:  data.name || '',
       token: data.token || null,
+      role:  data.role || null,
       loggedAt: new Date().toISOString()
     };
     write(SESSION_KEY, session);
@@ -389,7 +390,7 @@
     return window.AmoAPI.authLogin({ username: creds.email, password: creds.password })
       .then((res) => {
         const user = (res && res.user) || {};
-        setSession({ email: creds.email, name: user.username || '', token: res && res.access_token });
+        setSession({ email: creds.email, name: user.username || '', token: res && res.access_token, role: user.role || null });
         return getUser();
       })
       .catch((err) => {
@@ -401,7 +402,13 @@
   function register(data) {
     return window.AmoAPI.authRegister({ username: data.email, email: data.email, password: data.password })
       .then(() => login({ email: data.email, password: data.password }))
-      .then(() => { setSession({ email: data.email, name: data.name }); return getUser(); })
+      .then((user) => {
+        // completa o nome escolhido no cadastro sem perder token/role que login() já gravou
+        const profile = read(PROFILE_KEY, {}) || {};
+        profile.name = data.name;
+        write(PROFILE_KEY, profile);
+        return user;
+      })
       .catch((err) => {
         if (err && err.status === 409) throw new Error('Já existe uma conta com este e-mail.');
         throw new Error('Não foi possível criar a conta agora.');
@@ -486,11 +493,19 @@
         delete btn.dataset.initial;
       }
     });
+
+    // botão "Entrar na área de admin": só visível para quem está logado com role 'admin'
+    $$('#navAdminTrigger').forEach((btn) => {
+      btn.hidden = !(authed && user && user.role === 'admin');
+    });
   }
+
+  function getRole() { const u = getUser(); return u ? u.role : null; }
+  function isAdmin()  { return getRole() === 'admin'; }
 
   /* ──────────────── API pública ──────────────── */
   window.AmoAuth = {
-    isAuthed, getUser, getToken,
+    isAuthed, getUser, getToken, getRole, isAdmin,
     openLogin, close,
     login, register, recover, logout,
     requireAuth,

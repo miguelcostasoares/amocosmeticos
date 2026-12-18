@@ -114,9 +114,12 @@ body {
   box-shadow: 0 10px 44px rgba(45, 33, 48, 0.12);
 }
 
-/* esconde ao descer, reaparece ao subir */
+/* esconde ao descer, reaparece ao subir.
+   -100% tira a própria altura e o -100px extra cobre a distância do topo
+   (top = topbar-h + margem), garantindo que a barra saia 100% da tela
+   mesmo com a logo maior. */
 .nav.nav-hidden {
-  transform: translateX(-50%) translateY(-140%);
+  transform: translateX(-50%) translateY(calc(-100% - 100px));
 }
 
 .nav-brand {
@@ -455,6 +458,21 @@ body {
   height: 22px;
 }
 
+/* botão "Entrar na área de admin" — some por padrão (hidden no HTML);
+   só aparece quando js/auth.js confirma role === 'admin' */
+.nav-admin {
+  color: var(--gold-deep);
+}
+
+.nav-admin:hover {
+  background: var(--lilas-ghost);
+  color: var(--gold-deep);
+}
+
+.nav-admin[hidden] {
+  display: none;
+}
+
 /* contador da sacola */
 .nav-bag-count {
   position: absolute;
@@ -639,15 +657,16 @@ body {
   }
 }
 
-/* Celular: a hero vira 4/3; alinhamos o banner à esquerda para manter o
-   título e o botão visíveis, e reposicionamos o hotspot sobre o botão. */
+/* Celular: alinhamos o banner à esquerda para manter a mensagem (título,
+   subtítulo e botão) sempre inteira, e reposicionamos o hotspot sobre o
+   botão conforme o recorte do novo enquadramento 16/9. */
 @media (max-width: 560px) {
   .hero-slide-img {
     object-position: left center;
   }
   .hero-cta {
-    left: 49.5%;
-    width: 37%;
+    left: 36.7%;
+    width: 27.4%;
   }
 }
 
@@ -5008,8 +5027,8 @@ body {
   }
 
   .nav-logo {
-    width: 54px;
-    height: 54px;
+    width: 60px;
+    height: 60px;
   }
 
   .prod-grid {
@@ -5402,15 +5421,15 @@ body {
     padding: 8px 14px;
   }
 
-  /* logo menor libera espaço para os botões da direita */
+  /* logo com mais presença no mobile; ainda sobra espaço para as ações */
   .nav-logo {
-    width: 46px;
-    height: 46px;
+    width: 60px;
+    height: 60px;
   }
 
   .nav.scrolled .nav-logo {
-    width: 44px;
-    height: 44px;
+    width: 56px;
+    height: 56px;
   }
 
   /* grupo de ações: botões menores e próximos, bem alinhados */
@@ -5438,8 +5457,8 @@ body {
 /* ── Celular pequeno (≤380px): aperta um pouco mais ── */
 @media (max-width: 380px) {
   .nav-logo {
-    width: 42px;
-    height: 42px;
+    width: 52px;
+    height: 52px;
   }
 
   .nav-btn,
@@ -5475,6 +5494,8 @@ body {
 
 @media (max-width: 560px) {
   .hero {
-    aspect-ratio: 4 / 3;   /* celular: banner com presença de verdade */
+    /* 16/9 mantém boa presença sem recortar a mensagem do banner
+       (o 4/3 anterior cortava o título "ÓLEO EXTRAORDINÁRIO") */
+    aspect-ratio: 16 / 9;
   }
 }

@@ -190,14 +190,9 @@
       const y = window.scrollY;
       nav.classList.toggle('scrolled', y > 50);
 
-      // TRAVA DA SACOLA: se houver item no carrinho (cart.js marca
-      // body.cart-has-items), a navbar NÃO some ao descer — só encolhe.
-      // Sem item, mantém o comportamento original (esconde ao descer).
-      const cartLocked = document.body.classList.contains('cart-has-items');
-
-      if (cartLocked) {
-        nav.classList.remove('nav-hidden');
-      } else if (!nav.classList.contains('nav-open')) {
+      // Esconde ao descer e reaparece ao subir — sempre, mesmo com itens
+      // na sacola (não há mais a trava que mantinha a navbar fixa).
+      if (!nav.classList.contains('nav-open')) {
         if (y > lastY && y > 320) nav.classList.add('nav-hidden');
         else                      nav.classList.remove('nav-hidden');
       }
