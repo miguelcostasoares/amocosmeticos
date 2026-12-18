@@ -905,7 +905,15 @@ def login_user():
     except Exception as exc:
         return jsonify({"error": "invalid_payload", "details": str(exc)}), 400
 
-    user = db.session.scalar(select(User).where(User.username == payload.username))
+    # auth.js manda o e-mail digitado no campo "username" do payload (a
+    # tela só pede e-mail, não tem campo de username) — então aceitamos
+    # login tanto por username quanto por email para não depender dos
+    # dois serem iguais no banco.
+    user = db.session.scalar(
+        select(User).where(
+            (User.username == payload.username) | (User.email == payload.username)
+        )
+    )
     if user is None or not user.is_active or not verify_password(payload.password, user.password_hash):
         return jsonify({"error": "invalid_credentials"}), 401
 
