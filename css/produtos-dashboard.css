@@ -807,8 +807,9 @@ progress {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    height: 42px;
+    gap: 10px;
+    width: 100%;
+    height: 44px;
     padding: 0 14px;
     border: 1px solid var(--lilas-ghost);
     border-radius: 10px;
@@ -818,13 +819,40 @@ progress {
     color: var(--plum);
     text-align: left;
     cursor: pointer;
+    transition: border-color .2s, box-shadow .2s;
+}
+
+.cat-trigger:hover {
+    border-color: var(--lilas);
+}
+
+.cat-trigger[aria-expanded="true"] {
+    border-color: var(--lilas);
+    box-shadow: 0 0 0 3px rgba(180, 142, 183, .18);
 }
 
 .field-block .cat-trigger-text {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
     font: inherit;
+    font-weight: 600;
     color: inherit;
     letter-spacing: normal;
     text-transform: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.field-block .cat-trigger-text small {
+    font-size: .78rem;
+    font-weight: 400;
+    color: var(--muted);
+}
+
+.field-block .cat-trigger-text.is-placeholder {
+    font-weight: 400;
+    color: var(--muted);
 }
 
 .cat-trigger svg {
@@ -848,27 +876,62 @@ progress {
 
 .cat-panel {
     margin-top: 6px;
-    padding: 10px;
     border: 1px solid var(--lilas-ghost);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--white);
+    box-shadow: 0 10px 28px rgba(45, 33, 48, .08);
+    overflow: hidden;
+}
+
+.cat-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--lilas-ghost);
+}
+
+.cat-search svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2;
+}
+
+.field-block .cat-search input[type="search"] {
+    flex: 1;
+    height: 42px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    outline: none;
 }
 
 .cat-list {
     display: grid;
     gap: 2px;
-    max-height: 260px;
-    margin-top: 8px;
+    max-height: 240px;
+    padding: 6px;
     overflow-y: auto;
 }
 
 .cat-group {
-    margin-top: 10px;
-    padding: 0 10px;
-    font-size: .72rem;
+    margin-top: 8px;
+    padding: 6px 10px 4px;
+    font-size: .7rem;
     font-weight: 700;
-    letter-spacing: .06em;
+    letter-spacing: .08em;
     text-transform: uppercase;
+    color: var(--lilas-deep);
+}
+
+.cat-empty {
+    padding: 16px 10px;
+    font-size: .83rem;
+    text-align: center;
     color: var(--muted);
 }
 
@@ -878,7 +941,10 @@ progress {
 
 .cat-opt,
 .cat-add {
-    padding: 9px 10px 9px 18px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 10px;
     border: none;
     border-radius: 8px;
     background: transparent;
@@ -890,7 +956,6 @@ progress {
 }
 
 .cat-opt:hover,
-.cat-add:hover,
 .cat-opt.is-selected {
     background: var(--lilas-ghost);
 }
@@ -899,21 +964,62 @@ progress {
     font-weight: 700;
 }
 
-.cat-add {
+.cat-opt.is-selected::after {
+    content: '✓';
+    color: var(--lilas-deep);
+}
+
+/* quantidade de produtos da subcategoria */
+.cat-opt small {
+    margin-left: auto;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: #f6f1f7;
+    font-size: .72rem;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+/* "+ Nova subcategoria": botão tracejado dentro de cada grupo */
+.cat-list .cat-add {
+    justify-self: start;
+    margin: 2px 0 4px 10px;
+    padding: 5px 12px;
+    border: 1px dashed var(--lilas);
+    border-radius: 999px;
+    font-size: .78rem;
     font-weight: 600;
     color: var(--lilas-deep);
 }
 
-/* "+ Nova categoria" (último item da lista) */
-.cat-add[data-target="nova-linha"] {
-    margin-top: 8px;
-    padding-left: 10px;
-    border-top: 1px dashed var(--lilas-ghost);
-    border-radius: 0 0 8px 8px;
+.cat-list .cat-add:hover {
+    background: var(--lilas-ghost);
 }
 
-.cat-new {
-    margin: 2px 0 2px 8px;
+.cat-list .cat-new {
+    margin: 2px 0 6px 10px;
+}
+
+/* "+ Nova categoria": fixo no rodapé, fora da lista rolável */
+.cat-footer {
+    padding: 8px;
+    border-top: 1px solid var(--lilas-ghost);
+    background: #faf7fb;
+}
+
+.cat-footer .cat-add {
+    width: 100%;
+    padding: 10px 12px;
+    font-weight: 700;
+    color: var(--lilas-deep);
+}
+
+.cat-footer .cat-add:hover {
+    background: var(--lilas-ghost);
+}
+
+.cat-footer .cat-new {
+    width: 100%;
 }
 
 .icon-btn--remove {

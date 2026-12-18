@@ -27,6 +27,7 @@
 
   /* ──────────────── chaves e config ──────────────── */
   const SESSION_KEY  = 'amo_session_v1';  // { email, name, token, loggedAt }
+  const ADMIN_TOKEN_KEY = 'amo_admin_token'; // lido pelo painel admin (sessionStorage)
   const PROFILE_KEY  = 'amo_user_v1';     // compartilhada com account.js
   const MIN_SENHA    = 8;
 
@@ -391,6 +392,11 @@
       .then((res) => {
         const user = (res && res.user) || {};
         setSession({ email: creds.email, name: user.username || '', token: res && res.access_token, role: user.role || null });
+        // O painel admin lê o token daqui (some ao fechar a aba)
+        try {
+          if (user.role === 'admin' && res && res.access_token) sessionStorage.setItem(ADMIN_TOKEN_KEY, res.access_token);
+          else sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+        } catch (e) { /* storage indisponível */ }
         return getUser();
       })
       .catch((err) => {
@@ -426,6 +432,7 @@
 
   function logout() {
     try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* noop */ }
+    try { sessionStorage.removeItem(ADMIN_TOKEN_KEY); } catch (e) { /* noop */ }
     updateAccountUI();
     emitChange();
   }

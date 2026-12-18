@@ -12,6 +12,7 @@
     const LOW_STOCK_THRESHOLD = 5;
     const PAGE_SIZE = 12;
 
+    // O token do admin é gravado pelo auth.js no login (sessionStorage, chave amo_admin_token)
     function getToken() {
         return sessionStorage.getItem('amo_admin_token');
     }
@@ -101,7 +102,17 @@
     function setCategory(id) {
         const cat = state.categories.find((c) => String(c.id) === String(id));
         $('#fCategory').value = cat ? cat.id : '';
-        $('#catTriggerText').textContent = cat ? cat.line_name + ' — ' + cat.name : 'Selecione…';
+        // categoria em cinza + subcategoria em destaque (ou o placeholder)
+        const text = $('#catTriggerText');
+        text.textContent = '';
+        text.classList.toggle('is-placeholder', !cat);
+        if (cat) {
+            const line = document.createElement('small');
+            line.textContent = cat.line_name + ' ›';
+            text.append(line, ' ' + cat.name);
+        } else {
+            text.textContent = 'Selecione…';
+        }
         $('#catTrigger').classList.remove('is-invalid');
     }
 
@@ -134,15 +145,19 @@
                 const selected = String(c.id) === $('#fCategory').value ? ' is-selected' : '';
                 box.insertAdjacentHTML('beforeend',
                     '<button type="button" class="cat-opt' + selected + '" role="option" data-id="' + c.id + '">' +
-                    escapeHtml(c.name) + '</button>');
+                    escapeHtml(c.name) + '<small>' + (c.product_count || 0) + '</small></button>');
             });
             box.insertAdjacentHTML('beforeend',
                 newRowHtml(line.slug, '+ Nova subcategoria', 'Nome da subcategoria + Enter'));
         });
-        box.insertAdjacentHTML('beforeend',
-            newRowHtml('nova-linha', '+ Nova categoria', 'Nome da categoria + Enter'));
+        if (term && !box.children.length) {
+            box.innerHTML = '<p class="cat-empty">Nenhuma subcategoria encontrada.</p>';
+        }
 
-        const input = box.querySelector('.cat-new');
+        // "+ Nova categoria" fica fixo no rodapé do painel, fora da lista rolável
+        $('#catPanelFooter').innerHTML = newRowHtml('nova-linha', '+ Nova categoria', 'Nome da categoria + Enter');
+
+        const input = $('#catPanel .cat-new');
         if (input) input.focus();
     }
 

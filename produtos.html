@@ -203,8 +203,12 @@
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                             </button>
                             <div class="cat-panel" id="catPanel" hidden>
-                                <input type="search" id="catSearch" placeholder="Buscar subcategoria…" autocomplete="off">
+                                <div class="cat-search">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                                    <input type="search" id="catSearch" placeholder="Buscar subcategoria…" autocomplete="off">
+                                </div>
                                 <div class="cat-list" id="catPanelList" role="listbox"></div>
+                                <div class="cat-footer" id="catPanelFooter"></div>
                             </div>
                         </div>
                     </div>
