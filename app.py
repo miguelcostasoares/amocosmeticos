@@ -23,6 +23,8 @@ placeholders de criptografia/token ficam em security.py (módulo à parte).
 """
 
 import os
+import re
+import unicodedata
 import uuid
 from decimal import Decimal
 from datetime import datetime, date, timedelta
@@ -1241,6 +1243,59 @@ def list_categories():
     ])
 
 
+def _slugify(text: str, max_len: int) -> str:
+    """'Máscaras & Cremes' → 'mascaras-cremes' (sem acento, minúsculo, só letras/números/hífen)."""
+    ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")[:max_len].strip("-")
+
+
+@categories_bp.post("")
+@admin_required  # só admin cria subcategoria.
+def create_category():
+    """
+    POST /api/categories
+    Body: { "name": "Condicionadores", "line_slug": "capilar" }
+
+    Criação rápida de subcategoria dentro de uma linha existente (usada pelo
+    formulário de produto). Se já existir uma com o mesmo nome na mesma linha,
+    devolve a existente (200), então um clique duplo não duplica.
+    """
+    body = request.get_json(silent=True) or {}
+    name = str(body.get("name") or "").strip()
+    slug = _slugify(name, 80)
+    if not slug or len(name) > 80:
+        return jsonify({"error": "invalid_payload", "details": "name (1–80 caracteres) é obrigatório"}), 400
+
+    line = db.session.scalar(select(ProductLine).where(ProductLine.slug == body.get("line_slug")))
+    if line is None:
+        return jsonify({"error": "line_not_found"}), 404
+
+    # categories.name e categories.slug são únicos no banco inteiro
+    category = db.session.scalar(
+        select(Category).where((Category.slug == slug) | (func.lower(Category.name) == name.lower()))
+    )
+    if category is not None and category.line_id != line.id:
+        return jsonify({"error": "category_name_taken"}), 409
+
+    status = 200
+    if category is None:
+        next_order = (db.session.scalar(
+            select(func.coalesce(func.max(Category.display_order), 0)).where(Category.line_id == line.id)
+        ) or 0) + 1
+        category = Category(line_id=line.id, name=name, slug=slug, display_order=next_order)
+        db.session.add(category)
+        db.session.commit()
+        status = 201
+
+    return jsonify({
+        "id": category.id,
+        "name": category.name,
+        "slug": category.slug,
+        "line_slug": line.slug,
+        "line_name": line.name,
+    }), status
+
+
 lines_bp = Blueprint("lines", __name__)
 needs_bp = Blueprint("needs", __name__)
 uploads_bp = Blueprint("uploads", __name__)
@@ -1339,6 +1394,36 @@ def list_lines():
         }
         for line in lines
     ])
+
+
+@lines_bp.post("")
+@admin_required  # só admin cria categoria (linha).
+def create_line():
+    """
+    POST /api/lines
+    Body: { "name": "Maquiagem" }
+
+    Criação rápida de categoria (linha) pelo formulário de produto.
+    Se o nome já existir, devolve a existente (200).
+    """
+    body = request.get_json(silent=True) or {}
+    name = str(body.get("name") or "").strip()
+    slug = _slugify(name, 40)
+    if not slug or len(name) > 80:
+        return jsonify({"error": "invalid_payload", "details": "name (1–80 caracteres) é obrigatório"}), 400
+
+    line = db.session.scalar(
+        select(ProductLine).where((ProductLine.slug == slug) | (func.lower(ProductLine.name) == name.lower()))
+    )
+    status = 200
+    if line is None:
+        next_order = (db.session.scalar(select(func.coalesce(func.max(ProductLine.display_order), 0))) or 0) + 1
+        line = ProductLine(slug=slug, name=name, display_order=next_order)
+        db.session.add(line)
+        db.session.commit()
+        status = 201
+
+    return jsonify(ProductLineOut.model_validate(line).model_dump(mode="json")), status
 
 
 @needs_bp.get("")

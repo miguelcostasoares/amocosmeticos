@@ -802,6 +802,120 @@ progress {
     background: var(--lilas-ghost);
 }
 
+/* ── Seletor de categoria (categoria → subcategoria, com criação rápida) ── */
+.cat-trigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 42px;
+    padding: 0 14px;
+    border: 1px solid var(--lilas-ghost);
+    border-radius: 10px;
+    background: var(--white);
+    font: inherit;
+    font-size: .87rem;
+    color: var(--plum);
+    text-align: left;
+    cursor: pointer;
+}
+
+.field-block .cat-trigger-text {
+    font: inherit;
+    color: inherit;
+    letter-spacing: normal;
+    text-transform: none;
+}
+
+.cat-trigger svg {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    transition: transform .2s;
+}
+
+.cat-trigger[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+}
+
+.cat-trigger.is-invalid {
+    border-color: var(--alert);
+    box-shadow: 0 0 0 3px #faeaec;
+}
+
+.cat-panel {
+    margin-top: 6px;
+    padding: 10px;
+    border: 1px solid var(--lilas-ghost);
+    border-radius: 10px;
+    background: var(--white);
+}
+
+.cat-list {
+    display: grid;
+    gap: 2px;
+    max-height: 260px;
+    margin-top: 8px;
+    overflow-y: auto;
+}
+
+.cat-group {
+    margin-top: 10px;
+    padding: 0 10px;
+    font-size: .72rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+.cat-group:first-child {
+    margin-top: 0;
+}
+
+.cat-opt,
+.cat-add {
+    padding: 9px 10px 9px 18px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    font: inherit;
+    font-size: .85rem;
+    color: var(--plum);
+    text-align: left;
+    cursor: pointer;
+}
+
+.cat-opt:hover,
+.cat-add:hover,
+.cat-opt.is-selected {
+    background: var(--lilas-ghost);
+}
+
+.cat-opt.is-selected {
+    font-weight: 700;
+}
+
+.cat-add {
+    font-weight: 600;
+    color: var(--lilas-deep);
+}
+
+/* "+ Nova categoria" (último item da lista) */
+.cat-add[data-target="nova-linha"] {
+    margin-top: 8px;
+    padding-left: 10px;
+    border-top: 1px dashed var(--lilas-ghost);
+    border-radius: 0 0 8px 8px;
+}
+
+.cat-new {
+    margin: 2px 0 2px 8px;
+}
+
 .icon-btn--remove {
     color: var(--alert);
 }

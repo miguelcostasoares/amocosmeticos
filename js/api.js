@@ -268,6 +268,38 @@
   }
 
   /**
+   * POST /api/lines  (►► JWT)
+   * Criação rápida de categoria (linha). Se o nome já existir, devolve a existente.
+   * @param {{name:string}} payload
+   * @param {string} [token]
+   */
+  function createLine(payload, token) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return request('/lines', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  /**
+   * POST /api/categories  (►► JWT)
+   * Criação rápida de subcategoria dentro de uma linha existente.
+   * @param {{name:string,line_slug:string}} payload
+   * @param {string} [token]
+   */
+  function createCategory(payload, token) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return request('/categories', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  /**
    * GET /api/health
    * @returns {Promise<{status: string, service: string}>}
    */
@@ -330,6 +362,8 @@
     toggleProductStatus,
     getProductSummary,
     uploadProductImage,
+    createLine,
+    createCategory,
     authRegister,
     authLogin,
     health,

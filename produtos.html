@@ -195,12 +195,18 @@
                             <span>Marca *</span>
                             <input type="text" id="fBrand" name="brand" required maxlength="100">
                         </label>
-                        <label class="field-block">
+                        <div class="field-block cat-picker" id="catPicker">
                             <span>Categoria *</span>
-                            <select id="fCategory" name="category_id" required>
-                                <option value="">Selecione…</option>
-                            </select>
-                        </label>
+                            <input type="hidden" id="fCategory" name="category_id">
+                            <button type="button" class="cat-trigger" id="catTrigger" aria-haspopup="listbox" aria-expanded="false">
+                                <span class="cat-trigger-text" id="catTriggerText">Selecione…</span>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                            </button>
+                            <div class="cat-panel" id="catPanel" hidden>
+                                <input type="search" id="catSearch" placeholder="Buscar subcategoria…" autocomplete="off">
+                                <div class="cat-list" id="catPanelList" role="listbox"></div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 

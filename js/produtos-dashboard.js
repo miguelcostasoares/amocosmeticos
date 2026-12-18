@@ -86,14 +86,135 @@
             });
     }
 
+    /* ── Seletor de categoria ──
+       No painel, "categoria" = linha (product_lines) e "subcategoria" = categories.
+       creating: null | 'nova-linha' | slug da linha que recebe a nova subcategoria. */
+    const catPicker = { open: false, creating: null };
+
+    /** Chamado quando as listas são (re)carregadas: mantém o campo em sincronia. */
     function renderCategorySelectInForm() {
-        const select = $('#fCategory');
-        select.innerHTML = '<option value="">Selecione…</option>';
-        state.categories.forEach((c) => {
-            const opt = document.createElement('option');
-            opt.value = c.id;
-            opt.textContent = c.line_name + ' — ' + c.name;
-            select.append(opt);
+        setCategory($('#fCategory').value);
+        if (catPicker.open) renderCatPanel();
+    }
+
+    /** Define a subcategoria escolhida (id vazio limpa o campo). */
+    function setCategory(id) {
+        const cat = state.categories.find((c) => String(c.id) === String(id));
+        $('#fCategory').value = cat ? cat.id : '';
+        $('#catTriggerText').textContent = cat ? cat.line_name + ' — ' + cat.name : 'Selecione…';
+        $('#catTrigger').classList.remove('is-invalid');
+    }
+
+    function toggleCatPanel(open) {
+        catPicker.open = open;
+        catPicker.creating = null;
+        $('#catPanel').hidden = !open;
+        $('#catTrigger').setAttribute('aria-expanded', String(open));
+        if (open) renderCatPanel();
+    }
+
+    /** Linha "+ nova ...": vira um campo de texto quando é a que está sendo criada. */
+    function newRowHtml(target, label, placeholder) {
+        if (catPicker.creating === target) {
+            return '<input type="text" class="cat-new" maxlength="80" placeholder="' + placeholder + '">';
+        }
+        return '<button type="button" class="cat-add" data-target="' + escapeAttr(target) + '">' + label + '</button>';
+    }
+
+    function renderCatPanel() {
+        const term = $('#catSearch').value.trim().toLowerCase();
+        const box = $('#catPanelList');
+        box.innerHTML = '';
+        state.lines.forEach((line) => {
+            const subs = state.categories.filter((c) =>
+                c.line_slug === line.slug && (!term || c.name.toLowerCase().includes(term)));
+            if (term && !subs.length) return;
+            box.insertAdjacentHTML('beforeend', '<div class="cat-group">' + escapeHtml(line.name) + '</div>');
+            subs.forEach((c) => {
+                const selected = String(c.id) === $('#fCategory').value ? ' is-selected' : '';
+                box.insertAdjacentHTML('beforeend',
+                    '<button type="button" class="cat-opt' + selected + '" role="option" data-id="' + c.id + '">' +
+                    escapeHtml(c.name) + '</button>');
+            });
+            box.insertAdjacentHTML('beforeend',
+                newRowHtml(line.slug, '+ Nova subcategoria', 'Nome da subcategoria + Enter'));
+        });
+        box.insertAdjacentHTML('beforeend',
+            newRowHtml('nova-linha', '+ Nova categoria', 'Nome da categoria + Enter'));
+
+        const input = box.querySelector('.cat-new');
+        if (input) input.focus();
+    }
+
+    /** Recarrega só linhas e categorias (os filtros da listagem atualizam ao recarregar a página). */
+    async function refreshCategoryData() {
+        const [lines, categories] = await Promise.all([
+            window.AmoAPI.listLines(),
+            window.AmoAPI.listCategories()
+        ]);
+        state.lines = lines;
+        state.categories = categories;
+    }
+
+    /** Enter no campo "+ nova ...": cria a categoria ou a subcategoria na hora. */
+    async function submitNewCategory(input) {
+        const name = input.value.trim();
+        if (!name) return;
+        input.disabled = true;
+        clearFormError();
+        try {
+            if (catPicker.creating === 'nova-linha') {
+                const line = await window.AmoAPI.createLine({ name }, getToken());
+                await refreshCategoryData();
+                catPicker.creating = line.slug; // já pede a subcategoria dentro da nova categoria
+                renderCatPanel();
+            } else {
+                const cat = await window.AmoAPI.createCategory({ name, line_slug: catPicker.creating }, getToken());
+                await refreshCategoryData();
+                setCategory(cat.id);
+                toggleCatPanel(false);
+            }
+        } catch (err) {
+            console.error(err);
+            input.disabled = false;
+            showFormError(err.status === 409
+                ? 'Já existe uma subcategoria com esse nome em outra categoria.'
+                : 'Não foi possível criar. Tente novamente.');
+        }
+    }
+
+    function initCategoryPicker() {
+        const picker = $('#catPicker');
+
+        $('#catTrigger').addEventListener('click', () => toggleCatPanel(!catPicker.open));
+        $('#catSearch').addEventListener('input', renderCatPanel);
+
+        picker.addEventListener('click', (e) => {
+            const opt = e.target.closest('.cat-opt');
+            const add = e.target.closest('.cat-add');
+            if (opt) {
+                setCategory(opt.dataset.id);
+                toggleCatPanel(false);
+            } else if (add) {
+                catPicker.creating = add.dataset.target;
+                renderCatPanel();
+            }
+        });
+
+        picker.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+                e.preventDefault(); // não deixa o Enter avançar a etapa do formulário
+                if (e.target.classList.contains('cat-new')) submitNewCategory(e.target);
+            }
+            if (e.key === 'Escape' && catPicker.open) {
+                e.stopPropagation();
+                toggleCatPanel(false);
+            }
+        });
+
+        // clique fora fecha (composedPath, pois o clique pode ter re-renderizado o alvo)
+        document.addEventListener('click', (e) => {
+            if (catPicker.open && !e.composedPath().includes(picker)) toggleCatPanel(false);
         });
     }
 
@@ -377,6 +498,11 @@
             }
         }
 
+        // a categoria vem de um campo hidden (seletor customizado), então a checagem é manual
+        if (step === 1 && !$('#fCategory').value) {
+            return { ok: false, field: $('#catTrigger'), message: 'Categoria: selecione ou crie uma.' };
+        }
+
         if (step === 2) {
             const old = $('#fOldPrice').value;
             if (old !== '' && Number(old) <= Number($('#fPrice').value)) {
@@ -486,6 +612,8 @@
         $('#fOriginalSlug').value = '';
         $('#fMainImageUrl').value = '';
         $('#fIsActive').checked = true;
+        setCategory('');
+        toggleCatPanel(false);
         clearFormError();
         updateShippingSummary();
 
@@ -507,7 +635,7 @@
         $('#fName').value = product.name;
         $('#fSlug').value = product.slug;
         $('#fBrand').value = product.brand;
-        $('#fCategory').value = findCategoryId(product.category, product.line) || '';
+        setCategory(findCategoryId(product.category, product.line));
         $('#fPrice').value = product.price;
         $('#fOldPrice').value = product.old_price || '';
         $('#fStock').value = product.stock_quantity;
@@ -910,6 +1038,7 @@
 
     /* ════════════════════ Listeners ════════════════════ */
     function initEvents() {
+        initCategoryPicker();
         $('#btnNovoProduto').addEventListener('click', openCreateModal);
         $('#btnCloseModal').addEventListener('click', closeModal);
         $('#btnCancelModal').addEventListener('click', closeModal);
