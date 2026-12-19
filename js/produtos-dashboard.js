@@ -598,9 +598,13 @@
         }
 
         if (step === 3) {
-            const oldPriceValue = moneyValue($('#fOldPrice'));
-            if (oldPriceValue > 0 && oldPriceValue <= moneyValue($('#fPrice'))) {
-                return { ok: false, field: $('#fOldPrice'), message: 'Preço "de": precisa ser maior que o preço atual (ou deixe vazio).' };
+            const vendaValue = moneyValue($('#fOldPrice'));
+            const promoValue = moneyValue($('#fPrice'));
+            if (!vendaValue) {
+                return { ok: false, field: $('#fOldPrice'), message: 'Informe o preço de venda.' };
+            }
+            if (promoValue > 0 && promoValue >= vendaValue) {
+                return { ok: false, field: $('#fPrice'), message: 'Preço promocional precisa ser menor que o preço de venda (ou deixe vazio).' };
             }
         }
 
@@ -748,20 +752,49 @@
         $('#shippingSummary').classList.toggle('is-warning', sum > 200);
     }
 
+    // Única fonte de verdade para resolver o que vai pro banco a partir dos
+    // dois campos visuais: #fOldPrice = "Preço de venda" (sempre preenchido,
+    // é o preço cheio) e #fPrice = "Preço promocional" (opcional, é o que o
+    // cliente paga quando há oferta). Sem promoção, o preço de venda vira o
+    // próprio price enviado ao banco e old_price fica null (nada riscado).
+    function resolvePriceFields() {
+        const vendaValue = moneyValue($('#fOldPrice'));
+        const promoValue = moneyValue($('#fPrice'));
+        const hasPromo = promoValue > 0;
+        return {
+            finalPrice: hasPromo ? promoValue : vendaValue,
+            finalOldPrice: hasPromo ? vendaValue : null
+        };
+    }
+
+    // Única fonte de verdade para resolver o que vai pro banco a partir dos
+    // dois campos visuais: #fOldPrice = "Preço de venda" (sempre preenchido,
+    // é o preço cheio) e #fPrice = "Preço promocional" (opcional, é o que o
+    // cliente paga quando há oferta). Sem promoção, o preço de venda vira o
+    // próprio price enviado ao banco e old_price fica null (nada riscado).
+    function resolvePriceFields() {
+        const vendaValue = moneyValue($('#fOldPrice'));
+        const promoValue = moneyValue($('#fPrice'));
+        const hasPromo = promoValue > 0;
+        return {
+            finalPrice: hasPromo ? promoValue : vendaValue,
+            finalOldPrice: hasPromo ? vendaValue : null
+        };
+    }
+
     function updatePricePreview() {
-        const price = moneyValue($('#fPrice'));
-        const oldPrice = moneyValue($('#fOldPrice'));
+        const resolved = resolvePriceFields();
         const oldEl = $('#pricePreviewOld');
         const newEl = $('#pricePreviewNew');
 
-        if (!price) {
+        if (!resolved.finalPrice) {
             newEl.textContent = '—';
             oldEl.hidden = true;
             return;
         }
-        newEl.textContent = money.format(price);
-        if (oldPrice && oldPrice > price) {
-            oldEl.textContent = money.format(oldPrice);
+        newEl.textContent = money.format(resolved.finalPrice);
+        if (resolved.finalOldPrice && resolved.finalOldPrice > resolved.finalPrice) {
+            oldEl.textContent = money.format(resolved.finalOldPrice);
             oldEl.hidden = false;
         } else {
             oldEl.hidden = true;
@@ -821,8 +854,17 @@
         $('#fSlug').value = product.slug;
         $('#fBrand').value = product.brand;
         setCategory(findCategoryId(product.category, product.line));
-        setMoneyValue($('#fPrice'), product.price);
-        setMoneyValue($('#fOldPrice'), product.old_price);
+        // Se o produto tem old_price salvo (maior que price), ele estava em
+        // promoção: old_price vira "Preço de venda" e price vira "Preço
+        // promocional". Sem old_price, o próprio price é o preço de venda,
+        // e o campo promocional fica vazio.
+        if (product.old_price && Number(product.old_price) > Number(product.price)) {
+            setMoneyValue($('#fOldPrice'), product.old_price);
+            setMoneyValue($('#fPrice'), product.price);
+        } else {
+            setMoneyValue($('#fOldPrice'), product.price);
+            setMoneyValue($('#fPrice'), null);
+        }
         $('#fStock').value = product.stock_quantity;
         $('#fContentSize').value = product.content_size || '';
         $('#fSku').value = product.sku || '';
@@ -1160,13 +1202,19 @@
 
         const selectedNeeds = selectedSlugs;
 
+        const resolvedPrices = resolvePriceFields();
+
         const payload = {
             slug: $('#fSlug').value.trim() || slugify($('#fName').value),
             name: $('#fName').value.trim(),
             brand: $('#fBrand').value.trim(),
             category_id: Number($('#fCategory').value),
-            price: moneyValue($('#fPrice')),
-            old_price: moneyValue($('#fOldPrice')) > 0 ? moneyValue($('#fOldPrice')) : null,
+            // Preço de venda (#fOldPrice, sempre preenchido) é o preço cheio.
+            // Preço promocional (#fPrice, opcional) é o que o cliente paga quando há oferta.
+            // Sem promoção: price = o próprio preço de venda, old_price = null (nada riscado).
+            // Com promoção: price = o valor promocional, old_price = o preço de venda (riscado).
+            price: resolvedPrices.finalPrice,
+            old_price: resolvedPrices.finalOldPrice,
             short_description: $('#fShortDesc').value.trim(),
             full_description: $('#fFullDesc').value.trim() || null,
             how_to_use: $('#fHowToUse').value.trim() || null,
