@@ -100,12 +100,11 @@
     document.body.appendChild(overlay);
     document.body.appendChild(modal);
 
-    // no admin não tem "fechar e seguir sem logar": a ação exige sessão.
-    // Fechar (overlay/Esc) cancela a ação pendente.
-    overlay.addEventListener('click', () => close(true));
+    // no admin não existe "fechar e seguir sem logar": a ação exige sessão.
+    // Clique fora e Esc não fecham o popup — só login bem-sucedido fecha.
     document.addEventListener('keydown', (e) => {
       if (!modal.classList.contains('is-open')) return;
-      if (e.key === 'Escape') { close(true); return; }
+      if (e.key === 'Escape') { return; }
       if (e.key === 'Tab') {
         const foc = $$('button, a, input, [tabindex]:not([tabindex="-1"])', modal)
           .filter((el) => !el.disabled && el.offsetParent !== null);
@@ -212,7 +211,7 @@
         }
         setToken(token);
         setBusy(false);
-        close(false);
+        close();
         if (pendingResolve) { const r = pendingResolve; pendingResolve = null; r(token); }
       })
       .catch((err) => {
@@ -235,7 +234,7 @@
     document.body.classList.add('auth-locked');
   }
 
-  function close(cancelled) {
+  function close() {
     if (!modal) return;
     overlay.classList.remove('is-open');
     modal.classList.remove('is-open');
@@ -243,7 +242,6 @@
     setTimeout(() => { if (modal && !modal.classList.contains('is-open')) modal.hidden = true; }, 260);
     if (lastFocus && typeof lastFocus.focus === 'function') { try { lastFocus.focus(); } catch (e) {} }
     lastFocus = null;
-    if (cancelled && pendingResolve) { const r = pendingResolve; pendingResolve = null; r(null); }
   }
 
   /* ──────────────── porta única: garante token válido antes de agir ──────────────── */
