@@ -3,7 +3,8 @@
    Uma página só (produto.html) serve todos os produtos:
      produto.html?id=kit-newhair
      produto.html?id=perfume-encanto  ...
-   Os dados vêm de js/produtos.js (carregue-o antes).
+   Produto e relacionados vêm 100% do backend, via js/produtos.js
+   (Amo.fetchRemoteProduct). Sem dados mockados neste arquivo.
    ══════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -24,9 +25,8 @@
 
   const id = new URLSearchParams(location.search).get('id');
 
-  /* O produto pode vir de dois lugares: do array estático (produtos.js) ou,
-     se não estiver lá, do banco via API (GET /api/products/<slug>). Por isso
-     `p` é resolvido de forma assíncrona em start(), e só então a página monta. */
+  /* `p` vem do banco via API (GET /api/products/<slug>), resolvido de
+     forma assíncrona em start() — só então a página monta. */
   let p = null;
   let opts = null;   // p.variants.options, quando houver variantes
   let variant = null;
