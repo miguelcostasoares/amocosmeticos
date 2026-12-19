@@ -907,6 +907,7 @@
     async function handleComboSearch(term) {
         clearTimeout(comboSearchDebounce);
         const suggestions = $('#comboSuggestions');
+        if (!suggestions) return;
         if (!term || term.length < 2) {
             suggestions.hidden = true;
             suggestions.innerHTML = '';
@@ -929,7 +930,8 @@
                         formState.comboItems.push({ slug: p.slug, name: p.name, main_image_url: p.main_image_url });
                         renderComboItemsList();
                         suggestions.hidden = true;
-                        $('#comboSearchInput').value = '';
+                        const comboInput = $('#comboSearchInput');
+                        if (comboInput) comboInput.value = '';
                     });
                     suggestions.append(li);
                 });
@@ -942,6 +944,7 @@
 
     function renderComboItemsList() {
         const list = $('#comboItemsList');
+        if (!list) return;
         list.innerHTML = '';
         formState.comboItems.forEach((item, index) => {
             const li = document.createElement('li');
@@ -1145,8 +1148,6 @@
 
         $('#btnAddVariant').addEventListener('click', addVariant);
         $('#btnAddBenefit').addEventListener('click', addBenefit);
-
-        $('#comboSearchInput').addEventListener('input', (e) => handleComboSearch(e.target.value.trim()));
 
         // Filtros
         $('#filterSearch').addEventListener('input', (e) => {
