@@ -1,0 +1,36 @@
+/* ══════════════════════════════════════════════════════════════
+   AMO COSMÉTICOS — PONTE DE VARIÁVEIS PARA O POPUP DE LOGIN NO ADMIN
+
+   auth.css (compartilhado com a landing page) espera tokens que a
+   landing define em css/style.css: --ink, --ink-secondary, --ink-muted,
+   --serif, --sans, --lilas-whisper, --green-success, --logo-color,
+   --logo-src, --raio-full. O admin (dashboard.css) já tem sua própria
+   paleta lilás/ameixa, mas com outros nomes (--plum, --r-full) e outra
+   tipografia (Inter/Lexend em vez de DM Sans/Cormorant Garamond).
+
+   Este arquivo só MAPEIA os nomes que faltam para o que o admin já
+   tem — não redefine cor nenhuma nem duplica o auth.css. Carregar
+   DEPOIS de dashboard.css (ou produtos-dashboard.css) e DEPOIS de
+   auth.css, já que :root aceita múltiplas declarações e a última
+   declaração de cada variável vence.
+   ══════════════════════════════════════════════════════════════ */
+:root {
+  /* Texto — o admin não tem uma escala "ink", usa --plum/--muted */
+  --ink: var(--plum);
+  --ink-secondary: var(--muted);
+  --ink-muted: var(--muted-soft);
+
+  /* Tipografia — troca Cormorant/DM Sans pelo par Lexend/Inter do admin */
+  --serif: 'Lexend', 'Inter', sans-serif;
+  --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Superfícies e estados que o admin não nomeia exatamente assim */
+  --lilas-whisper: var(--lilas-ghost);
+  --green-success: var(--ok);
+  --raio-full: var(--r-full);
+
+  /* Logo em mask (mesma técnica da navbar da landing); o admin não
+     tratava logo até aqui, então os dois tokens nascem neste arquivo */
+  --logo-src: url('/assets/logos/logo-amo-roxa.PNG');
+  --logo-color: var(--lilas);
+}
