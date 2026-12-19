@@ -7,7 +7,9 @@
    O estado fica na URL (?linha=&cat=&necessidade=…),
    então qualquer combinação pode ser compartilhada.
 
-   ►► Produtos, linhas e necessidades ficam em js/produtos.js ◄◄
+   ►► Produtos, linhas e necessidades vêm 100% do backend, via
+   js/produtos.js (Amo.fetchRemoteProducts / Amo.LINES / Amo.NEEDS).
+   Sem dados mockados neste arquivo. ◄◄
    Os cards são os mesmos .pcard da home: cart.js liga
    o "adicionar à sacola" sozinho.
    ══════════════════════════════════════════════ */
@@ -38,7 +40,7 @@
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
   let Amo = null;          // window.Amo (produtos.js)
-  let PRODUCTS = [];       // estáticos + API
+  let PRODUCTS = [];       // vem só da API (ver loadProducts)
   let LINES = [];
   let NEEDS = [];
   let PRICE_MAX = 200;
@@ -523,11 +525,12 @@
     Amo = window.Amo;
     if (!Amo) return;
     // Amo.LINES/Amo.NEEDS são preenchidas por produtos.js (loadTaxonomy),
-    // que já cai no fallback estático sozinho se a API falhar — então
-    // catalogo.js só precisa aguardar esse boot terminar, sem duplicar
-    // a chamada de fetch. awaitAmoBoot garante essa ordem mesmo que
-    // catalogo.html não tenha nenhuma vitrine que force produtos.js a
-    // rodar mais cedo.
+    // que busca GET /api/lines e GET /api/needs e só cai no fallback
+    // estático mínimo (LINES_FALLBACK/NEEDS_FALLBACK) se a API falhar de
+    // verdade — então catalogo.js só precisa aguardar esse boot terminar,
+    // sem duplicar a chamada de fetch. whenReady() garante essa ordem
+    // mesmo que catalogo.html não tenha nenhuma vitrine que force
+    // produtos.js a rodar mais cedo.
     await Amo.whenReady();
     LINES = Amo.LINES;
     NEEDS = Amo.NEEDS;
