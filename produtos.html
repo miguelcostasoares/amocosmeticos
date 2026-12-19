@@ -233,13 +233,13 @@
                 <div class="form-pane" data-pane="3">
                     <div class="form-grid">
                         <label class="field-block">
-                            <span>Preço *</span>
+                            <span>Preço atual (o que o cliente paga) *</span>
                             <input type="text" inputmode="decimal" id="fPrice" name="price" required placeholder="0,00">
                         </label>
                         <label class="field-block">
-                            <span>Preço "de" (riscado)</span>
+                            <span>Preço "de" (riscado, opcional)</span>
                             <input type="text" inputmode="decimal" id="fOldPrice" name="old_price" placeholder="0,00">
-                            <small>Opcional. Se preenchido, aparece riscado ao lado do preço atual na loja.</small>
+                            <small>Preencha só se o produto estiver em promoção. Precisa ser maior que o preço atual.</small>
                         </label>
                     </div>
                     <div class="price-preview" id="pricePreview" aria-live="polite">

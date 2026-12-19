@@ -598,8 +598,8 @@
         }
 
         if (step === 3) {
-            const hasOld = !!$('#fOldPrice').dataset.rawValue;
-            if (hasOld && moneyValue($('#fOldPrice')) <= moneyValue($('#fPrice'))) {
+            const oldPriceValue = moneyValue($('#fOldPrice'));
+            if (oldPriceValue > 0 && oldPriceValue <= moneyValue($('#fPrice'))) {
                 return { ok: false, field: $('#fOldPrice'), message: 'Preço "de": precisa ser maior que o preço atual (ou deixe vazio).' };
             }
         }
@@ -698,12 +698,15 @@
        numérico ("1234.56") para o resto do código consumir via moneyValue(). */
     function maskMoney(input) {
         let digits = input.value.replace(/\D/g, '').slice(0, 9); // até 9 dígitos (R$ 9.999.999,99)
-        if (!digits) {
+        const cents = digits ? parseInt(digits, 10) : 0;
+        // "0" (ou qualquer sequência de zeros) conta como campo vazio: sem
+        // isso, o usuário apaga o valor e fica preso em "0,00" sem conseguir
+        // limpar o campo de verdade.
+        if (!cents) {
             input.value = '';
             input.dataset.rawValue = '';
             return;
         }
-        const cents = parseInt(digits, 10);
         const raw = (cents / 100).toFixed(2);
         input.dataset.rawValue = raw;
         input.value = (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -1163,7 +1166,7 @@
             brand: $('#fBrand').value.trim(),
             category_id: Number($('#fCategory').value),
             price: moneyValue($('#fPrice')),
-            old_price: $('#fOldPrice').dataset.rawValue ? moneyValue($('#fOldPrice')) : null,
+            old_price: moneyValue($('#fOldPrice')) > 0 ? moneyValue($('#fOldPrice')) : null,
             short_description: $('#fShortDesc').value.trim(),
             full_description: $('#fFullDesc').value.trim() || null,
             how_to_use: $('#fHowToUse').value.trim() || null,
