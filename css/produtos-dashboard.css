@@ -762,25 +762,8 @@ progress {
     font-size: .85rem;
 }
 
-.checkbox-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-    gap: 8px;
-}
-
-.checkbox-chip {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 12px;
-    border: 1px solid var(--lilas-ghost);
-    border-radius: 10px;
-    font-size: .82rem;
-    cursor: pointer;
-}
-
-.checkbox-chip input {
-    accent-color: var(--lilas-deep);
+#fNeeds {
+    min-height: 180px;
 }
 
 .combo-suggestions {
@@ -919,11 +902,12 @@ progress {
 }
 
 .cat-group {
-    margin-top: 8px;
+    margin-top: 10px;
     padding: 6px 10px 4px;
+    border-left: 2px solid var(--lilas);
     font-size: .7rem;
     font-weight: 700;
-    letter-spacing: .08em;
+    letter-spacing: .1em;
     text-transform: uppercase;
     color: var(--lilas-deep);
 }
@@ -944,8 +928,10 @@ progress {
     display: flex;
     align-items: center;
     gap: 8px;
+    margin-left: 18px;
     padding: 9px 10px;
     border: none;
+    border-left: 2px solid transparent;
     border-radius: 8px;
     background: transparent;
     font: inherit;
@@ -958,6 +944,7 @@ progress {
 .cat-opt:hover,
 .cat-opt.is-selected {
     background: var(--lilas-ghost);
+    border-left-color: var(--lilas-deep);
 }
 
 .cat-opt.is-selected {
@@ -980,10 +967,10 @@ progress {
     color: var(--muted);
 }
 
-/* "+ Nova subcategoria": botão tracejado dentro de cada grupo */
+/* "+ Nova subcategoria": botão tracejado dentro de cada grupo, alinhado com as subcategorias */
 .cat-list .cat-add {
     justify-self: start;
-    margin: 2px 0 4px 10px;
+    margin: 2px 0 4px 18px;
     padding: 5px 12px;
     border: 1px dashed var(--lilas);
     border-radius: 999px;
@@ -997,7 +984,7 @@ progress {
 }
 
 .cat-list .cat-new {
-    margin: 2px 0 6px 10px;
+    margin: 2px 0 6px 18px;
 }
 
 /* "+ Nova categoria": fixo no rodapé, fora da lista rolável */

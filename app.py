@@ -224,6 +224,7 @@ class Product(db.Model):
     full_description = db.Column(db.Text, nullable=True)
     how_to_use = db.Column(db.Text, nullable=True)
     content_size = db.Column(db.String(120), nullable=True)
+    tags = db.Column(db.String(500), nullable=True)
 
     # Identificação e logística (envio pelos Correios)
     sku = db.Column(db.String(60), nullable=True, unique=True)
@@ -241,6 +242,7 @@ class Product(db.Model):
     stock_quantity = db.Column(db.Integer, nullable=False, default=0)
 
     is_active = db.Column(db.Boolean, nullable=False, default=True)
+    is_featured = db.Column(db.Boolean, nullable=False, default=False)
     created_at = db.Column(db.DateTime, server_default=func.now())
     updated_at = db.Column(db.DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -487,6 +489,7 @@ class ProductCardOut(BaseModel):
     rating: Decimal
     popularity: int
     stock_quantity: int  # já é o effective_stock (considera variantes)
+    is_featured: bool = False
 
 
 class ProductComboItemOut(BaseModel):
@@ -519,6 +522,7 @@ class ProductDetailOut(BaseModel):
     full_description: Optional[str] = None
     how_to_use: Optional[str] = None
     content_size: Optional[str] = None
+    tags: Optional[str] = None
     sku: Optional[str] = None
     barcode: Optional[str] = None
     weight_grams: Optional[int] = None
@@ -527,6 +531,7 @@ class ProductDetailOut(BaseModel):
     height_cm: Optional[Decimal] = None
     handling_days: int = 1
     is_active: bool = True
+    is_featured: bool = False
     main_image_url: str
     gallery: List[str] = Field(default_factory=list)
     benefits: List[str] = Field(default_factory=list)
@@ -553,6 +558,7 @@ class ProductListQuery(BaseModel):
     q: Optional[str] = None            # busca livre (nome, marca, categoria, descrição)
     price_max: Optional[Decimal] = Field(default=None, ge=0)
     sale_only: bool = False
+    featured_only: bool = False
     sort: str = Field(default="relevance")  # relevance | rating | price-asc | price-desc | name
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=12, ge=1, le=60)
@@ -638,9 +644,11 @@ class ProductCreateIn(BaseModel):
     full_description: Optional[str] = None
     how_to_use: Optional[str] = None
     content_size: Optional[str] = None
+    tags: Optional[str] = Field(default=None, max_length=500)
     main_image_url: str = Field(min_length=1, max_length=255)
     stock_quantity: int = Field(default=0, ge=0)
     is_active: bool = Field(default=True)
+    is_featured: bool = Field(default=False)
 
     # Identificação e logística. Opcionais na API (não quebram produtos antigos);
     # o formulário do painel é que torna peso e medidas obrigatórios.
@@ -709,6 +717,9 @@ def _apply_product_filters(stmt, params: ProductListQuery):
     if params.sale_only:
         stmt = stmt.where(Product.old_price.isnot(None)).where(Product.old_price > Product.price)
 
+    if params.featured_only:
+        stmt = stmt.where(Product.is_featured.is_(True))
+
     if params.q:
         like = f"%{params.q}%"
         stmt = stmt.where(
@@ -746,6 +757,7 @@ def _product_to_card(product: Product) -> ProductCardOut:
         rating=product.rating,
         popularity=product.popularity,
         stock_quantity=product.effective_stock,
+        is_featured=product.is_featured,
     )
 
 
@@ -826,6 +838,7 @@ def _product_to_detail(product: Product) -> ProductDetailOut:
         full_description=product.full_description,
         how_to_use=product.how_to_use,
         content_size=product.content_size,
+        tags=product.tags,
         sku=product.sku,
         barcode=product.barcode,
         weight_grams=product.weight_grams,
@@ -834,6 +847,7 @@ def _product_to_detail(product: Product) -> ProductDetailOut:
         height_cm=product.height_cm,
         handling_days=product.handling_days,
         is_active=product.is_active,
+        is_featured=product.is_featured,
         main_image_url=product.main_image_url,
         gallery=[img.image_url for img in product.images],
         benefits=[b.description for b in product.benefits],
@@ -932,7 +946,7 @@ def list_products():
     Listagem com filtros, busca, ordenação e paginação — cobre tudo
     que catalogo.js hoje faz client-side com o array estático.
 
-    Query params aceitos: cat, q, price_max, sale_only, sort, page, page_size.
+    Query params aceitos: cat, q, price_max, sale_only, destaque, sort, page, page_size.
     Sem autenticação (rota pública). ►► JWT: não se aplica aqui — catálogo
     é público; autenticação só fará sentido em rotas de escrita (admin).
     """
@@ -945,6 +959,7 @@ def list_products():
             q=request.args.get("q"),
             price_max=request.args.get("price_max"),
             sale_only=request.args.get("ofertas") == "1" or request.args.get("sale_only") == "true",
+            featured_only=request.args.get("destaque") == "1" or request.args.get("featured") == "true",
             sort=request.args.get("sort", "relevance"),
             page=request.args.get("page", 1),
             page_size=request.args.get("page_size", Config.DEFAULT_PAGE_SIZE),
@@ -1029,9 +1044,11 @@ def create_product():
         full_description=payload.full_description,
         how_to_use=payload.how_to_use,
         content_size=payload.content_size,
+        tags=payload.tags,
         main_image_url=payload.main_image_url,
         stock_quantity=payload.stock_quantity,
         is_active=payload.is_active,
+        is_featured=payload.is_featured,
         sku=payload.sku,
         barcode=payload.barcode,
         weight_grams=payload.weight_grams,
@@ -1097,9 +1114,11 @@ def update_product(slug: str):
     product.full_description = payload.full_description
     product.how_to_use = payload.how_to_use
     product.content_size = payload.content_size
+    product.tags = payload.tags
     product.main_image_url = payload.main_image_url
     product.stock_quantity = payload.stock_quantity
     product.is_active = payload.is_active
+    product.is_featured = payload.is_featured
     product.sku = payload.sku
     product.barcode = payload.barcode
     product.weight_grams = payload.weight_grams

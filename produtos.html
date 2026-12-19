@@ -166,97 +166,93 @@
                 <input type="hidden" id="fOriginalSlug" name="original_slug">
 
                 <ol class="stepper" id="stepper" aria-label="Etapas do cadastro">
-                    <li class="is-active" data-step="1"><button type="button" class="step"><span class="step-num">1</span><span class="step-label">Básico</span></button></li>
-                    <li data-step="2"><button type="button" class="step"><span class="step-num">2</span><span class="step-label">Preço e estoque</span></button></li>
-                    <li data-step="3"><button type="button" class="step"><span class="step-num">3</span><span class="step-label">Envio</span></button></li>
-                    <li data-step="4"><button type="button" class="step"><span class="step-num">4</span><span class="step-label">Descrição</span></button></li>
-                    <li data-step="5"><button type="button" class="step"><span class="step-num">5</span><span class="step-label">Imagens</span></button></li>
-                    <li data-step="6"><button type="button" class="step"><span class="step-num">6</span><span class="step-label">Variantes</span></button></li>
-                    <li data-step="7"><button type="button" class="step"><span class="step-num">7</span><span class="step-label">Extras</span></button></li>
+                    <li class="is-active" data-step="1"><button type="button" class="step"><span class="step-num">1</span><span class="step-label">Nome e descrição</span></button></li>
+                    <li data-step="2"><button type="button" class="step"><span class="step-num">2</span><span class="step-label">Fotos</span></button></li>
+                    <li data-step="3"><button type="button" class="step"><span class="step-num">3</span><span class="step-label">Preço</span></button></li>
+                    <li data-step="4"><button type="button" class="step"><span class="step-num">4</span><span class="step-label">Peso e dimensões</span></button></li>
+                    <li data-step="5"><button type="button" class="step"><span class="step-num">5</span><span class="step-label">Inventário</span></button></li>
+                    <li data-step="6"><button type="button" class="step"><span class="step-num">6</span><span class="step-label">Categoria, variantes e destaque</span></button></li>
+                    <li data-step="7"><button type="button" class="step"><span class="step-num">7</span><span class="step-label">Necessidades e benefícios</span></button></li>
                 </ol>
                 <p class="step-caption" id="stepCaption"></p>
 
                 <div class="steps-viewport" id="stepsViewport">
 
-                <!-- Etapa 1: Básico -->
+                <!-- Etapa 1: Nome e descrição (inclui SEO, tags e marca) -->
                 <div class="form-pane is-active" data-pane="1">
-                    <div class="form-grid">
-                        <label class="field-block">
-                            <span>Nome *</span>
-                            <input type="text" id="fName" name="name" required maxlength="160">
-                        </label>
-                        <label class="field-block">
-                            <span>Slug *</span>
-                            <input type="text" id="fSlug" name="slug" required maxlength="140"
-                                pattern="[a-z0-9]+(-[a-z0-9]+)*">
-                            <small>Gerado automaticamente a partir do nome — pode editar se quiser.</small>
-                        </label>
-                        <label class="field-block">
-                            <span>Marca *</span>
-                            <input type="text" id="fBrand" name="brand" required maxlength="100">
-                        </label>
-                        <div class="field-block cat-picker" id="catPicker">
-                            <span>Categoria *</span>
-                            <input type="hidden" id="fCategory" name="category_id">
-                            <button type="button" class="cat-trigger" id="catTrigger" aria-haspopup="listbox" aria-expanded="false">
-                                <span class="cat-trigger-text" id="catTriggerText">Selecione…</span>
-                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-                            </button>
-                            <div class="cat-panel" id="catPanel" hidden>
-                                <div class="cat-search">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-                                    <input type="search" id="catSearch" placeholder="Buscar subcategoria…" autocomplete="off">
-                                </div>
-                                <div class="cat-list" id="catPanelList" role="listbox"></div>
-                                <div class="cat-footer" id="catPanelFooter"></div>
-                            </div>
+                    <section class="pane-section">
+                        <h3 class="pane-title">Identificação</h3>
+                        <div class="form-grid">
+                            <label class="field-block">
+                                <span>Nome *</span>
+                                <input type="text" id="fName" name="name" required maxlength="160">
+                            </label>
+                            <label class="field-block">
+                                <span>Marca *</span>
+                                <input type="text" id="fBrand" name="brand" required maxlength="100">
+                            </label>
                         </div>
-                    </div>
+                    </section>
+
+                    <section class="pane-section">
+                        <h3 class="pane-title">Descrição</h3>
+                        <label class="field-block">
+                            <span>Descrição curta *</span>
+                            <input type="text" id="fShortDesc" name="short_description" required maxlength="255">
+                        </label>
+                        <label class="field-block">
+                            <span>Descrição completa</span>
+                            <textarea id="fFullDesc" name="full_description" rows="4"></textarea>
+                        </label>
+                        <label class="field-block">
+                            <span>Modo de uso</span>
+                            <textarea id="fHowToUse" name="how_to_use" rows="3"></textarea>
+                        </label>
+                    </section>
+
+                    <section class="pane-section">
+                        <h3 class="pane-title">SEO e organização</h3>
+                        <div class="form-grid">
+                            <label class="field-block">
+                                <span>Slug (URL) *</span>
+                                <input type="text" id="fSlug" name="slug" required maxlength="140"
+                                    pattern="[a-z0-9]+(-[a-z0-9]+)*">
+                                <small>Gerado automaticamente a partir do nome — pode editar se quiser.</small>
+                            </label>
+                            <label class="field-block">
+                                <span>Tags</span>
+                                <input type="text" id="fTags" name="tags" maxlength="200"
+                                    placeholder="Ex: hidratação, cabelo cacheado, sem sulfato">
+                                <small>Separe por vírgula (opcional, ajuda na busca).</small>
+                            </label>
+                        </div>
+                    </section>
                 </div>
 
-                <!-- Etapa 2: Preço e estoque -->
-                <div class="form-pane" data-pane="2">
+                <!-- Etapa 3: Preço e preço promocional -->
+                <div class="form-pane" data-pane="3">
                     <div class="form-grid">
                         <label class="field-block">
                             <span>Preço *</span>
                             <input type="number" id="fPrice" name="price" required min="0" step="0.01">
                         </label>
                         <label class="field-block">
-                            <span>Preço antigo (promoção)</span>
+                            <span>Preço promocional</span>
                             <input type="number" id="fOldPrice" name="old_price" min="0" step="0.01">
-                        </label>
-                        <label class="field-block">
-                            <span>Estoque *</span>
-                            <input type="number" id="fStock" name="stock_quantity" required min="0" step="1">
-                        </label>
-                        <label class="field-block">
-                            <span>Tamanho / conteúdo</span>
-                            <input type="text" id="fContentSize" name="content_size" maxlength="120"
-                                placeholder="Ex: 250 ml">
-                        </label>
-                        <label class="field-block">
-                            <span>SKU</span>
-                            <input type="text" id="fSku" name="sku" maxlength="60" placeholder="Ex: SHA-HID-250">
-                            <small>Código interno de controle (opcional, não pode repetir).</small>
-                        </label>
-                        <label class="field-block">
-                            <span>Código de barras (EAN)</span>
-                            <input type="text" id="fBarcode" name="barcode" inputmode="numeric"
-                                pattern="[0-9]{8,14}" maxlength="14" placeholder="Ex: 7891234567890">
-                            <small>Só números, de 8 a 14 dígitos (opcional).</small>
+                            <small>Se preenchido, aparece como o preço "de/por" na loja.</small>
                         </label>
                     </div>
                 </div>
 
-                <!-- Etapa 3: Envio (Correios) -->
-                <div class="form-pane" data-pane="3">
+                <!-- Etapa 4: Peso e dimensões (Correios) -->
+                <div class="form-pane" data-pane="4">
                     <p class="pane-hint">Informe o produto <strong>já embalado, pronto para postar</strong>. Esses dados
                         alimentam o cálculo de frete dos Correios.</p>
                     <div class="form-grid">
                         <label class="field-block">
                             <span>Peso embalado (g) *</span>
-                            <input type="number" id="fWeight" name="weight_grams" required min="1" max="30000"
-                                step="1" placeholder="Ex: 350">
+                            <input type="text" inputmode="numeric" id="fWeight" name="weight_grams" required
+                                maxlength="5" placeholder="Ex: 350">
                             <small>Máximo de 30 kg (30000 g) no PAC e Sedex.</small>
                         </label>
                         <label class="field-block">
@@ -269,18 +265,18 @@
                     <div class="form-grid form-grid--3">
                         <label class="field-block">
                             <span>Comprimento (cm) *</span>
-                            <input type="number" id="fLength" name="length_cm" required min="0.1" max="100"
-                                step="0.1">
+                            <input type="text" inputmode="decimal" id="fLength" name="length_cm" required
+                                maxlength="6">
                         </label>
                         <label class="field-block">
                             <span>Largura (cm) *</span>
-                            <input type="number" id="fWidth" name="width_cm" required min="0.1" max="100"
-                                step="0.1">
+                            <input type="text" inputmode="decimal" id="fWidth" name="width_cm" required
+                                maxlength="6">
                         </label>
                         <label class="field-block">
                             <span>Altura (cm) *</span>
-                            <input type="number" id="fHeight" name="height_cm" required min="0.1" max="100"
-                                step="0.1">
+                            <input type="text" inputmode="decimal" id="fHeight" name="height_cm" required
+                                maxlength="6">
                         </label>
                     </div>
                     <div class="shipping-summary" id="shippingSummary" aria-live="polite">
@@ -288,26 +284,38 @@
                         <div><span>Peso cúbico (estimativa)</span><strong id="shipCubic">—</strong></div>
                         <div><span>Maior entre real e cúbico</span><strong id="shipBilled">—</strong></div>
                     </div>
+                    <div class="form-grid">
+                        <label class="field-block">
+                            <span>SKU</span>
+                            <input type="text" id="fSku" name="sku" maxlength="60" placeholder="Ex: SHA-HID-250">
+                            <small>Código interno de controle (opcional, não pode repetir).</small>
+                        </label>
+                        <label class="field-block">
+                            <span>Código de barras (EAN)</span>
+                            <input type="text" id="fBarcode" name="barcode" inputmode="numeric"
+                                maxlength="14" placeholder="Ex: 7891234567890">
+                            <small>Só números, de 8 a 14 dígitos (opcional).</small>
+                        </label>
+                    </div>
                 </div>
 
-                <!-- Etapa 4: Descrição -->
-                <div class="form-pane" data-pane="4">
-                    <label class="field-block">
-                        <span>Descrição curta *</span>
-                        <input type="text" id="fShortDesc" name="short_description" required maxlength="255">
-                    </label>
-                    <label class="field-block">
-                        <span>Descrição completa</span>
-                        <textarea id="fFullDesc" name="full_description" rows="4"></textarea>
-                    </label>
-                    <label class="field-block">
-                        <span>Modo de uso</span>
-                        <textarea id="fHowToUse" name="how_to_use" rows="3"></textarea>
-                    </label>
-                </div>
-
-                <!-- Etapa 5: Imagens -->
+                <!-- Etapa 5: Inventário -->
                 <div class="form-pane" data-pane="5">
+                    <div class="form-grid">
+                        <label class="field-block">
+                            <span>Estoque *</span>
+                            <input type="number" id="fStock" name="stock_quantity" required min="0" step="1">
+                        </label>
+                        <label class="field-block">
+                            <span>Tamanho / conteúdo</span>
+                            <input type="text" id="fContentSize" name="content_size" maxlength="120"
+                                placeholder="Ex: 250 ml">
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Etapa 2: Fotos -->
+                <div class="form-pane" data-pane="2">
                     <div class="field-block">
                         <span>Imagem principal *</span>
                         <div class="dropzone" id="mainImageDropzone" tabindex="0" role="button"
@@ -350,53 +358,73 @@
                     </div>
                 </div>
 
-                <!-- Etapa 6: Variantes -->
+                <!-- Etapa 6: Categoria, variantes e destaque -->
                 <div class="form-pane" data-pane="6">
-                    <p class="pane-hint">Use variantes quando o produto tiver opções com preço/estoque próprios (ex.:
-                        tamanhos diferentes).</p>
-                    <ul class="variants-list" id="variantsList"></ul>
-                    <button type="button" class="btn btn--ghost btn--add" id="btnAddVariant">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                        Adicionar variante
-                    </button>
-                </div>
-
-                <!-- Etapa 7: Extras -->
-                <div class="form-pane" data-pane="7">
                     <section class="pane-section">
-                    <h3 class="pane-title">Necessidades e benefícios</h3>
-                    <div class="field-block">
-                        <span>Necessidades atendidas</span>
-                        <div class="checkbox-grid" id="needsCheckboxes"></div>
-                    </div>
-                    <div class="field-block">
-                        <span>Benefícios</span>
-                        <ul class="benefits-list" id="benefitsList"></ul>
-                        <button type="button" class="btn btn--ghost btn--add" id="btnAddBenefit">
+                        <h3 class="pane-title">Categoria</h3>
+                        <div class="field-block cat-picker" id="catPicker">
+                            <span>Categoria *</span>
+                            <input type="hidden" id="fCategory" name="category_id">
+                            <button type="button" class="cat-trigger" id="catTrigger" aria-haspopup="listbox" aria-expanded="false">
+                                <span class="cat-trigger-text" id="catTriggerText">Selecione…</span>
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                            </button>
+                            <div class="cat-panel" id="catPanel" hidden>
+                                <div class="cat-search">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                                    <input type="search" id="catSearch" placeholder="Buscar subcategoria…" autocomplete="off">
+                                </div>
+                                <div class="cat-list" id="catPanelList" role="listbox"></div>
+                                <div class="cat-footer" id="catPanelFooter"></div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="pane-section">
+                        <h3 class="pane-title">Variantes</h3>
+                        <p class="pane-hint">Use variantes quando o produto tiver opções com preço/estoque próprios (ex.:
+                            tamanhos diferentes).</p>
+                        <ul class="variants-list" id="variantsList"></ul>
+                        <button type="button" class="btn btn--ghost btn--add" id="btnAddVariant">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                            Adicionar benefício
+                            Adicionar variante
                         </button>
-                    </div>
                     </section>
 
                     <section class="pane-section">
-                    <h3 class="pane-title">Combo</h3>
-                    <p class="pane-hint">Se este produto for um combo, selecione os produtos que o compõem. Deixe
-                        vazio se não for um combo.</p>
-                    <div class="field-block">
-                        <span>Buscar produto para adicionar ao combo</span>
-                        <input type="text" id="comboSearchInput" placeholder="Digite o nome do produto…">
-                        <ul class="combo-suggestions" id="comboSuggestions" hidden></ul>
-                    </div>
-                    <ul class="combo-items-list" id="comboItemsList"></ul>
-                    </section>
-
-                    <section class="pane-section">
-                        <h3 class="pane-title">Publicação</h3>
+                        <h3 class="pane-title">Destaque na loja</h3>
                         <label class="field-block field-block--switch">
                             <span>Produto ativo (visível na loja)</span>
                             <input type="checkbox" id="fIsActive" name="is_active" checked>
                         </label>
+                        <label class="field-block field-block--switch">
+                            <span>Destacar este produto (aparece em vitrine/destaques)</span>
+                            <input type="checkbox" id="fIsFeatured" name="is_featured">
+                        </label>
+                    </section>
+                </div>
+
+                <!-- Etapa 7: Necessidades e benefícios -->
+                <div class="form-pane" data-pane="7">
+                    <section class="pane-section">
+                        <h3 class="pane-title">Necessidades atendidas</h3>
+                        <p class="pane-hint">Segure Ctrl (ou Cmd no Mac) para selecionar mais de uma.</p>
+                        <label class="field-block">
+                            <span>Necessidades</span>
+                            <select id="fNeeds" name="needs" multiple size="8"></select>
+                        </label>
+                    </section>
+
+                    <section class="pane-section">
+                        <h3 class="pane-title">Benefícios</h3>
+                        <p class="pane-hint">Lista curta de benefícios exibida na página do produto (ex.: "Hidrata profundamente").</p>
+                        <div class="field-block">
+                            <ul class="benefits-list" id="benefitsList"></ul>
+                            <button type="button" class="btn btn--ghost btn--add" id="btnAddBenefit">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                                Adicionar benefício
+                            </button>
+                        </div>
                     </section>
                 </div>
 

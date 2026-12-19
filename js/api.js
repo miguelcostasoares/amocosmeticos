@@ -111,7 +111,7 @@
 
   /**
    * GET /api/products
-   * @param {object} params  line, cat, need, brand, q, price_max, sale_only, sort, page, page_size
+   * @param {object} params  line, cat, need, brand, q, price_max, sale_only, featured_only, sort, page, page_size
    * @returns {Promise<{items: Array, pagination: object}>}  JSON cru da API
    */
   function listProducts(params) {
@@ -129,6 +129,8 @@
     };
     // O backend aceita ?ofertas=1 (mesmo nome do catalogo.js) para filtrar ofertas.
     if (params.sale_only) query.ofertas = '1';
+    // O backend aceita ?destaque=1 para filtrar só os produtos marcados como destaque.
+    if (params.featured_only) query.destaque = '1';
 
     return request('/products' + buildQuery(query));
   }

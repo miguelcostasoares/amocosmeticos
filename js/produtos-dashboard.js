@@ -71,7 +71,7 @@
 
         renderCategoryFilterOptions();
         renderCategorySelectInForm();
-        renderNeedsCheckboxes();
+        renderNeedsSelect();
     }
 
     function renderCategoryFilterOptions(lineSlug) {
@@ -233,15 +233,14 @@
         });
     }
 
-    function renderNeedsCheckboxes() {
-        const wrap = $('#needsCheckboxes');
-        wrap.innerHTML = '';
+    function renderNeedsSelect() {
+        const select = $('#fNeeds');
+        select.innerHTML = '';
         state.needs.forEach((need) => {
-            const label = document.createElement('label');
-            label.className = 'checkbox-chip';
-            label.innerHTML =
-                '<input type="checkbox" value="' + need.slug + '"> ' + need.name;
-            wrap.append(label);
+            const opt = document.createElement('option');
+            opt.value = need.slug;
+            opt.textContent = need.name;
+            select.append(opt);
         });
     }
 
@@ -513,28 +512,34 @@
             }
         }
 
-        // a categoria vem de um campo hidden (seletor customizado), então a checagem é manual
-        if (step === 1 && !$('#fCategory').value) {
-            return { ok: false, field: $('#catTrigger'), message: 'Categoria: selecione ou crie uma.' };
+        if (step === 2 && !formState.mainImageUrl) {
+            return { ok: false, field: $('#mainImageDropzone'), message: 'Envie a imagem principal do produto.' };
         }
 
-        if (step === 2) {
+        if (step === 3) {
             const old = $('#fOldPrice').value;
             if (old !== '' && Number(old) <= Number($('#fPrice').value)) {
-                return { ok: false, field: $('#fOldPrice'), message: 'Preço antigo: precisa ser maior que o preço atual (ou deixe vazio).' };
+                return { ok: false, field: $('#fOldPrice'), message: 'Preço promocional: precisa ser maior que o preço atual (ou deixe vazio).' };
             }
         }
 
-        if (step === 3 && shippingDimsSum() > 200) {
-            return {
-                ok: false,
-                field: $('#fLength'),
-                message: 'A soma de comprimento + largura + altura não pode passar de 200 cm (hoje: ' + shippingDimsSum() + ' cm).'
-            };
+        if (step === 4) {
+            const weight = Number($('#fWeight').value);
+            if (!weight || weight < 1 || weight > 30000) {
+                return { ok: false, field: $('#fWeight'), message: 'Peso embalado: informe um valor entre 1 e 30000 g.' };
+            }
+            if (shippingDimsSum() > 200) {
+                return {
+                    ok: false,
+                    field: $('#fLength'),
+                    message: 'A soma de comprimento + largura + altura não pode passar de 200 cm (hoje: ' + shippingDimsSum() + ' cm).'
+                };
+            }
         }
 
-        if (step === 5 && !formState.mainImageUrl) {
-            return { ok: false, field: $('#mainImageDropzone'), message: 'Envie a imagem principal do produto.' };
+        // a categoria vem de um campo hidden (seletor customizado), então a checagem é manual
+        if (step === 6 && !$('#fCategory').value) {
+            return { ok: false, field: $('#catTrigger'), message: 'Categoria: selecione ou crie uma.' };
         }
 
         return { ok: true };
@@ -582,6 +587,32 @@
     }
 
     /* ── Resumo de frete (soma das medidas e peso cúbico) ── */
+    /* Máscaras simples de digitação — mantêm o valor "limpo" (ponto decimal, só dígitos)
+       para que Number(input.value) continue funcionando sem mudanças no resto do código. */
+    function maskInteger(input) {
+        input.value = input.value.replace(/\D/g, '').slice(0, 5); // até 30000 (5 dígitos)
+    }
+
+    function maskDecimal(input) {
+        let v = input.value.replace(/[^\d.]/g, '');
+        const firstDot = v.indexOf('.');
+        if (firstDot !== -1) {
+            v = v.slice(0, firstDot + 1) + v.slice(firstDot + 1).replace(/\./g, '');
+        }
+        const [intPart, decPart] = v.split('.');
+        input.value = decPart !== undefined
+            ? intPart.slice(0, 3) + '.' + decPart.slice(0, 1)
+            : intPart.slice(0, 3);
+    }
+
+    function maskDigitsOnly(input, maxLen) {
+        input.value = input.value.replace(/\D/g, '').slice(0, maxLen);
+    }
+
+    function maskSku(input) {
+        input.value = input.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 60);
+    }
+
     function shippingDimsSum() {
         const sum = ['#fLength', '#fWidth', '#fHeight']
             .reduce((total, sel) => total + (Number($(sel).value) || 0), 0);
@@ -627,6 +658,7 @@
         $('#fOriginalSlug').value = '';
         $('#fMainImageUrl').value = '';
         $('#fIsActive').checked = true;
+        $('#fIsFeatured').checked = false;
         setCategory('');
         toggleCatPanel(false);
         clearFormError();
@@ -640,7 +672,7 @@
         renderVariantsList();
         renderBenefitsList();
         renderComboItemsList();
-        $$('#needsCheckboxes input').forEach((cb) => { cb.checked = false; });
+        $$('#fNeeds option').forEach((opt) => { opt.selected = false; });
     }
 
     function fillFormWithProduct(product) {
@@ -663,6 +695,8 @@
         $('#fHeight').value = product.height_cm || '';
         $('#fHandlingDays').value = product.handling_days ?? 1;
         $('#fIsActive').checked = product.is_active !== false;
+        $('#fIsFeatured').checked = product.is_featured === true;
+        $('#fTags').value = product.tags || '';
         updateShippingSummary();
         $('#fShortDesc').value = product.short_description;
         $('#fFullDesc').value = product.full_description || '';
@@ -692,10 +726,8 @@
         formState.benefits = (product.benefits || []).slice();
         renderBenefitsList();
 
-        (product.needs || []).forEach((needSlug) => {
-            const cb = $('#needsCheckboxes input[value="' + needSlug + '"]');
-            if (cb) cb.checked = true;
-        });
+        const needSlugs = new Set(product.needs || []);
+        $$('#fNeeds option').forEach((opt) => { opt.selected = needSlugs.has(opt.value); });
 
         formState.comboItems = (product.items || []).map((i) => ({
             slug: i.slug, name: i.name, main_image_url: i.main_image_url
@@ -940,7 +972,7 @@
         // na última etapa revalida tudo; se algo estiver errado, volta para a etapa com problema
         if (!validateAllSteps()) return;
 
-        const selectedNeeds = $$('#needsCheckboxes input:checked').map((cb) => cb.value);
+        const selectedNeeds = $$('#fNeeds option:checked').map((opt) => opt.value);
 
         const payload = {
             slug: $('#fSlug').value.trim() || slugify($('#fName').value),
@@ -963,6 +995,8 @@
             height_cm: Number($('#fHeight').value),
             handling_days: Number($('#fHandlingDays').value || 0),
             is_active: $('#fIsActive').checked,
+            is_featured: $('#fIsFeatured').checked,
+            tags: $('#fTags').value.trim() || null,
             need_slugs: selectedNeeds,
             benefits: formState.benefits.filter((b) => b.trim() !== ''),
             gallery: formState.gallery.map((g) => g.url),
@@ -1083,9 +1117,18 @@
             }
         });
 
-        ['#fWeight', '#fLength', '#fWidth', '#fHeight'].forEach((sel) => {
-            $(sel).addEventListener('input', updateShippingSummary);
+        $('#fWeight').addEventListener('input', (e) => {
+            maskInteger(e.target);
+            updateShippingSummary();
         });
+        ['#fLength', '#fWidth', '#fHeight'].forEach((sel) => {
+            $(sel).addEventListener('input', (e) => {
+                maskDecimal(e.target);
+                updateShippingSummary();
+            });
+        });
+        $('#fSku').addEventListener('input', (e) => { maskSku(e.target); });
+        $('#fBarcode').addEventListener('input', (e) => { maskDigitsOnly(e.target, 14); });
 
         $('#productForm').addEventListener('submit', handleSubmit);
 
