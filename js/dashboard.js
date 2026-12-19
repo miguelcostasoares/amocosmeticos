@@ -29,11 +29,15 @@
     async function fetchDashboard() {
         try {
             if (window.AmoAPI && typeof window.AmoAPI.getAdminDashboard === 'function') {
-                const token = sessionStorage.getItem('amo_admin_token');
+                // ensureAuth garante token válido (local + backend) e, se preciso,
+                // abre o popup de login antes de seguir — mesmo padrão da tela de Produtos.
+                const token = await window.AmoAdminAuth.ensureAuth('Entre para ver o painel.');
+                if (!token) throw { code: 'auth-cancelled' };
                 return await window.AmoAPI.getAdminDashboard(token);
             }
             throw new Error('API indisponível');
         } catch (err) {
+            if (err && err.code === 'auth-cancelled') throw err; // popup cancelado: não cai no modo demo
             if (window.AMO_ADMIN_DEMO) {
                 console.warn('Painel em modo demonstração (backend não respondeu):', err.message);
                 return window.AMO_ADMIN_DEMO;
@@ -387,9 +391,11 @@
             status.hidden = true;
         } catch (err) {
             console.error(err);
-            status.textContent = err.status === 401
-                ? 'Sua sessão expirou. Entre novamente.'
-                : 'Não foi possível carregar o painel. Recarregue a página.';
+            status.textContent = err && err.code === 'auth-cancelled'
+                ? 'Entre para ver o painel.'
+                : err.status === 401
+                    ? 'Sua sessão expirou. Entre novamente.'
+                    : 'Não foi possível carregar o painel. Recarregue a página.';
         }
     }
 
