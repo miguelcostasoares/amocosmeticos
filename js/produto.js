@@ -258,29 +258,36 @@
   }
 
   /* ──────────────── relacionados ────────────────
-     Busca produtos da mesma categoria direto na API (já ordenados por
-     popularidade no backend) e completa com os estáticos quando faltar
-     para fechar 4 cards — assim "relacionados" não fica restrito só
-     aos poucos produtos estáticos que ainda sobram em produtos.js. */
+     Busca produtos direto na API: primeiro da mesma categoria (já
+     ordenados por popularidade no backend); se não fechar 4 cards,
+     completa com produtos de outras categorias, também da API.
+     ►► Mockados removidos: nunca mistura com window.AMO_PRODUCTS. */
   async function related() {
-    const staticOthers = window.AMO_PRODUCTS.filter((x) => x.id !== p.id && A.stockOf(x) > 0);
+    if (!window.AmoAPI) { A.renderInto($('#pdpRelated'), []); return; }
+
+    const adapt = (item) => ({
+      ...item, id: item.slug, cat: item.category, img: item.main_image_url, pop: item.popularity
+    });
 
     let sameCategory = [];
-    if (window.AmoAPI) {
-      try {
-        const data = await window.AmoAPI.listProducts({ cat: p.cat, sort: 'relevance', page_size: 8 });
-        sameCategory = (data.items || [])
-          .filter((item) => item.slug !== p.id)
-          .map((item) => ({ ...item, id: item.slug, cat: item.category, img: item.main_image_url, pop: item.popularity }));
-      } catch (err) {
-        console.error('[Amo] Falha ao buscar relacionados da API:', err);
+    let rest = [];
+    try {
+      const sameCatData = await window.AmoAPI.listProducts({ cat: p.cat, sort: 'relevance', page_size: 8 });
+      sameCategory = (sameCatData.items || [])
+        .filter((item) => item.slug !== p.id)
+        .map(adapt);
+
+      if (sameCategory.length < 4) {
+        const restData = await window.AmoAPI.listProducts({ sort: 'relevance', page_size: 8 });
+        rest = (restData.items || [])
+          .filter((item) => item.slug !== p.id && item.category !== p.cat)
+          .map(adapt);
       }
+    } catch (err) {
+      console.error('[Amo] Falha ao buscar relacionados da API:', err);
     }
 
-    const staticSame = staticOthers.filter((x) => x.cat === p.cat).sort((a, b) => b.pop - a.pop);
-    const staticRest = staticOthers.filter((x) => x.cat !== p.cat).sort((a, b) => b.pop - a.pop);
-
-    const combined = sameCategory.concat(staticSame).concat(staticRest);
+    const combined = sameCategory.concat(rest);
     const seen = new Set();
     const unique = combined.filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)));
 
@@ -332,10 +339,10 @@
     trackView();
   }
 
-  /* resolve o produto (estático → API) e só então monta a página */
+  /* resolve o produto 100% via API. ►► Mockados removidos: nunca
+     cai mais em A.find(id) (array estático de produtos.js). */
   async function start() {
-    p = A.find(id);
-    if (!p && A.fetchRemoteProduct) p = await A.fetchRemoteProduct(id);
+    p = A.fetchRemoteProduct ? await A.fetchRemoteProduct(id) : null;
     if (!p) { showMissing(); return; }
     await init();
   }
