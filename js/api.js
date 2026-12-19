@@ -302,6 +302,25 @@
   }
 
   /**
+   * POST /api/needs  (►► JWT)
+   * Criação rápida de necessidade pelo formulário de produto. Se o
+   * nome já existir, o backend devolve a existente (200) em vez de
+   * duplicar. Nasce sempre com tone="n" — ajustar h/r é manual, por
+   * enquanto, direto no banco.
+   * @param {{name:string}} payload
+   * @param {string} [token]
+   */
+  function createNeed(payload, token) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return request('/needs', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  /**
    * GET /api/health
    * @returns {Promise<{status: string, service: string}>}
    */
@@ -366,6 +385,7 @@
     uploadProductImage,
     createLine,
     createCategory,
+    createNeed,
     authRegister,
     authLogin,
     health,

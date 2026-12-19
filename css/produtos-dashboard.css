@@ -701,6 +701,88 @@ progress {
     margin-bottom: 14px;
 }
 
+.pane-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.pane-title-row .pane-title {
+    margin-bottom: 0;
+}
+
+.icon-btn--add-inline {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--lilas-ghost);
+    flex-shrink: 0;
+}
+
+.icon-btn--add-inline svg {
+    width: 16px;
+    height: 16px;
+}
+
+.new-need-row {
+    display: flex;
+    gap: 8px;
+    margin: 10px 0 14px;
+}
+
+.new-need-row input {
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    border: 1px solid var(--lilas-ghost);
+    border-radius: 8px;
+    padding: 0 10px;
+    font-size: .85rem;
+    font-family: 'Inter', sans-serif;
+}
+
+.needs-checkbox-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.need-checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border: 1px solid var(--lilas-ghost);
+    border-radius: 20px;
+    font-size: .82rem;
+    cursor: pointer;
+    user-select: none;
+    background: var(--bg);
+    transition: background .15s, border-color .15s;
+}
+
+.need-checkbox input {
+    accent-color: var(--lilas, #8a5ca8);
+}
+
+.need-checkbox.is-checked {
+    background: var(--lilas-ghost);
+    border-color: var(--lilas, #8a5ca8);
+}
+
+.need-pending-tag {
+    font-size: .65rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .03em;
+    color: var(--lilas, #8a5ca8);
+    background: #fff;
+    border-radius: 6px;
+    padding: 2px 6px;
+    margin-left: 2px;
+}
+
 .variants-list,
 .benefits-list,
 .combo-items-list {
@@ -709,11 +791,12 @@ progress {
     flex-direction: column;
     gap: 10px;
     margin-bottom: 14px;
+    max-width: 100%;
 }
 
 .variant-row {
     display: grid;
-    grid-template-columns: 1.3fr 1fr .9fr .9fr .8fr auto;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, .9fr) minmax(0, .9fr) minmax(0, .8fr) auto;
     gap: 8px;
     align-items: center;
     padding: 10px;
@@ -722,12 +805,18 @@ progress {
 }
 
 .variant-row input {
+    width: 100%;
+    min-width: 0;
     height: 38px;
     border: 1px solid var(--lilas-ghost);
     border-radius: 8px;
-    padding: 0 10px;
+    padding: 0 8px;
     font-size: .82rem;
     font-family: 'Inter', sans-serif;
+}
+
+.variant-row .icon-btn--remove {
+    justify-self: center;
 }
 
 .benefit-row,
@@ -755,6 +844,38 @@ progress {
     height: 36px;
     border-radius: 8px;
     object-fit: cover;
+}
+
+.price-preview {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 14px;
+    padding: 14px 16px;
+    background: var(--bg);
+    border: 1px dashed var(--lilas-ghost);
+    border-radius: 10px;
+}
+
+.price-preview-label {
+    color: var(--muted);
+    font-size: .8rem;
+}
+
+.price-preview-tag {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.price-preview-tag s {
+    color: var(--muted);
+    font-size: .85rem;
+}
+
+.price-preview-tag strong {
+    font-size: 1.15rem;
+    color: var(--text, #1a1a1a);
 }
 
 .combo-item-row strong {
@@ -1129,7 +1250,19 @@ progress {
 
     .variant-row {
         grid-template-columns: 1fr 1fr;
+        grid-template-areas:
+            "group group"
+            "name name"
+            "price old"
+            "stock remove";
     }
+
+    .variant-row input[data-field="variant_group_label"] { grid-area: group; }
+    .variant-row input[data-field="name"] { grid-area: name; }
+    .variant-row input[data-field="price"] { grid-area: price; }
+    .variant-row input[data-field="old_price"] { grid-area: old; }
+    .variant-row input[data-field="stock_quantity"] { grid-area: stock; }
+    .variant-row .icon-btn--remove { grid-area: remove; justify-self: end; }
 
     .filters-row select {
         flex: 1 1 140px;

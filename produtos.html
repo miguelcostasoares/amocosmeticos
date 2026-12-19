@@ -234,13 +234,20 @@
                     <div class="form-grid">
                         <label class="field-block">
                             <span>Preço *</span>
-                            <input type="number" id="fPrice" name="price" required min="0" step="0.01">
+                            <input type="text" inputmode="decimal" id="fPrice" name="price" required placeholder="0,00">
                         </label>
                         <label class="field-block">
-                            <span>Preço promocional</span>
-                            <input type="number" id="fOldPrice" name="old_price" min="0" step="0.01">
-                            <small>Se preenchido, aparece como o preço "de/por" na loja.</small>
+                            <span>Preço "de" (riscado)</span>
+                            <input type="text" inputmode="decimal" id="fOldPrice" name="old_price" placeholder="0,00">
+                            <small>Opcional. Se preenchido, aparece riscado ao lado do preço atual na loja.</small>
                         </label>
+                    </div>
+                    <div class="price-preview" id="pricePreview" aria-live="polite">
+                        <span class="price-preview-label">Como vai aparecer na loja:</span>
+                        <div class="price-preview-tag">
+                            <s id="pricePreviewOld" hidden></s>
+                            <strong id="pricePreviewNew">—</strong>
+                        </div>
                     </div>
                 </div>
 
@@ -407,12 +414,19 @@
                 <!-- Etapa 7: Necessidades e benefícios -->
                 <div class="form-pane" data-pane="7">
                     <section class="pane-section">
-                        <h3 class="pane-title">Necessidades atendidas</h3>
-                        <p class="pane-hint">Segure Ctrl (ou Cmd no Mac) para selecionar mais de uma.</p>
-                        <label class="field-block">
-                            <span>Necessidades</span>
-                            <select id="fNeeds" name="needs" multiple size="8"></select>
-                        </label>
+                        <div class="pane-title-row">
+                            <h3 class="pane-title">Necessidades atendidas</h3>
+                            <button type="button" class="icon-btn icon-btn--add-inline" id="btnAddNeed" aria-label="Criar nova necessidade">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                            </button>
+                        </div>
+                        <p class="pane-hint">Selecione quantas forem necessárias.</p>
+                        <div class="new-need-row" id="newNeedRow" hidden>
+                            <input type="text" id="newNeedInput" placeholder="Nome da nova necessidade" maxlength="80">
+                            <button type="button" class="btn btn--ghost btn--small" id="btnConfirmNewNeed">Adicionar</button>
+                        </div>
+                        <select id="fNeeds" name="needs" multiple hidden></select>
+                        <div class="needs-checkbox-list" id="needsCheckboxList"></div>
                     </section>
 
                     <section class="pane-section">

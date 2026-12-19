@@ -1474,6 +1474,42 @@ def list_needs():
     ])
 
 
+@needs_bp.post("")
+@admin_required  # só admin cria necessidade nova — pelo modal de cadastro de produto.
+def create_need():
+    """
+    POST /api/needs
+    Body: { "name": "Pontas duplas" }
+
+    Criação rápida de necessidade pelo formulário de produto — mesmo
+    padrão de create_line()/create_category(): se o nome (ou slug
+    gerado) já existir, devolve a existente (200) em vez de duplicar.
+
+    ►► "tone" não vem do formulário (o modal de produto não pede essa
+    cor do cronograma capilar da home) — toda necessidade criada por
+    aqui nasce com tone="n" (Nutrição). Se precisar de h/r, ajuste
+    depois direto no banco ou crie uma tela de edição própria.
+    """
+    body = request.get_json(silent=True) or {}
+    name = str(body.get("name") or "").strip()
+    slug = _slugify(name, 40)
+    if not slug or len(name) > 80:
+        return jsonify({"error": "invalid_payload", "details": "name (1–80 caracteres) é obrigatório"}), 400
+
+    need = db.session.scalar(
+        select(Need).where((Need.slug == slug) | (func.lower(Need.name) == name.lower()))
+    )
+    status = 200
+    if need is None:
+        next_order = (db.session.scalar(select(func.coalesce(func.max(Need.display_order), 0))) or 0) + 1
+        need = Need(slug=slug, name=name, tone="n", display_order=next_order)
+        db.session.add(need)
+        db.session.commit()
+        status = 201
+
+    return jsonify({**NeedOut.model_validate(need).model_dump(mode="json"), "product_count": 0}), status
+
+
 # ══════════════════════════════════════════════════════════════
 # PAINEL ADMIN — DASHBOARD
 # Agrega, numa única chamada, tudo que a tela inicial do painel

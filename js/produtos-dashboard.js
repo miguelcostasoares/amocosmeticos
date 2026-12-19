@@ -35,7 +35,8 @@
         gallery: [],          // [{ url }]
         variants: [],         // [{ id?, variant_group_label, name, price, old_price, stock_quantity, display_order }]
         benefits: [],         // [string]
-        comboItems: []        // [{ slug, name, main_image_url }]
+        comboItems: [],       // [{ slug, name, main_image_url }]
+        pendingNeeds: []      // [{ tempSlug, name }] — criadas no botão "+", mas só viram reais no POST/PUT do produto
     };
 
     /* ════════════════════ Resumo (cards do topo) ════════════════════ */
@@ -234,14 +235,94 @@
     }
 
     function renderNeedsSelect() {
+        // select oculto continua existindo e é quem o resto do código lê/escreve
         const select = $('#fNeeds');
+        const selectedSlugs = new Set($$('#fNeeds option:checked').map((opt) => opt.value));
         select.innerHTML = '';
         state.needs.forEach((need) => {
             const opt = document.createElement('option');
             opt.value = need.slug;
             opt.textContent = need.name;
+            opt.selected = selectedSlugs.has(need.slug);
             select.append(opt);
         });
+        // renderNeedsCheckboxes() recria as <option> das pendentes em seguida,
+        // então não precisamos duplicá-las aqui.
+        renderNeedsCheckboxes();
+    }
+
+    function renderNeedsCheckboxes() {
+        const container = $('#needsCheckboxList');
+        const select = $('#fNeeds');
+        const selectedSlugs = new Set($$('#fNeeds option:checked').map((opt) => opt.value));
+
+        // garante que toda necessidade pendente tenha uma <option> correspondente
+        // no select oculto (sem isso, o :checked e o payload não a enxergam)
+        formState.pendingNeeds.forEach((pending) => {
+            if (!$('#fNeeds option[value="' + CSS.escape(pending.tempSlug) + '"]')) {
+                const opt = document.createElement('option');
+                opt.value = pending.tempSlug;
+                opt.textContent = pending.name;
+                select.append(opt);
+            }
+        });
+
+        container.innerHTML = '';
+
+        const renderOne = (slug, name, isPending) => {
+            const checked = selectedSlugs.has(slug);
+            const label = document.createElement('label');
+            label.className = 'need-checkbox' + (checked ? ' is-checked' : '') + (isPending ? ' is-pending' : '');
+            label.dataset.slug = slug;
+            label.innerHTML =
+                '<input type="checkbox" value="' + escapeAttr(slug) + '"' + (checked ? ' checked' : '') + '>' +
+                '<span>' + escapeHtml(name) + '</span>' +
+                (isPending ? '<small class="need-pending-tag" title="Só é criada de verdade ao salvar o produto">nova</small>' : '');
+            const checkbox = $('input', label);
+            checkbox.addEventListener('change', () => {
+                const opt = $('#fNeeds option[value="' + CSS.escape(slug) + '"]');
+                if (opt) opt.selected = checkbox.checked;
+                label.classList.toggle('is-checked', checkbox.checked);
+            });
+            container.append(label);
+        };
+
+        state.needs.forEach((need) => renderOne(need.slug, need.name, false));
+        formState.pendingNeeds.forEach((pending) => renderOne(pending.tempSlug, pending.name, true));
+    }
+
+    // Necessidade criada pelo "+" não vai pro banco agora — fica só no
+    // formState.pendingNeeds até o produto ser realmente salvo (handleSubmit
+    // é quem chama createNeed() de verdade, uma a uma, antes de montar o
+    // payload). Assim, se o modal for fechado sem salvar o produto, nenhuma
+    // necessidade "lixo" sobra no banco.
+    function handleCreateNeed() {
+        const input = $('#newNeedInput');
+        const name = input.value.trim();
+        if (!name) return;
+
+        // evita duplicar (comparando com o que já existe de verdade e com outras pendentes)
+        const alreadyExists = state.needs.some((n) => n.name.toLowerCase() === name.toLowerCase())
+            || formState.pendingNeeds.some((n) => n.name.toLowerCase() === name.toLowerCase());
+        if (alreadyExists) {
+            showFormError('Já existe uma necessidade com esse nome.');
+            input.value = '';
+            return;
+        }
+
+        const tempSlug = 'temp-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 7);
+        formState.pendingNeeds.push({ tempSlug, name });
+
+        renderNeedsCheckboxes();
+        // já marca a necessidade recém-criada (ela só existe no <select> via opção injetada em renderNeedsCheckboxes)
+        const opt = $('#fNeeds option[value="' + CSS.escape(tempSlug) + '"]');
+        if (opt) opt.selected = true;
+        $$('.need-checkbox', $('#needsCheckboxList')).forEach((label) => {
+            if (label.dataset.slug === tempSlug) label.classList.add('is-checked');
+        });
+
+        input.value = '';
+        $('#newNeedRow').hidden = true;
     }
 
     /* ════════════════════ Listagem / tabela ════════════════════ */
@@ -517,9 +598,9 @@
         }
 
         if (step === 3) {
-            const old = $('#fOldPrice').value;
-            if (old !== '' && Number(old) <= Number($('#fPrice').value)) {
-                return { ok: false, field: $('#fOldPrice'), message: 'Preço promocional: precisa ser maior que o preço atual (ou deixe vazio).' };
+            const hasOld = !!$('#fOldPrice').dataset.rawValue;
+            if (hasOld && moneyValue($('#fOldPrice')) <= moneyValue($('#fPrice'))) {
+                return { ok: false, field: $('#fOldPrice'), message: 'Preço "de": precisa ser maior que o preço atual (ou deixe vazio).' };
             }
         }
 
@@ -613,6 +694,36 @@
         input.value = input.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 60);
     }
 
+    /* Máscara de dinheiro: exibe "1.234,56" mas mantém um dataset.rawValue
+       numérico ("1234.56") para o resto do código consumir via moneyValue(). */
+    function maskMoney(input) {
+        let digits = input.value.replace(/\D/g, '').slice(0, 9); // até 9 dígitos (R$ 9.999.999,99)
+        if (!digits) {
+            input.value = '';
+            input.dataset.rawValue = '';
+            return;
+        }
+        const cents = parseInt(digits, 10);
+        const raw = (cents / 100).toFixed(2);
+        input.dataset.rawValue = raw;
+        input.value = (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function moneyValue(input) {
+        return input.dataset.rawValue ? Number(input.dataset.rawValue) : 0;
+    }
+
+    function setMoneyValue(input, value) {
+        if (value === null || value === undefined || value === '') {
+            input.value = '';
+            input.dataset.rawValue = '';
+            return;
+        }
+        const num = Number(value);
+        input.dataset.rawValue = num.toFixed(2);
+        input.value = num.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
     function shippingDimsSum() {
         const sum = ['#fLength', '#fWidth', '#fHeight']
             .reduce((total, sel) => total + (Number($(sel).value) || 0), 0);
@@ -634,6 +745,26 @@
         $('#shippingSummary').classList.toggle('is-warning', sum > 200);
     }
 
+    function updatePricePreview() {
+        const price = moneyValue($('#fPrice'));
+        const oldPrice = moneyValue($('#fOldPrice'));
+        const oldEl = $('#pricePreviewOld');
+        const newEl = $('#pricePreviewNew');
+
+        if (!price) {
+            newEl.textContent = '—';
+            oldEl.hidden = true;
+            return;
+        }
+        newEl.textContent = money.format(price);
+        if (oldPrice && oldPrice > price) {
+            oldEl.textContent = money.format(oldPrice);
+            oldEl.hidden = false;
+        } else {
+            oldEl.hidden = true;
+        }
+    }
+
     function showFormError(message) {
         const el = $('#formError');
         el.textContent = message;
@@ -652,17 +783,21 @@
         formState.variants = [];
         formState.benefits = [];
         formState.comboItems = [];
+        formState.pendingNeeds = [];
 
         $('#productForm').reset();
         $('#fProductId').value = '';
         $('#fOriginalSlug').value = '';
         $('#fMainImageUrl').value = '';
+        $('#fPrice').dataset.rawValue = '';
+        $('#fOldPrice').dataset.rawValue = '';
         $('#fIsActive').checked = true;
         $('#fIsFeatured').checked = false;
         setCategory('');
         toggleCatPanel(false);
         clearFormError();
         updateShippingSummary();
+        updatePricePreview();
 
         $('#mainImageEmpty').hidden = false;
         $('#mainImagePreview').hidden = true;
@@ -683,8 +818,8 @@
         $('#fSlug').value = product.slug;
         $('#fBrand').value = product.brand;
         setCategory(findCategoryId(product.category, product.line));
-        $('#fPrice').value = product.price;
-        $('#fOldPrice').value = product.old_price || '';
+        setMoneyValue($('#fPrice'), product.price);
+        setMoneyValue($('#fOldPrice'), product.old_price);
         $('#fStock').value = product.stock_quantity;
         $('#fContentSize').value = product.content_size || '';
         $('#fSku').value = product.sku || '';
@@ -698,6 +833,7 @@
         $('#fIsFeatured').checked = product.is_featured === true;
         $('#fTags').value = product.tags || '';
         updateShippingSummary();
+        updatePricePreview();
         $('#fShortDesc').value = product.short_description;
         $('#fFullDesc').value = product.full_description || '';
         $('#fHowToUse').value = product.how_to_use || '';
@@ -887,7 +1023,22 @@
             li.innerHTML =
                 '<input type="text" placeholder="Ex: Hidrata profundamente" value="' + escapeAttr(text) + '">' +
                 '<button type="button" class="icon-btn icon-btn--remove" aria-label="Remover benefício"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
-            $('input', li).addEventListener('input', (e) => { formState.benefits[index] = e.target.value; });
+            const input = $('input', li);
+            input.addEventListener('input', (e) => { formState.benefits[index] = e.target.value; });
+            input.addEventListener('keydown', (e) => {
+                if (e.key !== 'Enter') return;
+                e.preventDefault();
+                e.stopPropagation();
+                if (!input.value.trim()) return;
+                const isLast = index === formState.benefits.length - 1;
+                if (isLast) {
+                    addBenefit();
+                    requestAnimationFrame(() => {
+                        const inputs = $$('#benefitsList input');
+                        inputs[inputs.length - 1]?.focus();
+                    });
+                }
+            });
             $('button', li).addEventListener('click', () => {
                 formState.benefits.splice(index, 1);
                 renderBenefitsList();
@@ -975,15 +1126,44 @@
         // na última etapa revalida tudo; se algo estiver errado, volta para a etapa com problema
         if (!validateAllSteps()) return;
 
-        const selectedNeeds = $$('#fNeeds option:checked').map((opt) => opt.value);
+        const saveBtnEarly = $('#btnSaveProduct');
+        const selectedSlugs = $$('#fNeeds option:checked').map((opt) => opt.value);
+
+        // Necessidades pendentes (criadas no "+" mas ainda não gravadas) que
+        // continuam marcadas: só agora, na hora de salvar o produto de
+        // verdade, é que criamos elas no banco uma a uma e trocamos o slug
+        // temporário pelo slug real antes de montar need_slugs.
+        const pendingToCreate = formState.pendingNeeds.filter((p) => selectedSlugs.includes(p.tempSlug));
+        if (pendingToCreate.length) {
+            saveBtnEarly.disabled = true;
+            saveBtnEarly.textContent = 'Criando necessidades…';
+            try {
+                for (const pending of pendingToCreate) {
+                    const created = await window.AmoAPI.createNeed({ name: pending.name }, getToken());
+                    const idx = selectedSlugs.indexOf(pending.tempSlug);
+                    if (idx !== -1) selectedSlugs[idx] = created.slug;
+                    state.needs.push(created); // passa a existir "de verdade" no estado também
+                }
+                formState.pendingNeeds = formState.pendingNeeds.filter((p) => !pendingToCreate.includes(p));
+            } catch (err) {
+                console.error('Falha ao criar necessidade pendente', err);
+                saveBtnEarly.disabled = false;
+                saveBtnEarly.textContent = 'Salvar produto';
+                showStep(STEP_COUNT);
+                showFormError('Não foi possível criar uma das novas necessidades. Tente novamente.');
+                return;
+            }
+        }
+
+        const selectedNeeds = selectedSlugs;
 
         const payload = {
             slug: $('#fSlug').value.trim() || slugify($('#fName').value),
             name: $('#fName').value.trim(),
             brand: $('#fBrand').value.trim(),
             category_id: Number($('#fCategory').value),
-            price: Number($('#fPrice').value),
-            old_price: $('#fOldPrice').value ? Number($('#fOldPrice').value) : null,
+            price: moneyValue($('#fPrice')),
+            old_price: $('#fOldPrice').dataset.rawValue ? moneyValue($('#fOldPrice')) : null,
             short_description: $('#fShortDesc').value.trim(),
             full_description: $('#fFullDesc').value.trim() || null,
             how_to_use: $('#fHowToUse').value.trim() || null,
@@ -1120,6 +1300,15 @@
             }
         });
 
+        $('#fPrice').addEventListener('input', (e) => {
+            maskMoney(e.target);
+            updatePricePreview();
+        });
+        $('#fOldPrice').addEventListener('input', (e) => {
+            maskMoney(e.target);
+            updatePricePreview();
+        });
+
         $('#fWeight').addEventListener('input', (e) => {
             maskInteger(e.target);
             updateShippingSummary();
@@ -1148,6 +1337,19 @@
 
         $('#btnAddVariant').addEventListener('click', addVariant);
         $('#btnAddBenefit').addEventListener('click', addBenefit);
+
+        $('#btnAddNeed').addEventListener('click', () => {
+            const row = $('#newNeedRow');
+            row.hidden = !row.hidden;
+            if (!row.hidden) $('#newNeedInput').focus();
+        });
+        $('#btnConfirmNewNeed').addEventListener('click', handleCreateNeed);
+        $('#newNeedInput').addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter') return;
+            e.preventDefault();
+            e.stopPropagation();
+            handleCreateNeed();
+        });
 
         // Filtros
         $('#filterSearch').addEventListener('input', (e) => {
