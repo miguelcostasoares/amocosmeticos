@@ -114,7 +114,7 @@
    * @param {object} params  line, cat, need, brand, q, price_max, sale_only, featured_only, sort, page, page_size
    * @returns {Promise<{items: Array, pagination: object}>}  JSON cru da API
    */
-  function listProducts(params) {
+  function listProducts(params, token) {
     params = params || {};
     const query = {
       line: params.line,
@@ -131,8 +131,11 @@
     if (params.sale_only) query.ofertas = '1';
     // O backend aceita ?destaque=1 para filtrar só os produtos marcados como destaque.
     if (params.featured_only) query.destaque = '1';
+    // Só faz efeito no backend se o token (abaixo) for de admin de verdade.
+    if (params.include_inactive) query.include_inactive = '1';
 
-    return request('/products' + buildQuery(query));
+    const headers = token ? { Authorization: 'Bearer ' + token } : {};
+    return request('/products' + buildQuery(query), { headers });
   }
 
   /**

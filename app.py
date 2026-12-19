@@ -37,7 +37,7 @@ from flask_migrate import Migrate
 from sqlalchemy import select, func, Table, Column, Integer, ForeignKey
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 
-from security import jwt_required, admin_required, jwt_manager, hash_password, verify_password, current_user_claims
+from security import jwt_required, admin_required, jwt_manager, hash_password, verify_password, current_user_claims, is_admin_request
 from flask_jwt_extended import create_access_token
 
 
@@ -489,6 +489,7 @@ class ProductCardOut(BaseModel):
     rating: Decimal
     popularity: int
     stock_quantity: int  # já é o effective_stock (considera variantes)
+    is_active: bool = True  # ►► necessário para a tela admin de Produtos (lista + toggle) e para o catálogo saber filtrar
     is_featured: bool = False
 
 
@@ -559,6 +560,9 @@ class ProductListQuery(BaseModel):
     price_max: Optional[Decimal] = Field(default=None, ge=0)
     sale_only: bool = False
     featured_only: bool = False
+    # ►► só tem efeito se quem chamou a rota for admin autenticado (ver list_products);
+    # cliente anônimo que mandar include_inactive=1 continua vendo só produtos ativos.
+    include_inactive: bool = False
     sort: str = Field(default="relevance")  # relevance | rating | price-asc | price-desc | name
     page: int = Field(default=1, ge=1)
     page_size: int = Field(default=12, ge=1, le=60)
@@ -683,7 +687,10 @@ class ProductCreateIn(BaseModel):
 
 def _apply_product_filters(stmt, params: ProductListQuery):
     """Aplica, em cadeia, os filtros vindos de ProductListQuery."""
-    stmt = stmt.where(Product.is_active.is_(True))
+    # Catálogo público (padrão): só produtos ativos.
+    # Admin (include_inactive=True, já validado como admin na rota): vê tudo.
+    if not params.include_inactive:
+        stmt = stmt.where(Product.is_active.is_(True))
 
     # cat e line podem vir juntos ou separados; o JOIN com Category só
     # precisa acontecer uma vez mesmo que os dois filtros estejam presentes.
@@ -757,6 +764,7 @@ def _product_to_card(product: Product) -> ProductCardOut:
         rating=product.rating,
         popularity=product.popularity,
         stock_quantity=product.effective_stock,
+        is_active=product.is_active,
         is_featured=product.is_featured,
     )
 
@@ -944,12 +952,21 @@ def list_products():
     GET /api/products
 
     Listagem com filtros, busca, ordenação e paginação — cobre tudo
-    que catalogo.js hoje faz client-side com o array estático.
+    que catalogo.js hoje faz client-side com o array estático, e também
+    alimenta a tela admin de Produtos.
 
-    Query params aceitos: cat, q, price_max, sale_only, destaque, sort, page, page_size.
-    Sem autenticação (rota pública). ►► JWT: não se aplica aqui — catálogo
-    é público; autenticação só fará sentido em rotas de escrita (admin).
+    Query params aceitos: cat, q, price_max, sale_only, destaque, sort,
+    page, page_size, include_inactive.
+    Rota pública (sem @admin_required) para não quebrar o catálogo, mas
+    include_inactive só é respeitado se o token enviado for de um admin
+    válido — caso contrário o parâmetro é ignorado e a listagem volta a
+    mostrar só produtos ativos, como no catálogo público.
     """
+    # is_admin_request() nunca levanta 401 sozinha: sem token, com token
+    # inválido/expirado, ou com role diferente de "admin", devolve False
+    # e a rota segue pública — só quando True o include_inactive é aceito.
+    is_admin = is_admin_request()
+
     try:
         params = ProductListQuery(
             line=request.args.get("line"),
@@ -960,6 +977,7 @@ def list_products():
             price_max=request.args.get("price_max"),
             sale_only=request.args.get("ofertas") == "1" or request.args.get("sale_only") == "true",
             featured_only=request.args.get("destaque") == "1" or request.args.get("featured") == "true",
+            include_inactive=is_admin and request.args.get("include_inactive") == "1",
             sort=request.args.get("sort", "relevance"),
             page=request.args.get("page", 1),
             page_size=request.args.get("page_size", Config.DEFAULT_PAGE_SIZE),

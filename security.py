@@ -17,7 +17,13 @@ from functools import wraps
 
 import bcrypt
 from flask import jsonify
-from flask_jwt_extended import JWTManager, jwt_required as _jwt_required, get_jwt_identity, get_jwt
+from flask_jwt_extended import (
+    JWTManager,
+    jwt_required as _jwt_required,
+    get_jwt_identity,
+    get_jwt,
+    verify_jwt_in_request,
+)
 
 
 jwt_manager = JWTManager()
@@ -86,6 +92,25 @@ def current_user_identity():
 def current_user_claims():
     """Atalho para pegar os claims extras do token (ex.: role) dentro de uma view protegida."""
     return get_jwt()
+
+
+def is_admin_request() -> bool:
+    """
+    Checagem de admin "opcional", para rotas PÚBLICAS que também
+    precisam se comportar diferente quando quem chama é a Sara (admin)
+    — por exemplo, GET /api/products, que o catálogo público e a tela
+    admin de Produtos compartilham.
+
+    Diferente de admin_required, NUNCA retorna 401/403 sozinha: se não
+    houver token, ou o token for inválido/expirado, ou a role não for
+    "admin", simplesmente devolve False e a rota segue como pública.
+    """
+    try:
+        verify_jwt_in_request(optional=True)
+    except Exception:
+        return False
+    claims = get_jwt()
+    return bool(claims) and claims.get("role") == "admin"
 
 
 def hash_password(plain_password: str) -> str:

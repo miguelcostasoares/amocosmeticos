@@ -304,7 +304,10 @@
       desc: apiProduct.short_description,
       rating: Number(apiProduct.rating),
       pop: apiProduct.popularity,
-      stock: apiProduct.stock_quantity
+      stock: apiProduct.stock_quantity,
+      // o catálogo público nunca recebe inativo do backend (filtro já cuida disso),
+      // mas o admin (produtos-dashboard.js) reaproveita esta mesma função e precisa do campo
+      active: apiProduct.is_active !== false
     };
   }
 
@@ -361,17 +364,33 @@
   /**
    * Busca a listagem de produtos direto do backend (GET /api/products).
    * Aceita os mesmos filtros do catálogo (cat, q, price_max, sale_only,
-   * sort, page, page_size); sem argumento, traz a primeira página padrão.
+   * sort); ignora `page`/`page_size` em `params` porque esta função
+   * sempre busca TODAS as páginas e devolve a lista inteira já
+   * concatenada — quem decide como paginar na tela (ex.: catalogo.js,
+   * que pagina no client com "Mostrar mais") faz isso em cima do
+   * array completo, não da paginação da API.
    * Devolve SEMPRE um array (vazio em caso de erro), já adaptado para o
-   * shape usado pelo restante do frontend. Nunca inclui os produtos
-   * estáticos — quem decide juntar as duas listas é quem chama.
+   * shape usado pelo restante do frontend.
    */
-  async function fetchRemoteProducts(params) {
+  async function fetchRemoteProducts(params, token) {
     if (!window.AmoAPI) { console.error('[Amo] api.js não carregou antes de produtos.js'); return []; }
+    const MAX_PAGE_SIZE = 60; // mesmo teto de Config.MAX_PAGE_SIZE no backend (ProductListQuery)
     try {
-      const data = await window.AmoAPI.listProducts(params);
-      const items = data && Array.isArray(data.items) ? data.items : [];
-      return items.map(adaptApiProduct);
+      const baseParams = Object.assign({}, params, { page_size: MAX_PAGE_SIZE });
+      let page = 1;
+      let totalPages = 1;
+      const all = [];
+      do {
+        const data = await window.AmoAPI.listProducts(
+          Object.assign({}, baseParams, { page }),
+          token
+        );
+        const items = data && Array.isArray(data.items) ? data.items : [];
+        all.push(...items);
+        totalPages = (data && data.pagination && data.pagination.total_pages) || 1;
+        page += 1;
+      } while (page <= totalPages);
+      return all.map(adaptApiProduct);
     } catch (err) {
       console.error('[Amo] Falha ao buscar produtos da API:', err);
       return [];

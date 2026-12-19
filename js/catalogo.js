@@ -59,15 +59,12 @@
   /* ══════════════ DADOS ══════════════ */
 
   /**
-   * Junta os produtos estáticos de produtos.js com os do backend.
-   * ►► Quando os estáticos forem removidos, retorne só `remote`.
+   * Busca os produtos direto do backend. ►► Mockados removidos: o
+   * catálogo não lê mais window.AMO_PRODUCTS (produtos.js) — só a API.
    */
   async function loadProducts() {
-    const local = window.AMO_PRODUCTS || [];
     const remote = await Amo.fetchRemoteProducts();
-    const ids = new Set(local.map((p) => p.id));
-    return local.concat(remote.filter((p) => !ids.has(p.id)))
-      .map((p) => Object.assign({ needs: [] }, p, { line: p.line || Amo.lineOfCat(p.cat) }));
+    return remote.map((p) => Object.assign({ needs: [] }, p, { line: p.line || Amo.lineOfCat(p.cat) }));
   }
 
   const lineById = (id) => LINES.find((l) => l.id === id) || null;

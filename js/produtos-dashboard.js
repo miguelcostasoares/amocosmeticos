@@ -333,7 +333,8 @@
             cat: state.filters.cat || undefined,
             page: state.page,
             page_size: PAGE_SIZE,
-            sort: 'name'
+            sort: 'name',
+            include_inactive: true // admin precisa ver ativos e inativos; o backend só obedece com token de admin
         };
     }
 
@@ -357,7 +358,7 @@
         status.hidden = false;
         status.textContent = 'Carregando…';
         try {
-            const result = await window.AmoAPI.listProducts(buildListParams());
+            const result = await window.AmoAPI.listProducts(buildListParams(), getToken());
             state.lastListResult = result;
             const filtered = applyClientSideFilters(result.items || []);
             renderTable(filtered);
