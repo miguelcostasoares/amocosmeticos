@@ -12,9 +12,12 @@
     const LOW_STOCK_THRESHOLD = 5;
     const PAGE_SIZE = 12;
 
-    // O token do admin é gravado pelo auth.js no login (sessionStorage, chave amo_admin_token)
-    function getToken() {
-        return sessionStorage.getItem('amo_admin_token');
+    // O token de admin agora é gerenciado pelo auth-dashboard.js: ele cuida de
+    // ler o sessionStorage, checar expiração e, se preciso, abrir o popup de
+    // login antes de liberar a ação. getToken() continua existindo só para
+    // não quebrar os ~15 call sites abaixo — mas agora é assíncrona.
+    async function getToken(reasonText) {
+        return window.AmoAdminAuth.ensureAuth(reasonText);
     }
 
     /* ── Estado da tela ── */
@@ -42,7 +45,9 @@
     /* ════════════════════ Resumo (cards do topo) ════════════════════ */
     async function loadSummary() {
         try {
-            const summary = await window.AmoAPI.getProductSummary(getToken());
+            const token = await getToken('Entre para ver o resumo de produtos.');
+            if (!token) return; // popup cancelado — tela permanece, sem dados de resumo
+            const summary = await window.AmoAPI.getProductSummary(token);
             Object.entries(summary).forEach(([key, value]) => {
                 $$('[data-summary="' + key + '"]').forEach((el) => { el.textContent = value; });
             });
@@ -178,14 +183,16 @@
         if (!name) return;
         input.disabled = true;
         clearFormError();
-        try {
+                try {
+            const token = await getToken('Entre para criar uma nova categoria.');
+            if (!token) { input.disabled = false; return; }
             if (catPicker.creating === 'nova-linha') {
-                const line = await window.AmoAPI.createLine({ name }, getToken());
+                const line = await window.AmoAPI.createLine({ name }, token);
                 await refreshCategoryData();
                 catPicker.creating = line.slug; // já pede a subcategoria dentro da nova categoria
                 renderCatPanel();
             } else {
-                const cat = await window.AmoAPI.createCategory({ name, line_slug: catPicker.creating }, getToken());
+                const cat = await window.AmoAPI.createCategory({ name, line_slug: catPicker.creating }, token);
                 await refreshCategoryData();
                 setCategory(cat.id);
                 toggleCatPanel(false);
@@ -358,7 +365,9 @@
         status.hidden = false;
         status.textContent = 'Carregando…';
         try {
-            const result = await window.AmoAPI.listProducts(buildListParams(), getToken());
+            const token = await getToken('Entre para ver a lista de produtos.');
+            if (!token) { status.textContent = 'Entre para ver os produtos.'; return; }
+            const result = await window.AmoAPI.listProducts(buildListParams(), token);
             state.lastListResult = result;
             const filtered = applyClientSideFilters(result.items || []);
             renderTable(filtered);
@@ -367,6 +376,8 @@
         } catch (err) {
             console.error(err);
             status.hidden = false;
+            // getToken() já valida com o backend antes de chegar aqui, então um
+            // 401 nesse ponto é raridade (ex.: token revogado no meio da requisição).
             status.textContent = err.status === 401
                 ? 'Sua sessão expirou. Entre novamente.'
                 : 'Não foi possível carregar os produtos. Recarregue a página.';
@@ -454,7 +465,9 @@
 
     async function toggleStatus(product) {
         try {
-            await window.AmoAPI.toggleProductStatus(product.slug, !product.is_active, getToken());
+            const token = await getToken('Entre para alterar o status do produto.');
+            if (!token) return;
+            await window.AmoAPI.toggleProductStatus(product.slug, !product.is_active, token);
             loadProducts();
             loadSummary();
         } catch (err) {
@@ -480,7 +493,9 @@
     async function confirmDelete() {
         if (!productPendingDelete) return;
         try {
-            await window.AmoAPI.deleteProduct(productPendingDelete.slug, getToken());
+            const token = await getToken('Entre para excluir o produto.');
+            if (!token) return;
+            await window.AmoAPI.deleteProduct(productPendingDelete.slug, token);
             closeDeleteConfirm();
             loadProducts();
             loadSummary();
@@ -953,7 +968,9 @@
         progress.hidden = false;
         progress.value = 30;
         try {
-            const { url } = await window.AmoAPI.uploadProductImage(file, getToken());
+            const token = await getToken('Entre para enviar a imagem do produto.');
+            if (!token) { progress.hidden = true; progress.value = 0; return; }
+            const { url } = await window.AmoAPI.uploadProductImage(file, token);
             progress.value = 100;
             formState.mainImageUrl = url;
             setMainImagePreview(url);
@@ -982,9 +999,12 @@
 
     async function handleGalleryFiles(fileList) {
         const files = Array.from(fileList || []);
+        // um único popup de login para o lote inteiro, não um por arquivo
+        const token = await getToken('Entre para enviar as imagens da galeria.');
+        if (!token) return;
         for (const file of files) {
             try {
-                const { url } = await window.AmoAPI.uploadProductImage(file, getToken());
+                const { url } = await window.AmoAPI.uploadProductImage(file, token);
                 formState.gallery.push({ url });
             } catch (err) {
                 console.error(err);
@@ -1172,6 +1192,11 @@
         // na última etapa revalida tudo; se algo estiver errado, volta para a etapa com problema
         if (!validateAllSteps()) return;
 
+        // garante o token uma única vez para toda a submissão (needs pendentes
+        // + salvar o produto), em vez de um popup por chamada se expirar no meio
+        const authToken = await getToken('Entre para salvar o produto.');
+        if (!authToken) return;
+
         const saveBtnEarly = $('#btnSaveProduct');
         const selectedSlugs = $$('#fNeeds option:checked').map((opt) => opt.value);
 
@@ -1185,7 +1210,7 @@
             saveBtnEarly.textContent = 'Criando necessidades…';
             try {
                 for (const pending of pendingToCreate) {
-                    const created = await window.AmoAPI.createNeed({ name: pending.name }, getToken());
+                    const created = await window.AmoAPI.createNeed({ name: pending.name }, authToken);
                     const idx = selectedSlugs.indexOf(pending.tempSlug);
                     if (idx !== -1) selectedSlugs[idx] = created.slug;
                     state.needs.push(created); // passa a existir "de verdade" no estado também
@@ -1255,9 +1280,9 @@
 
         try {
             if (formState.editingSlug) {
-                await window.AmoAPI.updateProduct(formState.editingSlug, payload, getToken());
+                await window.AmoAPI.updateProduct(formState.editingSlug, payload, authToken);
             } else {
-                await window.AmoAPI.createProduct(payload, getToken());
+                await window.AmoAPI.createProduct(payload, authToken);
             }
             closeModal();
             loadProducts();
