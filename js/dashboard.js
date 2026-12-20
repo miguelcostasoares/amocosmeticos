@@ -2,12 +2,13 @@
    AMO COSMÉTICOS — PAINEL ADMIN (dashboard)
    Depende de api.js e Chart.js. Consome GET /api/admin/dashboard
    e cai em dados de demonstração só se o backend não responder.
+   O contrato de dados é o mesmo do backend — nada aqui foi alterado.
    ══════════════════════════════════════════════════════════════ */
 (function () {
     'use strict';
 
-    const $ = (sel) => document.querySelector(sel);
-    const $$ = (sel) => Array.from(document.querySelectorAll(sel));
+    const $ = (sel, ctx = document) => ctx.querySelector(sel);
+    const $$ = (sel, ctx = document) => Array.from(ctx.querySelectorAll(sel));
 
     /* ── Formatadores reutilizáveis ── */
     const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -17,8 +18,18 @@
     }).format(v);
     const int = new Intl.NumberFormat('pt-BR');
 
-    /* Estado do gráfico de vendas */
-    const chartState = { type: 'bar', period: '7d', salesChart: null, stockChart: null, custChart: null, data: null };
+    /* Paleta vinda da identidade da marca (espelha o :root do CSS). */
+    const COR = {
+        lilas: '#b48eb7', lilasDeep: '#966f9a', lilasGhost: '#f3e9f4',
+        gold: '#c9a96e', ink: '#6b5570',
+        ok: '#6fbd8d', warn: '#e6b566', danger: '#cf6673'
+    };
+
+    /* Estado do gráfico de vendas e do filtro de canais */
+    const chartState = { type: 'bar', period: '7d', channel: 'all', salesChart: null, gaugeChart: null, custChart: null, data: null };
+
+    /* Rótulos de canal (loja física × loja online). */
+    const CANAIS = { all: 'Todos os canais', physical: 'Loja física', online: 'Loja online' };
 
     const STATUS = {
         pending: 'Pendente', paid: 'Pago', shipped: 'Enviado',
@@ -58,10 +69,24 @@
             (up ? '+' : '') + pct + '%</span>';
     }
 
-    function renderKpis(k) {
-        $('[data-kpi="monthRevenue"]').textContent = money.format(k.month_revenue.value);
+    function renderKpis(data) {
+        const k = data.kpis;
+        const ch = chartState.channel;
+        const channels = data.channels;              // opcional (quebra por canal)
+        const hasChannels = !!(channels && (channels.physical || channels.online));
+
+        // Faturamento do mês: por canal quando o filtro está ativo e há dados de canal.
+        let revenue = k.month_revenue.value;
+        let revenueNote = 'vs. mês anterior';
+        let revenueDelta = k.month_revenue.delta_pct;
+        if (ch !== 'all' && hasChannels && channels[ch]) {
+            revenue = channels[ch].revenue;
+            revenueDelta = null;
+            revenueNote = CANAIS[ch] + ' · ' + int.format(channels[ch].orders) + ' pedidos';
+        }
+        $('[data-kpi="monthRevenue"]').textContent = money.format(revenue);
         $('[data-kpi="monthRevenueDelta"]').innerHTML =
-            deltaChip(k.month_revenue.delta_pct) + '<span class="kpi-note">vs. mês anterior</span>';
+            deltaChip(revenueDelta) + '<span class="kpi-note">' + revenueNote + '</span>';
 
         $('[data-kpi="salesToday"]').textContent = money.format(k.sales_today.value);
         $('[data-kpi="salesTodayDelta"]').innerHTML =
@@ -69,12 +94,18 @@
             '<span class="kpi-note">' + int.format(k.sales_today.orders) + ' pedido' +
             (k.sales_today.orders === 1 ? '' : 's') + ' hoje</span>';
 
-        $('[data-kpi="avgTicket"]').textContent = money.format(k.avg_ticket.value);
-        $('[data-kpi="avgTicketDelta"]').innerHTML =
-            '<span class="kpi-note">' + int.format(k.avg_ticket.orders) + ' pedidos no mês</span>';
+        // Ticket médio: por canal (receita/pedidos do canal) quando aplicável.
+        let ticket = k.avg_ticket.value;
+        let ticketNote = int.format(k.avg_ticket.orders) + ' pedidos no mês';
+        if (ch !== 'all' && hasChannels && channels[ch] && channels[ch].orders) {
+            ticket = channels[ch].revenue / channels[ch].orders;
+            ticketNote = CANAIS[ch] + ' · ' + int.format(channels[ch].orders) + ' pedidos';
+        }
+        $('[data-kpi="avgTicket"]').textContent = money.format(ticket);
+        $('[data-kpi="avgTicketDelta"]').innerHTML = '<span class="kpi-note">' + ticketNote + '</span>';
 
         $('[data-kpi="pendingOrders"]').textContent = int.format(k.pending_orders.value);
-        // Espelha a contagem de pendentes no selo da sidebar (some se zero).
+        // Espelha a contagem de pendentes no selo da navbar (some se zero).
         const pill = $('[data-menu-pill="pending"]');
         if (pill) {
             pill.textContent = int.format(k.pending_orders.value);
@@ -86,6 +117,27 @@
                 ? 'mais antigo há ' + oldest + ' dia' + (oldest === 1 ? '' : 's')
                 : 'aguardando ação') + '</span>'
             : '<span class="kpi-note">tudo em dia ✓</span>';
+
+        // Lucro estimado (opcional: receita − custos/despesas). Sem dado → orientação.
+        const profit = data.profit;
+        if (profit && typeof profit.value === 'number') {
+            $('[data-kpi="profit"]').textContent = money.format(profit.value);
+            $('[data-kpi="profitDelta"]').innerHTML =
+                deltaChip(profit.delta_pct) +
+                '<span class="kpi-note">' + (profit.margin_pct != null ? 'margem ' + profit.margin_pct + '%' : 'no mês') + '</span>';
+        } else {
+            $('[data-kpi="profit"]').textContent = '—';
+            $('[data-kpi="profitDelta"]').innerHTML = '<span class="kpi-note">defina custos no financeiro</span>';
+        }
+
+        // Alertas de estoque: produtos/variantes abaixo do mínimo (baixo + esgotado).
+        const s = data.stock || { low: 0, out: 0 };
+        const alerts = (s.low || 0) + (s.out || 0);
+        $('[data-kpi="stockAlerts"]').textContent = int.format(alerts);
+        $('[data-kpi="stockAlertsDelta"]').innerHTML = alerts
+            ? '<span class="kpi-note">' + int.format(s.out || 0) + ' esgotado' + ((s.out || 0) === 1 ? '' : 's') +
+              ' · ' + int.format(s.low || 0) + ' em baixa</span>'
+            : '<span class="kpi-note">estoque saudável ✓</span>';
     }
 
     /* ─────────────────── Gráfico de vendas ─────────────────── */
@@ -104,6 +156,7 @@
         const value = point.parsed.y;
         const series = currentSeries();
         const idx = point.dataIndex;
+        const orders = series[idx] ? series[idx].count : null;
         const prev = series[idx - 1];
         const diff = prev && prev.total ? Math.round((value / prev.total - 1) * 100) : null;
         const avg = series.length ? series.reduce((s, d) => s + d.total, 0) / series.length : 0;
@@ -113,8 +166,8 @@
             '<span class="chart-tooltip__date">' + point.label + '</span>' +
             '<div class="chart-tooltip__row"><span><span class="chart-tooltip__dot"></span>Vendas</span>' +
             '<strong>' + money.format(value) + '</strong></div>' +
-            '<div class="chart-tooltip__row"><span><span class="chart-tooltip__dot"></span>Média do período</span>' +
-            '<strong>' + money.format(avg) + '</strong></div>' +
+            (orders !== null ? '<div class="chart-tooltip__row"><span><span class="chart-tooltip__dot chart-tooltip__dot--orders"></span>Pedidos</span>' +
+                '<strong>' + int.format(orders) + '</strong></div>' : '') +
             (diff !== null ? '<div class="chart-tooltip__foot"><span>vs. anterior</span><strong class="' +
                 (diff >= 0 ? 'is-up' : 'is-down') + '">' + (diff > 0 ? '+' : '') + diff + '%</strong></div>' : '') +
             (vsAvg !== null ? '<div class="chart-tooltip__foot"><span>vs. média</span><strong class="' +
@@ -149,13 +202,13 @@
         const base = { data: series.map((d) => d.total) };
         if (type === 'line') {
             return Object.assign(base, {
-                borderColor: '#966f9a', backgroundColor: 'rgba(180,142,183,.18)',
-                pointBackgroundColor: '#966f9a', pointRadius: 3, pointHoverRadius: 6,
+                borderColor: COR.lilasDeep, backgroundColor: 'rgba(180,142,183,.18)',
+                pointBackgroundColor: COR.lilasDeep, pointRadius: 3, pointHoverRadius: 6,
                 tension: .35, fill: true, borderWidth: 2.5
             });
         }
         return Object.assign(base, {
-            backgroundColor: '#b48eb7', hoverBackgroundColor: '#966f9a',
+            backgroundColor: COR.lilas, hoverBackgroundColor: COR.lilasDeep,
             borderRadius: 7, maxBarThickness: 46
         });
     }
@@ -171,11 +224,11 @@
                 animation: { duration: 500 },
                 plugins: { legend: { display: false }, tooltip: { enabled: false, external: externalTooltipHandler } },
                 scales: {
-                    x: { grid: { display: false }, ticks: { color: '#6b5570', font: { size: 11 } } },
+                    x: { grid: { display: false }, ticks: { color: COR.ink, font: { size: 11 } } },
                     y: {
                         beginAtZero: true, border: { display: false },
                         grid: { color: 'rgba(107,85,112,.08)' },
-                        ticks: { color: '#6b5570', font: { size: 11 }, callback: (v) => moneyShort(v) }
+                        ticks: { color: COR.ink, font: { size: 11 }, callback: (v) => moneyShort(v) }
                     }
                 }
             }
@@ -183,8 +236,25 @@
         if (chartState.salesChart) chartState.salesChart.destroy();
         chartState.salesChart = new window.Chart($('#salesChart'), config);
 
+        renderChartStats(series);
+    }
+
+    /* Resumo abaixo do gráfico: total, média por dia e melhor dia do período. */
+    function renderChartStats(series) {
         const total = series.reduce((s, d) => s + d.total, 0);
+        const avg = series.length ? total / series.length : 0;
+        const best = series.reduce((a, b) => (b.total > (a ? a.total : -1) ? b : a), null);
+
         $('#chartSubtitle').textContent = 'Total no período: ' + money.format(total);
+        $('[data-chart-stat="total"]').textContent = money.format(total);
+        $('[data-chart-stat="avg"]').textContent = money.format(avg);
+        if (best) {
+            $('[data-chart-stat="best"]').textContent = money.format(best.total);
+            const label = best.label
+                ? best.label
+                : new Date(best.date + 'T00:00').toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' });
+            $('[data-chart-stat="bestDate"]').textContent = '· ' + label;
+        }
     }
 
     const PERIOD_LABELS = {
@@ -210,11 +280,50 @@
         });
     }
 
+    /* ─────────────────── Filtro de canais ─────────────────── */
+
+    function initChannelFilter() {
+        const bar = $('#channelFilter');
+        if (!bar) return;
+        const note = $('#channelNote');
+        const hasChannels = !!(chartState.data && chartState.data.channels);
+
+        bar.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-channel]');
+            if (!btn) return;
+            chartState.channel = btn.dataset.channel;
+            $$('#channelFilter button').forEach((b) => {
+                const active = b === btn;
+                b.classList.toggle('is-active', active);
+                b.setAttribute('aria-selected', String(active));
+            });
+            // Reaplica os KPIs no canal escolhido.
+            renderKpis(chartState.data);
+            // O gráfico de vendas mostra o total; avisa quando um canal específico está ativo.
+            if (note) {
+                if (chartState.channel !== 'all') {
+                    note.hidden = false;
+                    note.textContent = hasChannels
+                        ? 'Gráfico de vendas mostra todos os canais'
+                        : 'Dados por canal ainda não disponíveis';
+                } else {
+                    note.hidden = true;
+                }
+            }
+        });
+    }
+
     /* ─────────────────── Mais vendidos no mês ─────────────────── */
 
     /* Iniciais para o avatar/miniatura de fallback (quando não há foto). */
     function initials(name) {
         return name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
+    }
+
+    /* Escapa texto antes de injetar como HTML (nomes vêm do banco). */
+    function esc(str) {
+        return String(str == null ? '' : str)
+            .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
     function renderTopProducts(products) {
@@ -231,11 +340,11 @@
             li.className = 'top-item';
             li.innerHTML =
                 '<span class="top-rank">' + (i + 1) + '</span>' +
-                '<span class="thumb" data-initial="' + initials(p.name) + '">' +
-                    '<img src="' + p.image_url + '" alt="' + p.name + '" loading="lazy" ' +
+                '<span class="thumb" data-initial="' + esc(initials(p.name)) + '">' +
+                    '<img src="' + esc(p.image_url) + '" alt="' + esc(p.name) + '" loading="lazy" ' +
                     'onerror="this.remove()"></span>' +
                 '<div class="top-body">' +
-                    '<div class="top-row"><span class="top-name">' + p.name + '</span>' +
+                    '<div class="top-row"><span class="top-name">' + esc(p.name) + '</span>' +
                     '<strong>' + int.format(p.sold) + ' un.</strong></div>' +
                     '<div class="top-bar"><div class="top-bar__fill" style="width:' + pct + '%"></div></div>' +
                     '<small>' + money.format(p.revenue) + ' em vendas</small>' +
@@ -261,7 +370,7 @@
                     labels: ['Recorrentes', 'Uma compra'],
                     datasets: [{
                         data: [c.returning_pct, 100 - c.returning_pct],
-                        backgroundColor: ['#966f9a', '#f0e4f1'],
+                        backgroundColor: [COR.lilasDeep, COR.lilasGhost],
                         borderWidth: 0
                     }]
                 },
@@ -281,10 +390,77 @@
         c.top.forEach((cli) => {
             const li = document.createElement('li');
             li.innerHTML =
-                '<span class="avatar">' + initials(cli.name) + '</span>' +
-                '<div class="cust-body"><span class="cust-name">' + cli.name + '</span>' +
+                '<span class="avatar">' + esc(initials(cli.name)) + '</span>' +
+                '<div class="cust-body"><span class="cust-name">' + esc(cli.name) + '</span>' +
                 '<small>' + int.format(cli.orders) + ' pedido' + (cli.orders === 1 ? '' : 's') + '</small></div>' +
                 '<strong>' + money.format(cli.spent) + '</strong>';
+            list.append(li);
+        });
+    }
+
+    /* ─────────────── Comparativo de canais (física × online) ─────────────── */
+
+    function renderChannels(data) {
+        const wrap = $('#channelsList');
+        const section = $('#canais');
+        const c = data.channels;
+        if (!c || (!c.physical && !c.online)) {
+            // Sem quebra por canal no backend ainda: oculta a seção com elegância.
+            if (section) section.hidden = true;
+            return;
+        }
+        if (section) section.hidden = false;
+
+        const defs = [
+            { key: 'physical', cls: 'fisica', name: 'Loja física',
+              ico: '<path d="M4 9l1-5h14l1 5M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M4 9h16"/>' },
+            { key: 'online', cls: 'online', name: 'Loja online',
+              ico: '<path d="M3 5h18v11H3zM8 20h8M12 16v4"/>' }
+        ];
+        const max = Math.max(1, ...defs.map((d) => (c[d.key] && c[d.key].revenue) || 0));
+        wrap.innerHTML = '';
+        defs.forEach((d) => {
+            const item = c[d.key] || { revenue: 0, orders: 0 };
+            const pct = Math.round((item.revenue / max) * 100);
+            const ticket = item.orders ? item.revenue / item.orders : 0;
+            const row = document.createElement('div');
+            row.className = 'channel-row channel-row--' + d.cls;
+            row.innerHTML =
+                '<span class="ch-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">' + d.ico + '</svg></span>' +
+                '<div class="ch-body"><span class="ch-name">' + d.name + '</span>' +
+                '<small>' + int.format(item.orders) + ' pedidos · ticket ' + money.format(ticket) + '</small>' +
+                '<div class="ch-bar"><i style="width:' + pct + '%"></i></div></div>' +
+                '<span class="ch-value"><strong>' + money.format(item.revenue) + '</strong><span>faturamento</span></span>';
+            wrap.append(row);
+        });
+    }
+
+    /* ─────────────── Desempenho por categoria ─────────────── */
+
+    function renderCategories(data) {
+        const list = $('#catsList');
+        const section = $('#categorias');
+        const cats = data.category_performance;
+        if (!cats || !cats.length) {
+            if (section) section.hidden = true;
+            return;
+        }
+        if (section) section.hidden = false;
+
+        const totalRev = cats.reduce((s, c) => s + (c.revenue || 0), 0) || 1;
+        const max = Math.max(1, ...cats.map((c) => c.revenue || 0));
+        list.innerHTML = '';
+        cats.forEach((c) => {
+            const share = Math.round((c.revenue / totalRev) * 100);
+            const w = Math.round((c.revenue / max) * 100);
+            const li = document.createElement('li');
+            li.className = 'cat-item';
+            li.innerHTML =
+                '<div class="cat-top"><span class="cat-name">' + esc(c.name) + '</span>' +
+                '<strong>' + money.format(c.revenue) + '</strong></div>' +
+                '<div class="cat-bar"><i style="width:' + w + '%"></i></div>' +
+                '<div class="cat-foot"><span>' + share + '% do faturamento</span>' +
+                (c.sold != null ? '<span>' + int.format(c.sold) + ' un. vendidas</span>' : '') + '</div>';
             list.append(li);
         });
     }
@@ -292,36 +468,55 @@
     /* ──────────────────────── Estoque ──────────────────────── */
 
     function renderStock(s) {
+        const total = s.total_products || (s.healthy + s.low + s.out) || 0;
         const attention = s.low + s.out;
-        $('[data-stock="attention"]').textContent = int.format(attention);
+        const score = total ? Math.round((s.healthy / total) * 100) : 0;
+
+        $('[data-stock="score"]').innerHTML = score + '<small>%</small>';
         $('[data-stock="healthy"]').textContent = int.format(s.healthy);
         $('[data-stock="low"]').textContent = int.format(s.low);
         $('[data-stock="out"]').textContent = int.format(s.out);
-        $('[data-stock="units"]').textContent = int.format(s.units) + ' un. em estoque';
+        $('[data-stock="total"]').textContent = int.format(total);
+        $('[data-stock="attention"]').textContent = int.format(attention);
+        $('[data-stock="units"]').textContent = int.format(s.units) + ' unidades em estoque';
 
+        // Físico / reservado / disponível (disponível = físico − reservado).
+        // Campos opcionais: usa o do backend quando houver, senão deriva do físico.
+        const reserved = (typeof s.reserved === 'number') ? s.reserved : null;
+        const available = (typeof s.available === 'number')
+            ? s.available
+            : (reserved !== null ? Math.max(0, s.units - reserved) : s.units);
+        $('[data-stock="available"]').textContent = int.format(available) + ' un.';
+        $('[data-stock="reserved"]').textContent = reserved !== null ? int.format(reserved) + ' un.' : '—';
+
+        // Barra segmentada: participação de cada faixa no total de produtos.
+        const pct = (n) => (total ? (n / total) * 100 : 0) + '%';
+        $('[data-stock="segHealthy"]').style.width = pct(s.healthy);
+        $('[data-stock="segLow"]').style.width = pct(s.low);
+        $('[data-stock="segOut"]').style.width = pct(s.out);
+
+        // Medidor circular (percentual saudável).
         if (window.Chart) {
-            const canvas = $('#stockRing');
-            if (chartState.stockChart) chartState.stockChart.destroy();
-            chartState.stockChart = new window.Chart(canvas, {
+            const canvas = $('#stockGauge');
+            if (chartState.gaugeChart) chartState.gaugeChart.destroy();
+            chartState.gaugeChart = new window.Chart(canvas, {
                 type: 'doughnut',
                 data: {
-                    labels: ['Saudável', 'Baixo', 'Esgotado'],
+                    labels: ['Saudável', 'Atenção'],
                     datasets: [{
-                        data: [s.healthy, s.low, s.out],
-                        backgroundColor: ['#7bbf93', '#e6b566', '#a8434f'],
-                        borderWidth: 0
+                        data: [score, 100 - score],
+                        backgroundColor: [COR.lilasDeep, COR.lilasGhost],
+                        borderWidth: 0, borderRadius: 6
                     }]
                 },
                 options: {
-                    maintainAspectRatio: false, cutout: '72%',
-                    plugins: {
-                        legend: { display: false },
-                        tooltip: { callbacks: { label: (ctx) => ctx.label + ': ' + ctx.parsed + ' produto(s)' } }
-                    }
+                    maintainAspectRatio: false, cutout: '78%', rotation: -90, circumference: 360,
+                    plugins: { legend: { display: false }, tooltip: { enabled: false } }
                 }
             });
         }
 
+        // Fila de reposição (esgotados e estoque baixo, por urgência).
         const list = $('#stockList');
         list.innerHTML = '';
         if (!s.reposicao || !s.reposicao.length) {
@@ -330,12 +525,15 @@
         }
         s.reposicao.forEach((p) => {
             const out = p.stock === 0;
+            const threshold = p.threshold || 1;
+            const fill = Math.max(6, Math.min(100, Math.round((p.stock / threshold) * 100)));
             const li = document.createElement('li');
             li.className = 'stock-item ' + (out ? 'is-out' : 'is-low');
             li.innerHTML =
                 '<span class="sev-dot" aria-hidden="true"></span>' +
-                '<div class="stock-body"><span class="stock-name">' + p.name + '</span>' +
-                (p.variant ? '<small>' + p.variant + '</small>' : '') + '</div>' +
+                '<div class="stock-body"><span class="stock-name">' + esc(p.name) + '</span>' +
+                (p.variant ? '<small>' + esc(p.variant) + ' · mínimo ' + int.format(threshold) + ' un.</small>' : '') +
+                '<div class="stock-meter" aria-hidden="true"><i style="width:' + fill + '%"></i></div></div>' +
                 '<span class="stock-tag">' + (out ? 'Esgotado' : p.stock + ' un.') + '</span>';
             list.append(li);
         });
@@ -363,12 +561,104 @@
         orders.forEach((o) => {
             const li = document.createElement('li');
             li.innerHTML =
-                '<div class="order-body"><span class="order-customer">' + o.customer + '</span>' +
-                '<small>' + o.code + ' · ' + timeAgo(o.created_at) + '</small></div>' +
+                '<div class="order-body"><span class="order-customer">' + esc(o.customer) + '</span>' +
+                '<small>' + esc(o.code) + ' · ' + timeAgo(o.created_at) + '</small></div>' +
                 '<div class="order-side"><strong>' + money.format(o.total) + '</strong>' +
-                '<span class="status-badge status-badge--' + o.status + '">' +
-                (STATUS[o.status] || o.status) + '</span></div>';
+                '<span class="status-badge status-badge--' + esc(o.status) + '">' +
+                (STATUS[o.status] || esc(o.status)) + '</span></div>';
             list.append(li);
+        });
+    }
+
+    /* ──────────────────────── Relatórios ──────────────────────── */
+
+    /* Converte linhas em CSV (separador ';' e BOM — abre direto no Excel pt-BR). */
+    function toCsv(headers, rows) {
+        const cell = (v) => {
+            const s = String(v == null ? '' : v);
+            return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        };
+        return [headers, ...rows].map((r) => r.map(cell).join(';')).join('\r\n');
+    }
+
+    /* Número com vírgula decimal (padrão pt-BR), para planilhas. */
+    const br = (v) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0);
+
+    function downloadCsv(filename, content) {
+        // BOM único no início do arquivo — garante acentuação correta no Excel.
+        const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    /* Lê os filtros do relatório (período, canal, categoria, status). */
+    function readFilters() {
+        const val = (id, def) => { const el = $('#' + id); return el ? el.value : def; };
+        return {
+            period: val('filterPeriod', '30d'),
+            channel: val('filterChannel', 'all'),
+            category: val('filterCategory', 'all'),
+            status: val('filterStatus', 'all')
+        };
+    }
+
+    /* Cabeçalho de metadados: deixa a exportação autoexplicativa e rastreável. */
+    function metaBlock(titulo, f) {
+        const nome = (k, map) => map[k] || k;
+        return toCsv(['Relatório', titulo], [
+            ['Gerado em', new Date().toLocaleString('pt-BR')],
+            ['Período', nome(f.period, { '7d': 'Últimos 7 dias', '30d': 'Últimos 30 dias', '12m': 'Últimos 12 meses' })],
+            ['Canal', CANAIS[f.channel] || f.channel],
+            ['Categoria', f.category === 'all' ? 'Todas' : f.category],
+            ['Status', f.status === 'all' ? 'Todos' : (STATUS[f.status] || f.status)]
+        ]) + '\r\n\r\n';
+    }
+
+    /* Série de vendas conforme o período escolhido no filtro. */
+    function salesByPeriod(d, period) {
+        if (period === '12m') return (d.sales_monthly || []).map((r) => [r.label || r.date, br(r.total), r.count]);
+        const slice = period === '7d' ? (d.sales_daily || []).slice(-7) : (d.sales_daily || []);
+        return slice.map((r) => [r.date, br(r.total), r.count]);
+    }
+
+    function buildReport(kind) {
+        const d = chartState.data;
+        if (!d) return;
+        const f = readFilters();
+        const hoje = new Date().toISOString().slice(0, 10);
+
+        if (kind === 'sales') {
+            const rows = salesByPeriod(d, f.period);
+            const header = f.period === '12m' ? ['Mês', 'Faturamento (R$)', 'Pedidos'] : ['Data', 'Faturamento (R$)', 'Pedidos'];
+            downloadCsv('amo-vendas-' + hoje + '.csv', metaBlock('Vendas por período', f) + toCsv(header, rows));
+        } else if (kind === 'products') {
+            const rows = (d.top_products || []).map((p) => [p.name, p.brand || '', p.sold, br(p.revenue)]);
+            downloadCsv('amo-mais-vendidos-' + hoje + '.csv', metaBlock('Mais vendidos no mês', f) + toCsv(['Produto', 'Marca', 'Unidades', 'Receita (R$)'], rows));
+        } else if (kind === 'stock') {
+            const rows = (d.stock && d.stock.reposicao || []).map((p) => [
+                p.name, p.variant || '', p.stock, p.threshold, p.stock === 0 ? 'Esgotado' : 'Baixo'
+            ]);
+            downloadCsv('amo-reposicao-' + hoje + '.csv', metaBlock('Estoque e reposição', f) + toCsv(['Produto', 'Variação', 'Estoque', 'Mínimo', 'Situação'], rows));
+        } else if (kind === 'print') {
+            window.print();
+        }
+    }
+
+    function initReports(data) {
+        // Preenche o filtro de categorias com os dados reais, quando houver.
+        const sel = $('#filterCategory');
+        if (sel && data.category_performance && data.category_performance.length) {
+            data.category_performance.forEach((c) => {
+                const opt = document.createElement('option');
+                opt.value = c.name; opt.textContent = c.name;
+                sel.append(opt);
+            });
+        }
+        $$('[data-report]').forEach((btn) => {
+            btn.addEventListener('click', () => buildReport(btn.dataset.report));
         });
     }
 
@@ -380,7 +670,13 @@
             const data = await fetchDashboard();
             chartState.data = data;
             if (data.period_label) $('#periodBadge').textContent = data.period_label;
-            renderKpis(data.kpis);
+            if (data.generated_at) {
+                $('#updatedAt').textContent = new Date(data.generated_at)
+                    .toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+            }
+            renderKpis(data);
+            renderChannels(data);
+            renderCategories(data);
             renderTopProducts(data.top_products);
             renderCustomers(data.customers);
             renderStock(data.stock);
@@ -388,6 +684,8 @@
             $('#chartTitle').textContent = PERIOD_LABELS[chartState.period];
             renderSalesChart();
             initChartFilters();
+            initChannelFilter();
+            initReports(data);
             status.hidden = true;
         } catch (err) {
             console.error(err);
@@ -399,33 +697,74 @@
         }
     }
 
-    /* ──────────────────────── Sidebar ──────────────────────── */
+    /* ──────────────────────── Navbar ──────────────────────── */
 
-    function initSidebar() {
-        const body = document.body;
-        const toggle = $('#toggle');
-        const arrow = $('#arrow');
-        const sync = () => {
-            toggle.setAttribute('aria-expanded', String(body.classList.contains('menu-open')));
-            arrow.setAttribute('aria-expanded', String(!body.classList.contains('collapsed')));
-        };
-        const close = () => { body.classList.remove('menu-open'); sync(); };
+    function initNavbar() {
+        const nav = $('#topnav');
+        if (!nav) return;
 
-        try { body.classList.toggle('collapsed', localStorage.getItem('amo_admin_collapsed') === '1'); } catch (e) { }
+        // Encolhe/ganha contraste ao rolar.
+        const onScroll = () => nav.classList.toggle('is-scrolled', window.scrollY > 20);
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
 
-        toggle.addEventListener('click', () => { body.classList.toggle('menu-open'); sync(); });
-        arrow.addEventListener('click', () => {
-            const collapsed = body.classList.toggle('collapsed');
-            try { localStorage.setItem('amo_admin_collapsed', collapsed ? '1' : '0'); } catch (e) { }
-            sync();
+        // Menu mobile (abre dentro da própria pílula).
+        const toggle = $('#navToggle');
+        toggle.addEventListener('click', () => {
+            const open = nav.classList.toggle('is-open');
+            toggle.setAttribute('aria-expanded', String(open));
         });
-        $('#overlay').addEventListener('click', close);
-        $('.menu').addEventListener('click', (e) => { if (e.target.closest('a')) close(); });
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
-        window.matchMedia('(max-width: 900px)').addEventListener('change', close);
-        sync();
+        // Fecha o menu mobile ao clicar em um link.
+        $('#navMenu').addEventListener('click', (e) => {
+            if (e.target.closest('a')) {
+                nav.classList.remove('is-open');
+                toggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        // Menu do usuário (dropdown).
+        const user = $('#navUser');
+        const userBtn = $('#navUserBtn');
+        userBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const open = user.classList.toggle('is-open');
+            userBtn.setAttribute('aria-expanded', String(open));
+        });
+        document.addEventListener('click', (e) => {
+            if (!user.contains(e.target)) { user.classList.remove('is-open'); userBtn.setAttribute('aria-expanded', 'false'); }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                user.classList.remove('is-open'); userBtn.setAttribute('aria-expanded', 'false');
+                nav.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        initScrollSpy();
     }
 
-    initSidebar();
+    /* Destaca na navbar a seção visível no momento. */
+    function initScrollSpy() {
+        const links = $$('#navMenu a[href^="#"]');
+        const byId = new Map(links.map((a) => [a.getAttribute('href').slice(1), a]));
+        const sections = Array.from(byId.keys())
+            .map((id) => document.getElementById(id)).filter(Boolean);
+        if (!sections.length || !('IntersectionObserver' in window)) return;
+
+        const observer = new IntersectionObserver((entries) => {
+            entries.forEach((entry) => {
+                if (!entry.isIntersecting) return;
+                const link = byId.get(entry.target.id);
+                if (!link) return;
+                links.forEach((a) => a.classList.toggle('is-active', a === link));
+            });
+        }, { rootMargin: '-45% 0px -50% 0px', threshold: 0 });
+
+        sections.forEach((sec) => observer.observe(sec));
+    }
+
+    /* ──────────────────────── Início ──────────────────────── */
+
+    initNavbar();
     loadDashboard();
 })();

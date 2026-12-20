@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Lexend:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="/css/dashboard.css">
     <link rel="stylesheet" href="/css/auth.css">
@@ -19,81 +19,96 @@
 </head>
 
 <body>
-    <!-- ░░░ SIDEBAR ░░░ -->
-    <aside class="sidebar" id="sidebar">
-        <div class="sidebar-brand">
-            <!-- Logo da marca; se não carregar, aparece o wordmark ao lado. -->
-            <img class="sidebar-logo" src="/assets/logos/logo-amo-minimalista.jpeg"
-                alt="Amo Cosméticos" onerror="this.classList.add('is-hidden')">
-            <span class="sidebar-wordmark">Amo<strong>Cosméticos</strong></span>
-        </div>
+    <!-- ░░░ NAVBAR (substitui a antiga sidebar; mesma linguagem da vitrine) ░░░ -->
+    <nav class="topnav" id="topnav" aria-label="Navegação do painel">
+        <a class="topnav-brand" href="/dashboard.html" aria-label="Amo Cosméticos — início do painel">
+            <span class="topnav-logo" role="img" aria-label="Amo Cosméticos"></span>
+            <span class="topnav-wordmark"><b>Amo</b><span>Painel</span></span>
+        </a>
 
-        <nav class="menu" aria-label="Menu do painel">
-            <p class="menu-label">Visão geral</p>
-            <a href="/dashboard.html" aria-current="page" title="Dashboard">
+        <ul class="topnav-menu" id="navMenu">
+            <li><a href="#visao" class="is-active">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z"/></svg>
-                <span>Dashboard</span>
-            </a>
-            <a href="/pedidos.html" title="Pedidos">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 13H6zM9 10V6a3 3 0 0 1 6 0v4"/></svg>
-                <span>Pedidos</span>
-                <span class="menu-pill" data-menu-pill="pending">3</span>
-            </a>
-            <a href="/clientes.html" title="Clientes">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
-                <span>Clientes</span>
+                Visão geral</a></li>
+            <li><a href="#vendas">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 4 7-9M19 6h-4M19 6v4"/></svg>
+                Vendas</a></li>
+            <li><a href="#estoque">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7"/></svg>
+                Estoque</a></li>
+            <li><a href="#clientes">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M3.5 20c0-3.3 2.5-5 5.5-5s5.5 1.7 5.5 5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6M20.5 20c0-2.6-1.4-4.2-3.5-4.8"/></svg>
+                Clientes</a></li>
+            <li><a href="#pedidos">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 10V6a3 3 0 0 1 6 0v4"/></svg>
+                Pedidos <span class="nav-pill" data-menu-pill="pending" hidden>0</span></a></li>
+            <li><a href="#relatorios">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6zM14 3v4h4"/><path d="M9 13h6M9 17h6"/></svg>
+                Relatórios</a></li>
+        </ul>
+
+        <div class="topnav-right">
+            <a class="nav-store" href="/index.html" title="Abrir a loja">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1-5h14l1 5M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M4 9h16M9 13h6"/></svg>
+                Ver loja
             </a>
 
-            <p class="menu-label">Catálogo</p>
-            <a href="/produtos.html" title="Produtos">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4H9zM7 7h10v14H7z"/></svg>
-                <span>Produtos</span>
-            </a>
-            <a href="/financeiro.html" title="Financeiro">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3z"/><circle cx="12" cy="12" r="3"/></svg>
-                <span>Financeiro</span>
-            </a>
-
-            <p class="menu-label">Conta</p>
-            <a href="/configuracoes.html" title="Configurações">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg>
-                <span>Configurações</span>
-            </a>
-        </nav>
-
-        <!-- Rodapé: usuário logado -->
-        <div class="sidebar-foot">
-            <span class="avatar avatar--brand">AC</span>
-            <div class="sidebar-foot__info">
-                <span class="sidebar-foot__name">Equipe Amo</span>
-                <span class="sidebar-foot__role">Administrador</span>
+            <div class="nav-user" id="navUser">
+                <button class="nav-user-btn" id="navUserBtn" type="button" aria-haspopup="true" aria-expanded="false">
+                    <span class="avatar avatar--brand">AC</span>
+                    <span class="nav-user-name"><strong>Equipe Amo</strong><span>Administrador</span></span>
+                    <svg class="nav-user-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="nav-user-menu" role="menu" aria-label="Opções da conta">
+                    <p>Conta</p>
+                    <a href="/produtos.html" role="menuitem">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4H9zM7 7h10v14H7z"/></svg>
+                        Gerenciar produtos</a>
+                    <a href="/index.html" role="menuitem">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                        Configurações</a>
+                    <a href="/index.html" role="menuitem" class="is-logout">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12H4M9 7l-5 5 5 5M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg>
+                        Sair do painel</a>
+                </div>
             </div>
-            <a class="sidebar-foot__logout" href="/index.html" title="Sair" aria-label="Sair do painel">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12H4M9 7l-5 5 5 5M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg>
-            </a>
-        </div>
-    </aside>
 
-    <button class="arrow" id="arrow" type="button" aria-controls="sidebar" aria-label="Recolher ou expandir o menu">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
-    </button>
-    <div class="overlay" id="overlay"></div>
+            <button class="nav-toggle" id="navToggle" type="button" aria-controls="navMenu" aria-label="Abrir ou fechar o menu" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
+        </div>
+    </nav>
 
     <!-- ░░░ CONTEÚDO ░░░ -->
     <main class="main">
-        <header class="topbar">
-            <button class="toggle" id="toggle" type="button" aria-controls="sidebar"
-                aria-label="Abrir ou fechar o menu">☰</button>
-            <div class="topbar-title">
-                <h1 id="title">Visão geral</h1>
-                <p class="topbar-sub">Resumo do mês <span class="period-badge" id="periodBadge">—</span></p>
+        <div class="page-head">
+            <div>
+                <h1>Visão geral</h1>
+                <p class="page-sub">Resumo do período
+                    <span class="period-badge" id="periodBadge">—</span>
+                </p>
             </div>
-        </header>
+            <p class="page-updated">Atualizado<br><strong id="updatedAt">—</strong></p>
+        </div>
 
-        <section id="dashboard">
-            <p class="status" id="status" role="status">Carregando…</p>
+        <!-- Filtro de canais: aplica aos KPIs e ao comparativo (todos / loja física / loja online) -->
+        <div class="channel-filter" id="channelFilter" role="tablist" aria-label="Canal de vendas">
+            <button type="button" data-channel="all" class="is-active" role="tab" aria-selected="true">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v4H3zM5 7v14h14V7M9 11h6"/></svg>
+                Todos os canais</button>
+            <button type="button" data-channel="physical" role="tab" aria-selected="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1-5h14l1 5M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M4 9h16"/></svg>
+                Loja física</button>
+            <button type="button" data-channel="online" role="tab" aria-selected="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>
+                Loja online</button>
+            <span class="channel-note" id="channelNote" hidden></span>
+        </div>
 
-            <!-- KPIs -->
+        <p class="status" id="status" role="status">Carregando o painel…</p>
+
+        <!-- ───── Visão geral: KPIs ───── -->
+        <section id="visao" aria-label="Indicadores principais">
             <dl class="kpis">
                 <div class="kpi-card kpi-card--revenue">
                     <div class="kpi-top">
@@ -138,102 +153,301 @@
                     <dd data-kpi="pendingOrders">—</dd>
                     <div class="kpi-foot" data-kpi="pendingOrdersDelta"></div>
                 </div>
+
+                <div class="kpi-card kpi-card--profit">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--profit" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M4 18V9m5 9V5m5 13v-6m5 6V8"/></svg>
+                        </span>
+                        <dt>Lucro estimado</dt>
+                    </div>
+                    <dd data-kpi="profit">—</dd>
+                    <div class="kpi-foot" data-kpi="profitDelta"></div>
+                </div>
+
+                <div class="kpi-card kpi-card--alerts">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--alerts" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17h.01"/></svg>
+                        </span>
+                        <dt>Alertas de estoque</dt>
+                    </div>
+                    <dd data-kpi="stockAlerts">—</dd>
+                    <div class="kpi-foot" data-kpi="stockAlertsDelta"></div>
+                </div>
             </dl>
+        </section>
 
-            <!-- Gráfico de vendas + Estoque -->
-            <div class="grid grid--main">
-                <article class="panel panel--chart">
-                    <div class="panel-head">
-                        <div>
-                            <h2 id="chartTitle">Vendas dos últimos 7 dias</h2>
-                            <span class="panel-subtitle" id="chartSubtitle"></span>
-                        </div>
-                        <div class="panel-actions">
-                            <div class="chip-group" id="periodFilters" role="tablist" aria-label="Período">
-                                <button type="button" class="chip" data-period="today">Hoje</button>
-                                <button type="button" class="chip is-active" data-period="7d">7 dias</button>
-                                <button type="button" class="chip" data-period="30d">30 dias</button>
-                                <button type="button" class="chip" data-period="12m">12 meses</button>
-                            </div>
-                            <div class="chip-group chip-group--type" id="typeFilters" role="tablist" aria-label="Tipo de gráfico">
-                                <button type="button" class="chip-icon is-active" data-chart-type="bar" title="Barras" aria-label="Barras">
-                                    <svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
-                                </button>
-                                <button type="button" class="chip-icon" data-chart-type="line" title="Linhas" aria-label="Linhas">
-                                    <svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 4 7-9"/></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="chart"><canvas id="salesChart" aria-label="Vendas no período"></canvas></div>
-                </article>
-
-                <!-- Estoque: card de alta relevância -->
-                <article class="panel panel--stock">
-                    <div class="panel-head">
-                        <h2>Saúde do estoque</h2>
-                        <a class="panel-link" href="/produtos.html">Gerenciar
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
-                    </div>
-                    <div class="stock-overview">
-                        <div class="stock-ring">
-                            <canvas id="stockRing" aria-label="Distribuição do estoque"></canvas>
-                            <div class="stock-ring__center">
-                                <strong data-stock="attention">—</strong>
-                                <span>precisam<br>de atenção</span>
-                            </div>
-                        </div>
-                        <ul class="stock-legend">
-                            <li><span class="dot dot--ok"></span>Saudável <b data-stock="healthy">—</b></li>
-                            <li><span class="dot dot--low"></span>Estoque baixo <b data-stock="low">—</b></li>
-                            <li><span class="dot dot--out"></span>Esgotado <b data-stock="out">—</b></li>
-                            <li class="stock-legend__units" data-stock="units">—</li>
-                        </ul>
-                    </div>
-                    <p class="panel-divider">Fila de reposição</p>
-                    <ul class="stock" id="stockList"></ul>
-                </article>
+        <!-- ───── Vendas ───── -->
+        <section id="vendas" aria-label="Desempenho de vendas">
+            <div class="section-head">
+                <h2>Desempenho de vendas</h2>
+                <span class="section-rule"></span>
+                <span class="section-tag">Faturamento e pedidos</span>
             </div>
 
-            <!-- Mais vendidos + Clientes + Pedidos -->
-            <div class="grid grid--trio">
-                <article class="panel">
-                    <div class="panel-head">
-                        <h2>Mais vendidos no mês</h2>
+            <article class="panel panel--chart">
+                <div class="panel-head">
+                    <div>
+                        <h2 id="chartTitle">Vendas dos últimos 7 dias</h2>
+                        <span class="panel-subtitle" id="chartSubtitle"></span>
                     </div>
-                    <ul class="list list--top" id="topList"></ul>
+                    <div class="panel-actions">
+                        <div class="chip-group" id="periodFilters" role="tablist" aria-label="Período">
+                            <button type="button" class="chip" data-period="today">Hoje</button>
+                            <button type="button" class="chip is-active" data-period="7d">7 dias</button>
+                            <button type="button" class="chip" data-period="30d">30 dias</button>
+                            <button type="button" class="chip" data-period="12m">12 meses</button>
+                        </div>
+                        <div class="chip-group chip-group--type" id="typeFilters" role="tablist" aria-label="Tipo de gráfico">
+                            <button type="button" class="chip-icon is-active" data-chart-type="bar" title="Barras" aria-label="Barras">
+                                <svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
+                            </button>
+                            <button type="button" class="chip-icon" data-chart-type="line" title="Linha" aria-label="Linha">
+                                <svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 4 7-9"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="chart"><canvas id="salesChart" aria-label="Vendas no período"></canvas></div>
+                <div class="chart-stats">
+                    <div class="chart-stat"><span>Total no período</span><strong data-chart-stat="total">—</strong></div>
+                    <div class="chart-stat"><span>Média por dia</span><strong data-chart-stat="avg">—</strong></div>
+                    <div class="chart-stat"><span>Melhor dia</span><strong data-chart-stat="best">—</strong> <small data-chart-stat="bestDate"></small></div>
+                </div>
+            </article>
+
+            <div class="grid grid--main" style="margin-top:18px">
+                <!-- Comparativo loja física × loja online -->
+                <article class="panel" id="canais">
+                    <div class="panel-head">
+                        <div>
+                            <h2>Comparativo de canais</h2>
+                            <span class="panel-subtitle">Loja física × loja online no mês</span>
+                        </div>
+                    </div>
+                    <div class="channels" id="channelsList"></div>
                 </article>
 
-                <article class="panel panel--customers">
+                <!-- Desempenho das quatro categorias -->
+                <article class="panel" id="categorias">
                     <div class="panel-head">
-                        <h2>Clientes</h2>
-                        <a class="panel-link" href="/clientes.html">Ver todos
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+                        <div>
+                            <h2>Desempenho por categoria</h2>
+                            <span class="panel-subtitle">Participação no faturamento</span>
+                        </div>
                     </div>
-                    <div class="cust-overview">
-                        <div class="cust-ring">
-                            <canvas id="custRing" aria-label="Taxa de recorrência"></canvas>
-                            <div class="cust-ring__center">
-                                <strong data-cust="returning">—</strong>
-                                <span>recorrência</span>
+                    <ul class="cats" id="catsList"></ul>
+                </article>
+            </div>
+        </section>
+
+        <!-- ───── Saúde do estoque (reforçada) ───── -->
+        <section id="estoque" aria-label="Saúde do estoque">
+            <div class="section-head">
+                <h2>Saúde do estoque</h2>
+                <span class="section-rule"></span>
+                <a class="panel-link" href="/produtos.html">Gerenciar produtos
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+            </div>
+
+            <div class="grid grid--main">
+                <!-- Diagnóstico geral -->
+                <article class="panel panel--stock">
+                    <div class="panel-head">
+                        <div>
+                            <h2>Diagnóstico geral</h2>
+                            <span class="panel-subtitle" data-stock="units">—</span>
+                        </div>
+                    </div>
+
+                    <div class="stock-grid">
+                        <div class="stock-gauge">
+                            <canvas id="stockGauge" aria-label="Percentual de produtos saudáveis"></canvas>
+                            <div class="stock-gauge__center">
+                                <strong data-stock="score">—<small>%</small></strong>
+                                <span>saudável</span>
                             </div>
                         </div>
-                        <div class="cust-stats">
-                            <div><strong data-cust="total">—</strong><span>clientes</span></div>
-                            <div><strong class="is-new" data-cust="new">—</strong><span>novos no mês</span></div>
+
+                        <div class="stock-bar-wrap">
+                            <div class="stock-bar" aria-hidden="true">
+                                <i class="seg--ok" data-stock="segHealthy" style="width:0"></i>
+                                <i class="seg--low" data-stock="segLow" style="width:0"></i>
+                                <i class="seg--out" data-stock="segOut" style="width:0"></i>
+                            </div>
+                            <ul class="stock-legend">
+                                <li><span class="lg-top"><span class="dot dot--ok"></span>Saudável</span><b data-stock="healthy">—</b></li>
+                                <li><span class="lg-top"><span class="dot dot--low"></span>Baixo</span><b data-stock="low">—</b></li>
+                                <li><span class="lg-top"><span class="dot dot--out"></span>Esgotado</span><b data-stock="out">—</b></li>
+                            </ul>
                         </div>
                     </div>
-                    <p class="panel-divider">Top clientes</p>
-                    <ul class="list list--cust" id="custList"></ul>
+
+                    <div class="stock-tiles">
+                        <div class="stock-tile"><span>Produtos ativos</span><strong data-stock="total">—</strong></div>
+                        <div class="stock-tile"><span>Estoque disponível</span><strong data-stock="available">—</strong></div>
+                        <div class="stock-tile"><span>Reservado (pedidos)</span><strong data-stock="reserved">—</strong></div>
+                        <div class="stock-tile"><span>Precisam de atenção</span><strong data-stock="attention">—</strong></div>
+                    </div>
                 </article>
 
+                <!-- Fila de reposição -->
                 <article class="panel">
                     <div class="panel-head">
-                        <h2>Últimos pedidos</h2>
-                        <a class="panel-link" href="/pedidos.html">Ver todos
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+                        <div>
+                            <h2>Fila de reposição</h2>
+                            <span class="panel-subtitle">Ordenada por urgência</span>
+                        </div>
                     </div>
-                    <ul class="list list--orders" id="ordersList"></ul>
+                    <ul class="stock-queue" id="stockList"></ul>
+                </article>
+            </div>
+        </section>
+
+        <!-- ───── Mais vendidos + Clientes + Pedidos ───── -->
+        <div class="section-head">
+            <h2>Produtos, clientes e pedidos</h2>
+            <span class="section-rule"></span>
+        </div>
+        <div class="grid grid--trio">
+            <article class="panel" id="produtos">
+                <div class="panel-head">
+                    <h2>Mais vendidos no mês</h2>
+                </div>
+                <ul class="list list--top" id="topList"></ul>
+            </article>
+
+            <article class="panel panel--customers" id="clientes">
+                <div class="panel-head">
+                    <h2>Clientes</h2>
+                </div>
+                <div class="cust-overview">
+                    <div class="cust-ring">
+                        <canvas id="custRing" aria-label="Taxa de recorrência"></canvas>
+                        <div class="cust-ring__center">
+                            <strong data-cust="returning">—</strong>
+                            <span>recorrência</span>
+                        </div>
+                    </div>
+                    <div class="cust-stats">
+                        <div><strong data-cust="total">—</strong><span>clientes</span></div>
+                        <div><strong class="is-new" data-cust="new">—</strong><span>novos no mês</span></div>
+                    </div>
+                </div>
+                <p class="panel-divider">Top clientes</p>
+                <ul class="list list--cust" id="custList"></ul>
+            </article>
+
+            <article class="panel" id="pedidos">
+                <div class="panel-head">
+                    <h2>Últimos pedidos</h2>
+                </div>
+                <ul class="list list--orders" id="ordersList"></ul>
+            </article>
+        </div>
+
+        <!-- ───── Relatórios ───── -->
+        <section id="relatorios" aria-label="Relatórios">
+            <div class="section-head">
+                <h2>Relatórios</h2>
+                <span class="section-rule"></span>
+                <span class="section-tag">Exportação dos dados do painel</span>
+            </div>
+
+            <!-- Filtros do relatório: escopo do que será exportado -->
+            <div class="report-filters" id="reportFilters">
+                <div class="filter-field">
+                    <label for="filterPeriod">Período</label>
+                    <select id="filterPeriod" data-filter="period">
+                        <option value="30d">Últimos 30 dias</option>
+                        <option value="7d">Últimos 7 dias</option>
+                        <option value="12m">Últimos 12 meses</option>
+                    </select>
+                </div>
+                <div class="filter-field">
+                    <label for="filterChannel">Canal</label>
+                    <select id="filterChannel" data-filter="channel">
+                        <option value="all">Todos os canais</option>
+                        <option value="physical">Loja física</option>
+                        <option value="online">Loja online</option>
+                    </select>
+                </div>
+                <div class="filter-field">
+                    <label for="filterCategory">Categoria</label>
+                    <select id="filterCategory" data-filter="category">
+                        <option value="all">Todas as categorias</option>
+                    </select>
+                </div>
+                <div class="filter-field">
+                    <label for="filterStatus">Status do pedido</label>
+                    <select id="filterStatus" data-filter="status">
+                        <option value="all">Todos</option>
+                        <option value="pending">Pendente</option>
+                        <option value="paid">Pago</option>
+                        <option value="shipped">Enviado</option>
+                        <option value="delivered">Entregue</option>
+                        <option value="canceled">Cancelado</option>
+                    </select>
+                </div>
+                <span class="filter-note">Os filtros definem o escopo das exportações abaixo.</span>
+            </div>
+
+            <div class="reports">
+                <article class="report-card">
+                    <span class="report-icon report-icon--sales" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 4 7-9M19 6h-4M19 6v4"/></svg>
+                    </span>
+                    <h3>Vendas por dia</h3>
+                    <p>Faturamento e número de pedidos dos últimos 30 dias, pronto para abrir no Excel.</p>
+                    <div class="report-actions">
+                        <button type="button" class="btn btn--primary" data-report="sales">
+                            <svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M5 21h14"/></svg>
+                            Exportar Excel
+                        </button>
+                    </div>
+                </article>
+
+                <article class="report-card">
+                    <span class="report-icon report-icon--products" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M9 3h6v4H9zM7 7h10v14H7z"/></svg>
+                    </span>
+                    <h3>Mais vendidos</h3>
+                    <p>Ranking de produtos do mês com unidades vendidas e receita gerada.</p>
+                    <div class="report-actions">
+                        <button type="button" class="btn btn--primary" data-report="products">
+                            <svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M5 21h14"/></svg>
+                            Exportar Excel
+                        </button>
+                    </div>
+                </article>
+
+                <article class="report-card">
+                    <span class="report-icon report-icon--stock" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7"/></svg>
+                    </span>
+                    <h3>Estoque e reposição</h3>
+                    <p>Situação de cada produto na fila de reposição, com estoque atual e limite mínimo.</p>
+                    <div class="report-actions">
+                        <button type="button" class="btn btn--primary" data-report="stock">
+                            <svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M5 21h14"/></svg>
+                            Exportar Excel
+                        </button>
+                    </div>
+                </article>
+
+                <article class="report-card">
+                    <span class="report-icon report-icon--full" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6zM14 3v4h4"/><path d="M9 13h6M9 17h6"/></svg>
+                    </span>
+                    <h3>Relatório completo</h3>
+                    <p>Visão consolidada do painel em PDF — use a impressão do navegador para salvar ou imprimir.</p>
+                    <div class="report-actions">
+                        <button type="button" class="btn" data-report="print">
+                            <svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z"/></svg>
+                            Imprimir / PDF
+                        </button>
+                    </div>
                 </article>
             </div>
         </section>
@@ -272,6 +486,20 @@
                     avg_ticket: { value: 128.4, orders: 380 },
                     pending_orders: { value: 3, oldest_days: 2 }
                 },
+                // NOVO (opcional): quebra por canal — loja física × loja online.
+                channels: {
+                    physical: { revenue: 27890.3, orders: 214 },
+                    online: { revenue: 20840.2, orders: 166 }
+                },
+                // NOVO (opcional): lucro estimado (receita − custos/despesas).
+                profit: { value: 18320.6, margin_pct: 38, delta_pct: 6 },
+                // NOVO (opcional): desempenho das quatro categorias.
+                category_performance: [
+                    { name: 'Capilares', revenue: 23410.8, sold: 268 },
+                    { name: 'Skincare', revenue: 12980.4, sold: 141 },
+                    { name: 'Corpo e banho', revenue: 7920.1, sold: 103 },
+                    { name: 'Maquiagem', revenue: 4419.2, sold: 61 }
+                ],
                 sales_daily: daily,
                 sales_monthly: monthly,
                 top_products: [
@@ -293,6 +521,8 @@
                 },
                 stock: {
                     total_products: 48, units: 1234, healthy: 39, low: 6, out: 3,
+                    // NOVO (opcional): físico, reservado e disponível (disponível = físico − reservado).
+                    reserved: 86, available: 1148,
                     reposicao: [
                         { name: 'Máscara de Hidratação Intensa', variant: '500 g', stock: 0, threshold: 5 },
                         { name: 'Touca de Cetim Antifrizz', variant: 'Tamanho único', stock: 0, threshold: 5 },
@@ -313,8 +543,8 @@
         })();
     </script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-    <script src="/js/api.js"></script>
-    <script src="/js/auth-dashboard.js"></script>
+    <!-- <script src="/js/api.js"></script>
+    <script src="/js/auth-dashboard.js"></script> -->
     <script src="/js/dashboard.js"></script>
 </body>
 
