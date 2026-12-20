@@ -448,6 +448,21 @@
         (s.discount > 0 ? row('Desconto' + (s.coupon ? ' (' + esc(s.coupon) + ')' : ''), '-' + BRL(s.discount), 'is-discount') : '') +
         row('Frete', shipping == null ? '<span class="co-pending">a calcular</span>' : (shipping === 0 ? '<b class="co-free">Grátis</b>' : BRL(shipping))) +
       '</div>' +
+      /* ── cupom de desconto ── */
+      '<div class="co-coupon-wrap" id="coCouponWrap">' +
+        (s.coupon
+          ? '<div class="co-coupon-active">' +
+              '<span class="co-coupon-tag-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.6" cy="7.6" r="1.2"/></svg></span>' +
+              '<span class="co-coupon-info"><b>' + esc(s.coupon) + '</b> · ' + esc(s.couponLabel || '') + '</span>' +
+              '<button type="button" class="co-coupon-remove" id="coCouponRemove" aria-label="Remover cupom">✕</button>' +
+            '</div>'
+          : '<div class="co-coupon-input">' +
+              '<input type="text" id="coCouponInput" placeholder="Cupom de desconto" autocomplete="off" style="text-transform:uppercase">' +
+              '<button type="button" class="co-coupon-btn" id="coCouponBtn">Aplicar</button>' +
+            '</div>' +
+            '<p class="co-coupon-hint" id="coCouponHint">Experimente: <b>AMO10</b></p>'
+        ) +
+      '</div>' +
       '<div class="co-summary-total">' +
         '<span>Total' + (co.delivery ? '' : ' estimado') + '</span>' +
         '<b>' + BRL(total) + '</b>' +
@@ -472,6 +487,38 @@
       '<div class="co-safe">' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>' +
         'Ambiente seguro · seus dados são protegidos</div>';
+
+    /* ── eventos do cupom no resumo ── */
+    const couponInput = $('#coCouponInput', host);
+    const couponBtn = $('#coCouponBtn', host);
+    const couponHint = $('#coCouponHint', host);
+    if (couponBtn && couponInput) {
+      const applyCoupon = () => {
+        const code = couponInput.value.trim();
+        if (!code) return;
+        if (window.AmoCart && window.AmoCart.applyCoupon) {
+          const res = window.AmoCart.applyCoupon(code);
+          if (res && !res.ok && couponHint) {
+            couponHint.textContent = res.msg;
+            couponHint.classList.add('is-error');
+            return;
+          }
+          // após aplicar, re-renderiza o resumo para refletir o desconto
+          setTimeout(() => fillSummary(), 60);
+        }
+      };
+      couponBtn.addEventListener('click', applyCoupon);
+      couponInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); applyCoupon(); } });
+    }
+    const couponRemove = $('#coCouponRemove', host);
+    if (couponRemove) {
+      couponRemove.addEventListener('click', () => {
+        if (window.AmoCart && window.AmoCart.removeCoupon) {
+          window.AmoCart.removeCoupon();
+          setTimeout(() => fillSummary(), 60);
+        }
+      });
+    }
 
     const btn = $('#coConfirm', host);
     if (btn) btn.addEventListener('click', confirmar);
@@ -532,8 +579,6 @@
     const total = Math.max(0, s.subtotal - s.discount) + shipping;
     const cfg = s.config || {};
     const pagar = co.payment === 'pix' ? total * (1 - (cfg.pixDiscount || 0)) : total;
-    // desconto aplicado pela forma de pagamento (ex.: Pix à vista)
-    const paymentDiscount = +(total - pagar).toFixed(2);
     const orderId = '#' + Date.now().toString().slice(-6);
 
     // registra o pedido no histórico (Minha conta / perfil) — pronto para o backend
@@ -545,20 +590,7 @@
         count: s.count,
         status: 'Aguardando pagamento',
         delivery: co.delivery.name,
-        items: s.items,
-        // resumo detalhado: valores, descontos e frete
-        subtotal: s.subtotal,
-        discount: s.discount || 0,
-        coupon: s.coupon || '',
-        shipping: shipping,
-        paymentDiscount: paymentDiscount > 0 ? paymentDiscount : 0,
-        paymentDiscountLabel: paymentDiscount > 0 ? payLabel(co.payment) + ' à vista' : '',
-        // endereço de entrega, pagamento e dados do cliente/fiscais
-        address: addr,
-        payment: payLabel(co.payment),
-        customer: { name, email, phone, cpf },
-        billingSame: co.billingSame,
-        billing: co.billingSame ? null : co.billing
+        items: s.items
       });
     }
 
@@ -734,24 +766,40 @@
     const page = document.querySelector('.checkout-page');
     if (!nav || !page) return;
 
+    /* Mede a altura real da navbar e define --co-nav-clear.
+       Em vez de reler .getBoundingClientRect() a cada frame (que causa
+       reflow e faz o card sticky "travar"), usamos a altura da navbar
+       e deixamos a transição CSS cuidar da suavidade. */
+    let lastClear = 0;
     let ticking = false;
+
     const apply = () => {
-      const clear = Math.round(nav.getBoundingClientRect().bottom);
-      page.style.setProperty('--co-nav-clear', clear + 'px');
+      const navH = nav.offsetHeight;
+      // A navbar é fixa no topo, então a folga = altura da navbar
+      const clear = Math.max(0, navH);
+      if (clear !== lastClear) {
+        lastClear = clear;
+        page.style.setProperty('--co-nav-clear', clear + 'px');
+      }
       ticking = false;
     };
+
     const onScroll = () => {
       if (!ticking) { ticking = true; requestAnimationFrame(apply); }
-      // a navbar encolhe com transição (~0.45s); remede ao fim para o
-      // resumo fixo acompanhar sem sobrar nem faltar espaço.
-      clearTimeout(onScroll._t);
-      onScroll._t = setTimeout(apply, 480);
     };
 
+    // aplica de imediato e após a transição da navbar (encolher/expandir)
     apply();
     window.addEventListener('resize', apply, { passive: true });
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('load', apply);
+
+    // observa mudanças de tamanho na navbar (transição scrolled)
+    if (typeof ResizeObserver !== 'undefined') {
+      new ResizeObserver(() => {
+        if (!ticking) { ticking = true; requestAnimationFrame(apply); }
+      }).observe(nav);
+    }
   }
 
   /* ──────── boot ──────── */

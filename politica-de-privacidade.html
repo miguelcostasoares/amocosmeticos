@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Política de Privacidade — Amo Cosméticos</title>
+<meta name="description" content="Política de Privacidade da Amo Cosméticos. Saiba como coletamos, usamos e protegemos seus dados.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,300;1,9..40,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/cart.css">
+<link rel="stylesheet" href="/css/auth.css">
+<link rel="shortcut icon" href="/favicon/favicon.ico" type="image/x-icon">
+<style>
+  /* Navbar sólida em páginas sem hero */
+  .nav {
+    background: rgba(255,255,255,0.97) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    box-shadow: 0 2px 12px rgba(0,0,0,0.06) !important;
+  }
+
+  /* Estilos específicos da página jurídica */
+  .legal-page {
+    max-width: 780px;
+    margin: 0 auto;
+    padding: 160px 24px 80px;
+  }
+  .legal-page h1 {
+    font-family: var(--serif);
+    font-size: clamp(28px, 4vw, 40px);
+    font-weight: 500;
+    color: var(--ink);
+    margin-bottom: 8px;
+  }
+  .legal-updated {
+    font-family: var(--sans);
+    font-size: 13px;
+    color: var(--ink-muted);
+    margin-bottom: 40px;
+  }
+  .legal-page h2 {
+    font-family: var(--serif);
+    font-size: clamp(20px, 2.5vw, 26px);
+    font-weight: 500;
+    color: var(--ink);
+    margin: 40px 0 12px;
+    padding-top: 20px;
+  }
+  .legal-page h3 {
+    font-family: var(--sans);
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink);
+    margin: 24px 0 8px;
+  }
+  .legal-page p,
+  .legal-page li {
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.7;
+    color: var(--ink-soft);
+    margin-bottom: 12px;
+  }
+  .legal-page ul {
+    padding-left: 24px;
+    margin-bottom: 16px;
+  }
+  .legal-page li {
+    margin-bottom: 6px;
+  }
+  .legal-page a {
+    color: var(--lilas);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  .legal-page a:hover {
+    color: var(--lilas-deep);
+  }
+  .legal-page strong {
+    color: var(--ink);
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+
+<!-- BARRA DO TOPO (roxa): promoções em slide + botão do cupom -->
+<div class="coupon-bar" aria-label="Promoções e cupom de boas-vindas">
+  <div class="promo-bar" id="promoBar">
+    <div class="promo-track" id="promoTrack">
+      <span class="promo-msg"><svg class="promo-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 7h11v8H3z"/><path d="M14 10h4l3 3v2h-7z"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17.5" cy="17.5" r="1.6"/></svg>Frete fixo de <b>R$9,99</b> para todo o RN</span>
+      <span class="promo-msg"><svg class="promo-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg>Parcele em até <b>3x sem juros</b></span>
+      <span class="promo-msg"><svg class="promo-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0l-7.2-7.2V3h10.4z"/><circle cx="8" cy="8" r="1.4"/></svg>Use o cupom <b>BEMVINDO10</b> na primeira compra</span>
+      <span class="promo-msg" aria-hidden="true"><svg class="promo-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 7h11v8H3z"/><path d="M14 10h4l3 3v2h-7z"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17.5" cy="17.5" r="1.6"/></svg>Frete fixo de <b>R$9,99</b> para todo o RN</span>
+    </div>
+  </div>
+  <button class="coupon-btn" id="couponBtn" type="button" data-coupon="BEMVINDO10" aria-label="Copiar cupom BEMVINDO10">
+    <span class="coupon-btn-inner">
+      <span class="coupon-btn-face coupon-btn-front">BEMVINDO10</span>
+      <span class="coupon-btn-face coupon-btn-back" aria-hidden="true">
+        <svg class="coupon-btn-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/></svg>
+        <span class="coupon-btn-back-label">Copiar</span>
+      </span>
+    </span>
+  </button>
+</div>
+
+<!-- NAVBAR -->
+<nav class="nav" id="nav">
+  <a href="/index.html" class="nav-brand" aria-label="Amo Cosméticos — ir para o início">
+    <span class="nav-logo" role="img" aria-label="Amo Cosméticos"></span>
+  </a>
+  <ul class="nav-center" id="navCenter">
+    <li><a href="/index.html">Início</a></li>
+    <li><a href="/catalogo.html">Catálogo</a></li>
+    <li class="nav-item nav-item--menu" id="navCategoriasItem">
+      <button type="button" class="nav-cat-trigger" id="navCatTrigger" aria-haspopup="true" aria-expanded="false" aria-controls="navCatMenu">
+        Categorias
+        <svg class="nav-cat-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+      <div class="nav-megamenu" id="navCatMenu" role="menu" aria-label="Categorias" hidden></div>
+    </li>
+    <li><a href="/index.html#combos">Combos</a></li>
+    <li><a href="/index.html#ofertas">Ofertas</a></li>
+    <li><a href="/index.html#nossa-historia">Sobre nós</a></li>
+  </ul>
+  <div class="nav-right">
+    <button class="nav-btn" id="navSearchTrigger" aria-label="Buscar" aria-expanded="false">
+      <svg fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    </button>
+    <button class="nav-btn" id="navAccountTrigger" aria-label="Minha conta">
+      <svg fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    </button>
+    <button class="nav-btn nav-bag" aria-label="Sacola">
+      <svg fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      <span class="nav-bag-count is-zero">0</span>
+    </button>
+    <button class="nav-cta">Comprar</button>
+    <button class="nav-toggle" id="navToggle" aria-label="Abrir menu" aria-expanded="false" aria-controls="navCenter">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+  <div class="nav-search" id="navSearch" role="search">
+    <svg class="nav-search-ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input type="search" id="navSearchInput" class="nav-search-input" placeholder="Buscar produtos, categorias, marcas…" aria-label="Buscar" autocomplete="off">
+    <button type="button" class="nav-search-clear" id="navSearchClear" aria-label="Limpar" hidden>
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <button type="button" class="nav-search-close" id="navSearchClose" aria-label="Fechar busca">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="search-panel" id="searchPanel" role="listbox" aria-label="Sugestões de busca"></div>
+  </div>
+</nav>
+
+<!-- CONTEÚDO -->
+<main class="legal-page">
+  <h1>Política de Privacidade</h1>
+  <p class="legal-updated">Última atualização: dezembro de 2026</p>
+
+  <p>A <strong>Amo Cosméticos</strong> valoriza a sua privacidade. Esta política explica de forma clara como coletamos, usamos, armazenamos e protegemos as informações pessoais que você nos fornece ao navegar em nosso site e realizar compras.</p>
+
+  <h2>1. Dados que coletamos</h2>
+  <p>Coletamos apenas os dados necessários para oferecer nossos serviços:</p>
+  <ul>
+    <li><strong>Dados de cadastro:</strong> nome completo, e-mail, telefone e CPF (quando necessário para emissão de nota fiscal).</li>
+    <li><strong>Dados de entrega:</strong> endereço completo com CEP para cálculo de frete e envio dos produtos.</li>
+    <li><strong>Dados de navegação:</strong> cookies e informações sobre seu dispositivo e navegador para melhorar a experiência no site.</li>
+    <li><strong>Dados de pagamento:</strong> processados diretamente pelos gateways de pagamento parceiros — não armazenamos dados de cartão de crédito.</li>
+  </ul>
+
+  <h2>2. Como usamos seus dados</h2>
+  <ul>
+    <li>Processar e entregar seus pedidos.</li>
+    <li>Enviar atualizações sobre o status da sua compra.</li>
+    <li>Oferecer atendimento e suporte ao cliente.</li>
+    <li>Enviar promoções e novidades (apenas com seu consentimento — você pode cancelar a qualquer momento).</li>
+    <li>Melhorar nosso site e a experiência de navegação.</li>
+  </ul>
+
+  <h2>3. Compartilhamento de dados</h2>
+  <p>Não vendemos nem alugamos seus dados pessoais. Compartilhamos informações apenas com:</p>
+  <ul>
+    <li><strong>Transportadoras:</strong> para a entrega dos seus pedidos (nome e endereço).</li>
+    <li><strong>Gateways de pagamento:</strong> para processar transações de forma segura.</li>
+    <li><strong>Autoridades legais:</strong> quando exigido por lei ou ordem judicial.</li>
+  </ul>
+
+  <h2>4. Armazenamento e segurança</h2>
+  <p>Seus dados são armazenados em servidores seguros com criptografia. Adotamos medidas técnicas e organizacionais para proteger suas informações contra acesso não autorizado, perda ou destruição.</p>
+
+  <h2>5. Cookies</h2>
+  <p>Utilizamos cookies para lembrar suas preferências, manter itens na sacola de compras e analisar o tráfego do site. Você pode desativar cookies nas configurações do seu navegador, mas algumas funcionalidades podem ser afetadas.</p>
+
+  <h2>6. Seus direitos (LGPD)</h2>
+  <p>De acordo com a Lei Geral de Proteção de Dados (Lei 13.709/2018), você tem direito a:</p>
+  <ul>
+    <li>Acessar os dados pessoais que temos sobre você.</li>
+    <li>Corrigir dados incompletos ou desatualizados.</li>
+    <li>Solicitar a exclusão dos seus dados pessoais.</li>
+    <li>Revogar o consentimento para o uso dos seus dados.</li>
+    <li>Solicitar a portabilidade dos seus dados.</li>
+  </ul>
+  <p>Para exercer qualquer um desses direitos, entre em contato conosco pelo nosso <a href="https://wa.me/5547XXXXXXXXX?text=Ol%C3%A1!%20Gostaria%20de%20exercer%20meus%20direitos%20sobre%20dados%20pessoais." target="_blank" rel="noopener noreferrer">WhatsApp</a> ou pelo Instagram <a href="https://www.instagram.com/amocosmeticossc/" target="_blank" rel="noopener noreferrer">@amocosmeticossc</a>.</p>
+
+  <h2 id="trocas">7. Trocas e devoluções</h2>
+  <p>Aceitamos trocas e devoluções conforme o Código de Defesa do Consumidor:</p>
+  <ul>
+    <li><strong>Prazo:</strong> até 7 dias corridos após o recebimento do produto (direito de arrependimento).</li>
+    <li><strong>Condição:</strong> o produto deve estar lacrado e na embalagem original, sem sinais de uso.</li>
+    <li><strong>Como solicitar:</strong> entre em contato pelo nosso WhatsApp informando o número do pedido e o motivo da troca ou devolução.</li>
+    <li><strong>Reembolso:</strong> após recebermos e conferirmos o produto, o reembolso é processado em até 10 dias úteis, pelo mesmo meio de pagamento utilizado na compra.</li>
+  </ul>
+  <p>Produtos com defeito de fabricação podem ser trocados em até 30 dias após o recebimento.</p>
+
+  <h2 id="frete">8. Frete e prazos de entrega</h2>
+  <ul>
+    <li><strong>Cálculo de frete:</strong> o valor é calculado automaticamente no carrinho com base no seu CEP.</li>
+    <li><strong>Envio:</strong> realizamos envios via Correios (PAC e SEDEX) para todo o Brasil.</li>
+    <li><strong>Prazo de postagem:</strong> seus pedidos são postados em até 2 dias úteis após a confirmação do pagamento.</li>
+    <li><strong>Rastreamento:</strong> após a postagem, você recebe o código de rastreamento por e-mail para acompanhar a entrega.</li>
+    <li><strong>Frete grátis:</strong> pedidos acima do valor mínimo informado no site ganham frete grátis via PAC.</li>
+  </ul>
+
+  <h2>9. Alterações nesta política</h2>
+  <p>Podemos atualizar esta Política de Privacidade periodicamente. A versão mais recente estará sempre disponível nesta página, com a data da última atualização.</p>
+
+  <h2>10. Contato</h2>
+  <p>Em caso de dúvidas sobre esta política ou sobre seus dados pessoais, entre em contato:</p>
+  <ul>
+    <li><strong>Instagram:</strong> <a href="https://www.instagram.com/amocosmeticossc/" target="_blank" rel="noopener noreferrer">@amocosmeticossc</a></li>
+    <li><strong>WhatsApp:</strong> <a href="https://wa.me/5547XXXXXXXXX" target="_blank" rel="noopener noreferrer">Clique aqui para falar conosco</a></li>
+  </ul>
+</main>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <div class="ft-inner">
+    <div class="ft-top">
+      <div class="ft-brand">
+        <a href="/index.html" class="ft-logo" aria-label="Amo Cosméticos — ir para o início"></a>
+        <p class="ft-tagline">Cosméticos selecionados com amor para você. Beleza acessível, de qualidade, entregue na sua porta.</p>
+        <a href="https://www.instagram.com/amocosmeticossc/" target="_blank" rel="noopener noreferrer" class="ft-social" aria-label="Instagram @amocosmeticossc (abre em nova aba)">
+          <span class="ft-social-ico" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.1"/><circle class="ft-social-dot" cx="17.3" cy="6.7" r="1.1"/></svg>
+          </span>
+          <span>@amocosmeticossc</span>
+        </a>
+      </div>
+      <nav class="ft-col" aria-label="Loja">
+        <h3 class="ft-title">Loja</h3>
+        <ul class="ft-links">
+          <li><a href="/catalogo.html">Todos os produtos</a></li>
+          <li><a href="/catalogo.html?ofertas=1">Ofertas</a></li>
+          <li><a href="/catalogo.html?ordenar=recentes">Lançamentos</a></li>
+          <li><a href="/catalogo.html?linha=combos">Kits e combos</a></li>
+        </ul>
+      </nav>
+      <nav class="ft-col" aria-label="Ajuda">
+        <h3 class="ft-title">Ajuda</h3>
+        <ul class="ft-links">
+          <li><a href="/perfil.html#pedidos">Meus pedidos</a></li>
+          <li><a href="/politica-de-privacidade.html#trocas">Trocas e devoluções</a></li>
+          <li><a href="/politica-de-privacidade.html#frete">Frete e prazos</a></li>
+          <li><a href="https://wa.me/5547XXXXXXXXX?text=Ol%C3%A1!%20Preciso%20de%20ajuda%20%F0%9F%98%8A" target="_blank" rel="noopener noreferrer">Fale conosco</a></li>
+        </ul>
+      </nav>
+      <nav class="ft-col" aria-label="Institucional">
+        <h3 class="ft-title">Institucional</h3>
+        <ul class="ft-links">
+          <li><a href="/index.html#nossa-historia">Sobre nós</a></li>
+          <li><a href="/politica-de-privacidade.html">Política de privacidade</a></li>
+          <li><a href="/termos-de-uso.html">Termos de uso</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="ft-bottom">
+      <span class="ft-copy">© 2026 Amo Cosméticos. Todos os direitos reservados.</span>
+      <div class="ft-payments" aria-label="Formas de pagamento">
+        <span class="ft-payments-label">Formas de pagamento</span>
+        <div class="ft-pay-list">
+          <span class="ft-pay" title="Pix"><svg viewBox="0 0 48 32" aria-label="Pix" role="img"><rect width="48" height="32" rx="4" fill="#f0faf8"/><g transform="translate(14.5,6.5) scale(0.037)"><path fill="#32BCAD" d="M395.5 329.6c-18.8 0-36.5-7.3-49.8-20.6l-77.4-77.4a16.5 16.5 0 0 0-23.4 0L167 309c-13.3 13.3-31 20.6-49.8 20.6h-9.4l97.8 97.8c27.1 27.1 71 27.1 98.1 0l97.8-97.8h-6Zm0-147.2h6l-97.8-97.8c-27.1-27.1-71-27.1-98.1 0l-97.8 97.8h9.4c18.8 0 36.5 7.3 49.8 20.6l77.4 77.4a16.5 16.5 0 0 0 23.4 0l77.4-77.4c13.3-13.3 31-20.6 49.3-20.6Z"/><path fill="#32BCAD" d="M468.6 205.4 414 150.9h-18.5c-14 0-27.6 5.6-37.6 15.5L280.5 244a28.6 28.6 0 0 1-40.4 0l-77.4-77.4c-10-10-23.5-15.6-37.6-15.6H98l-54.6 54.5c-27.1 27.1-27.1 71 0 98.1L98 358h27.1c14 0 27.6-5.6 37.6-15.6l77.4-77.4a28.6 28.6 0 0 1 40.4 0l77.4 77.4c10 10 23.5 15.6 37.6 15.6H414l54.6-54.5c27.1-27.1 27.1-71 0-98.1Z"/></g><text x="33" y="25" font-family="Inter,Helvetica,Arial,sans-serif" font-size="8" font-weight="700" fill="#32BCAD" text-anchor="middle">PIX</text></svg></span>
+          <span class="ft-pay" title="Visa"><svg viewBox="0 0 48 32" aria-label="Visa" role="img"><rect width="48" height="32" rx="4" fill="#1A1F71"/><path d="M20.3 20.5h-2.5l1.5-9.5h2.5l-1.5 9.5Zm-4.4-9.5-2.4 6.5-.3-1.4-.9-4.4c-.1-.5-.5-.7-1-.7H7.2v.3c.8.2 1.7.5 2.2.8l2 7.5h2.6l3.9-8.6h-2.1Zm22 9.5h2.2l-1.9-9.5h-2c-.5 0-.9.3-1.1.7l-3.6 8.8h2.5l.5-1.3h3.1l.3 1.3Zm-2.7-3.1 1.3-3.5.7 3.5h-2Zm-4.7-3.9-.3 2.1c-.9-.4-1.8-.7-2.6-.7-.9 0-1.3.4-1.3.8s.5.7 1.4 1.1c1.4.7 2.1 1.5 2 2.5 0 1.9-1.6 3.1-4.1 3.1-1.1 0-2.2-.2-2.8-.5l.4-2.2c.7.4 1.7.6 2.6.6.8 0 1.3-.3 1.3-.8s-.4-.7-1.3-1.1c-1.4-.7-2-1.5-2-2.5 0-1.8 1.7-3.1 4-3.1 1 0 1.8.2 2.4.4l.3.3Z" fill="#fff"/></svg></span>
+          <span class="ft-pay" title="Mastercard"><svg viewBox="0 0 48 32" aria-label="Mastercard" role="img"><rect width="48" height="32" rx="4" fill="#1a1a2e"/><circle cx="18.5" cy="14" r="7.5" fill="#EB001B"/><circle cx="29.5" cy="14" r="7.5" fill="#F79E1B"/><path d="M24 8a7.5 7.5 0 0 1 0 12 7.5 7.5 0 0 1 0-12Z" fill="#FF5F00"/><text x="24" y="28" font-family="Inter,Helvetica,Arial,sans-serif" font-size="4.2" font-weight="500" fill="rgba(255,255,255,.65)" text-anchor="middle" letter-spacing=".4">mastercard</text></svg></span>
+          <span class="ft-pay" title="Elo"><svg viewBox="0 0 48 32" aria-label="Elo" role="img"><rect width="48" height="32" rx="4" fill="#000"/><path d="M14.6 11.6a3.4 3.4 0 0 1 2.2.2l1-2.2a5.7 5.7 0 0 0-3.8-.3 5.8 5.8 0 0 0-3.6 7.3l2.3-.8a3.4 3.4 0 0 1 1.9-4.2Z" fill="#FFF100"/><path d="M19.3 17.5a3.4 3.4 0 0 1-3.5 2l-.5 2.4a5.8 5.8 0 0 0 6.3-3.5 5.7 5.7 0 0 0 .2-3.3l-2.3.6c.2.6.1 1.3-.2 1.8Z" fill="#00A4E0"/><path d="M15.3 19.6a3.4 3.4 0 0 1-2.4-3.9l-2.3-.5a5.8 5.8 0 0 0 4.2 6.8l.5-2.4Z" fill="#EF4123"/><text x="33" y="19" font-family="Inter,Helvetica,Arial,sans-serif" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">elo</text></svg></span>
+          <span class="ft-pay" title="Boleto"><svg viewBox="0 0 48 32" aria-label="Boleto" role="img"><rect width="48" height="32" rx="4" fill="#fff"/><g fill="#333"><rect x="6" y="6" width="2.5" height="14"/><rect x="10" y="6" width="1.2" height="14"/><rect x="13" y="6" width="3" height="14"/><rect x="18" y="6" width="1.2" height="14"/><rect x="21" y="6" width="2" height="14"/><rect x="25" y="6" width="1.2" height="14"/><rect x="28" y="6" width="3" height="14"/><rect x="33" y="6" width="1.2" height="14"/><rect x="36" y="6" width="2" height="14"/><rect x="40" y="6" width="2.5" height="14"/></g><text x="24" y="27" font-family="Inter,Helvetica,Arial,sans-serif" font-size="5" font-weight="600" fill="#333" text-anchor="middle">BOLETO</text></svg></span>
+        </div>
+      </div>
+      <div class="ft-credit">
+        <span class="ft-credit-txt">Desenvolvido por</span>
+        <a href="#" class="ft-credit-link" target="_blank" rel="noopener noreferrer" aria-label="InCode">
+          <img src="assets/logos/logo_incode.png" alt="InCode" class="ft-credit-logo" loading="lazy" decoding="async" draggable="false">
+        </a>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script src="/js/api.js"></script>
+<script src="/js/auth.js"></script>
+<script src="/js/produtos.js"></script>
+<script src="/js/script.js"></script>
+<script src="/js/cart.js"></script>
+<script src="/js/search.js" defer></script>
+<script src="/js/account.js" defer></script>
+</body>
+</html>

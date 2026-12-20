@@ -174,11 +174,13 @@
     const key = String(code).trim().toUpperCase();
     const c = CONFIG.coupons[key];
     const hint = $('#cartCouponHint');
-    if (!c) { setHint(hint, 'Cupom inválido ou expirado.', 'error'); return; }
+    if (!c) { setHint(hint, 'Cupom inválido ou expirado.', 'error'); return { ok: false, msg: 'Cupom inválido ou expirado.' }; }
     if (c.min && subtotal() < c.min) {
-      setHint(hint, `Válido em compras acima de ${BRL(c.min)}.`, 'error'); return;
+      const m = `Válido em compras acima de ${BRL(c.min)}.`;
+      setHint(hint, m, 'error'); return { ok: false, msg: m };
     }
     state.coupon = key; save(); render();
+    return { ok: true };
   }
   function removeCoupon() { state.coupon = null; save(); render(); }
 
@@ -212,6 +214,7 @@
     return {
       items: state.items.map((i) => Object.assign({}, i)),
       coupon: state.coupon,
+      couponLabel: (state.coupon && CONFIG.coupons[state.coupon]) ? CONFIG.coupons[state.coupon].label : '',
       cep: state.cep,
       shipping: state.shipping ? Object.assign({}, state.shipping) : null,
       payment: state.payment,
@@ -353,7 +356,7 @@
     box.dataset.opts = JSON.stringify(opts);
   }
 
-  /* ──────────────── NAVBAR (contador + anim) ──────────────── */
+  /* ──────────────── NAVBAR (contador + trava + anim) ──────────────── */
   function syncBag(n) {
     const badge = $('.nav-bag-count');
     const bag = $('.nav-bag');
@@ -361,6 +364,8 @@
       badge.textContent = n;
       badge.classList.toggle('is-zero', n === 0);
     }
+    // TRAVA: body.cart-has-items faz a navbar não sumir ao rolar
+    document.body.classList.toggle('cart-has-items', n > 0);
     if (bag) bag.setAttribute('aria-label', n > 0 ? `Sacola — ${n} ${n === 1 ? 'item' : 'itens'}` : 'Sacola');
   }
   function bumpBag() {
@@ -464,22 +469,7 @@
             <div class="cart-ship-options" id="cartShipOptions"></div>
           </div>
 
-          <!-- CUPOM -->
-          <div class="cart-block">
-            <div class="cart-block-title">
-              <svg viewBox="0 0 24 24"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.6" cy="7.6" r="1.2"/></svg>
-              Cupom de desconto
-            </div>
-            <div class="cart-inline">
-              <input type="text" id="cartCoupon" placeholder="Digite seu cupom" autocomplete="off" style="text-transform:uppercase">
-              <button id="cartCouponBtn" type="button">Aplicar</button>
-            </div>
-            <p class="cart-hint" id="cartCouponHint">Experimente: <strong>AMO10</strong></p>
-            <div class="cart-coupon-tag" id="cartCouponTag">
-              <span><b id="cartCouponCode">—</b> · <span id="cartCouponLabel"></span></span>
-              <button class="cart-coupon-remove" id="cartCouponRemove" type="button">remover</button>
-            </div>
-          </div>
+          <!-- Cupom movido para a página de checkout (resumo do pedido) -->
 
           <!-- A forma de pagamento foi movida para a página "Finalizar compra".
                A sacola agora é só a revisão inicial dos produtos. -->
@@ -565,11 +555,15 @@
       if (opt) chooseShipping(opt);
     });
 
-    // cupom
+    // cupom — movido para o checkout; mantém binding apenas se os elementos existirem
     const coupon = $('#cartCoupon');
-    $('#cartCouponBtn').addEventListener('click', () => coupon.value.trim() && applyCoupon(coupon.value));
-    coupon.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#cartCouponBtn').click(); });
-    $('#cartCouponRemove').addEventListener('click', removeCoupon);
+    if (coupon) {
+      const couponBtn = $('#cartCouponBtn');
+      if (couponBtn) couponBtn.addEventListener('click', () => coupon.value.trim() && applyCoupon(coupon.value));
+      coupon.addEventListener('keydown', (e) => { if (e.key === 'Enter' && couponBtn) couponBtn.click(); });
+    }
+    const couponRemove = $('#cartCouponRemove');
+    if (couponRemove) couponRemove.addEventListener('click', removeCoupon);
 
     // pagamento
     $$('.cart-pay-opt').forEach((o) => o.addEventListener('click', () => choosePayment(o.dataset.pay)));
