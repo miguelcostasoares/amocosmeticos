@@ -19,9 +19,16 @@
 (function () {
   'use strict';
 
-  const PROFILE_KEY   = 'amo_user_v1';        // { name, email, phone, cpf }
-  const ADDRESS_KEY   = 'amo_addresses_v1';   // [{ id, label, cep, street, number, complement, district, city, uf, isDefault }]
+  const PROFILE_KEY   = 'amo_user_v1';        // cache local só de leitura (nome/e-mail do header) — fonte real é a API
   const ORDERS_KEY    = 'amo_orders_v1';      // via window.AmoUser.recordOrder
+
+  // ►► Estado remoto da conta/endereços. Substitui o antigo ADDRESS_KEY em
+  // localStorage: agora address é sempre carregado da API (GET /api/account/*)
+  // e cacheado aqui em memória só durante a sessão desta página.
+  let accountData = null;     // { id, username, email, full_name, phone, cpf }
+  let addressList = [];       // [{ id, label, cep, street, number, complement, district, city, uf, is_default }]
+  let remoteLoaded = false;   // true depois do primeiro carregamento bem-sucedido da API
+  let remoteLoading = false;  // evita disparar o GET duas vezes em paralelo
 
   // Resolvido no boot (start): funciona mesmo se o script carregar antes de
   // o #perfilShell existir no DOM (ex.: tag no <head> ou sem defer).
@@ -40,10 +47,66 @@
   }
   function write(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* noop */ } }
 
-  const getProfile   = () => Object.assign({ name: '', email: '', phone: '', cpf: '' }, read(PROFILE_KEY, {}) || {});
-  const getAddresses = () => (Array.isArray(read(ADDRESS_KEY, [])) ? read(ADDRESS_KEY, []) : []);
+  /** Token JWT da sessão atual (gravado por auth.js no login). */
+  function getToken() { return (window.AmoAuth && window.AmoAuth.getToken()) || null; }
+
+  /**
+   * Envolve uma Promise de chamada à API: se o token expirou (401), derruba
+   * a sessão local e reabre o login — em vez de deixar a tela travada num
+   * erro silencioso. Toda chamada a window.AmoAPI.* autenticada passa por aqui.
+   */
+  function withAuth(promise) {
+    return promise.catch((err) => {
+      if (err && err.status === 401 && window.AmoAuth) {
+        window.AmoAuth.logout();
+        window.AmoAuth.openLogin({ reason: 'Sua sessão expirou. Entre novamente.' });
+      }
+      throw err;
+    });
+  }
+
+  /** Perfil vindo da API (fonte real). Enquanto não carregou, cai no cache local só p/ não piscar vazio. */
+  function getProfile() {
+    if (accountData) {
+      return {
+        name: accountData.full_name || '',
+        email: accountData.email || '',
+        phone: accountData.phone || '',
+        cpf: accountData.cpf || ''
+      };
+    }
+    return Object.assign({ name: '', email: '', phone: '', cpf: '' }, read(PROFILE_KEY, {}) || {});
+  }
+  const getAddresses = () => (Array.isArray(addressList) ? addressList : []);
   const getOrders    = () => (Array.isArray(read(ORDERS_KEY, [])) ? read(ORDERS_KEY, []) : []);
   const getLikes     = () => (Array.isArray(read('amo_likes_v1', [])) ? read('amo_likes_v1', []) : []);
+
+  /**
+   * Carrega perfil + endereços da API uma vez por sessão de página.
+   * Chamado no boot (start) e logo após login. Em erro, mantém a tela
+   * utilizável com o cache local antigo (getProfile/getAddresses acima
+   * já cobrem esse fallback) e avisa no console — não trava a UI.
+   */
+  function loadRemoteAccount() {
+    if (remoteLoading || !isAuthed()) return Promise.resolve();
+    const token = getToken();
+    if (!token) return Promise.resolve();
+
+    remoteLoading = true;
+    return withAuth(Promise.all([
+      window.AmoAPI.getAccount(token),
+      window.AmoAPI.listAddresses(token)
+    ]))
+      .then(([account, addresses]) => {
+        accountData = account;
+        addressList = Array.isArray(addresses) ? addresses : [];
+        remoteLoaded = true;
+        // mantém o cache local do header (nome exibido antes do fetch) coerente
+        write(PROFILE_KEY, { name: account.full_name || '', email: account.email || '' });
+      })
+      .catch((err) => { console.error('Falha ao carregar perfil/endereços da API:', err); })
+      .finally(() => { remoteLoading = false; });
+  }
 
   /** Formata valores em BRL. Número → moeda; string (já formatada) → como está. */
   function brl(v) {
@@ -118,6 +181,12 @@
   /* ════════════ layout principal ════════════ */
   function render() {
     if (!isAuthed()) { renderGate(); return; }
+
+    // dispara o carregamento real (1ª vez) sem travar a renderização atual;
+    // quando chegar, re-renderiza com os dados de verdade (nome, CPF, endereços…)
+    if (!remoteLoaded && !remoteLoading) {
+      loadRemoteAccount().then(() => { if (isAuthed()) render(); });
+    }
 
     const p = getProfile();
     const nome = (p.name || '').trim() || 'Bem-vinda';
@@ -198,16 +267,19 @@
   /* ════════════ seção: dados pessoais ════════════ */
   function panelDados() {
     const p = getProfile();
+    const carregando = !remoteLoaded && remoteLoading;
     return card(ico.user, 'Dados pessoais', 'Mantenha seus dados em dia para agilizar suas compras.',
       '<form class="perfil-form" id="formDados">' +
         inputRow('Nome completo', 'name', 'text', p.name, { autocomplete: 'name' }) +
         '<div class="perfil-row-2">' +
-          inputRow('E-mail', 'email', 'email', p.email, { autocomplete: 'email' }) +
-          inputRow('Telefone', 'phone', 'tel', p.phone, { autocomplete: 'tel', placeholder: '(00) 00000-0000' }) +
+          // E-mail aqui é só exibição: trocar e-mail de login é fluxo de autenticação (auth.js),
+          // por isso vem readonly — mudar nomes/atributos exige acompanhar o PUT /api/account/me.
+          inputRow('E-mail', 'email', 'email', p.email, { autocomplete: 'email', readonly: true }) +
+          inputRow('Telefone', 'phone', 'tel', p.phone, { autocomplete: 'tel', placeholder: '(00) 00000-0000', required: false }) +
         '</div>' +
         inputRow('CPF', 'cpf', 'text', p.cpf, { placeholder: '000.000.000-00', required: false }) +
         feedback('msgDados') +
-        '<div class="perfil-form-actions"><button type="submit" class="perfil-btn">Salvar alterações</button></div>' +
+        '<div class="perfil-form-actions"><button type="submit" class="perfil-btn"' + (carregando ? ' disabled' : '') + '>Salvar alterações</button></div>' +
       '</form>');
   }
 
@@ -216,8 +288,13 @@
     const list = getAddresses();
     let inner;
 
+    if (!remoteLoaded && remoteLoading) {
+      return card(ico.pin, 'Endereços', 'Endereço principal e endereços de entrega.',
+        '<div class="perfil-empty"><b>Carregando endereços…</b></div>');
+    }
+
     if (editingAddr) {
-      const a = editingAddr === 'new' ? {} : (list.find((x) => x.id === editingAddr) || {});
+      const a = editingAddr === 'new' ? {} : (list.find((x) => String(x.id) === String(editingAddr)) || {});
       inner =
         '<form class="perfil-form" id="formEndereco" data-id="' + esc(editingAddr) + '">' +
           // ►► detecção por localização (só com permissão do usuário)
@@ -242,7 +319,7 @@
             inputRow('Cidade', 'city', 'text', a.city, { placeholder: 'Florianópolis' }) +
             inputRow('UF', 'uf', 'text', a.uf, { placeholder: 'SC' }) +
           '</div>' +
-          '<label class="perfil-check"><input type="checkbox" name="isDefault"' + (a.isDefault ? ' checked' : '') + '> Definir como endereço principal</label>' +
+          '<label class="perfil-check"><input type="checkbox" name="isDefault"' + (a.is_default ? ' checked' : '') + '> Definir como endereço principal</label>' +
           feedback('msgEndereco') +
           '<div class="perfil-form-actions">' +
             '<button type="button" class="perfil-btn-ghost" data-addr-cancel>Cancelar</button>' +
@@ -263,15 +340,15 @@
   function addrCard(a) {
     const linha = [a.street, a.number].filter(Boolean).join(', ');
     const linha2 = [a.district, a.city && (a.city + (a.uf ? '/' + a.uf : ''))].filter(Boolean).join(' · ');
-    return '<li class="perfil-addr' + (a.isDefault ? ' is-default' : '') + '">' +
+    return '<li class="perfil-addr' + (a.is_default ? ' is-default' : '') + '">' +
       '<div class="perfil-addr-main">' +
-        '<span class="perfil-addr-label">' + esc(a.label || 'Endereço') + (a.isDefault ? '<span class="perfil-addr-badge">Principal</span>' : '') + '</span>' +
+        '<span class="perfil-addr-label">' + esc(a.label || 'Endereço') + (a.is_default ? '<span class="perfil-addr-badge">Principal</span>' : '') + '</span>' +
         '<span class="perfil-addr-line">' + esc(linha) + (a.complement ? ' — ' + esc(a.complement) : '') + '</span>' +
         '<span class="perfil-addr-line">' + esc(linha2) + '</span>' +
         (a.cep ? '<span class="perfil-addr-line">CEP ' + esc(a.cep) + '</span>' : '') +
       '</div>' +
       '<div class="perfil-addr-acts">' +
-        (a.isDefault ? '' : '<button type="button" class="perfil-mini" data-addr-default="' + esc(a.id) + '">Tornar principal</button>') +
+        (a.is_default ? '' : '<button type="button" class="perfil-mini" data-addr-default="' + esc(a.id) + '">Tornar principal</button>') +
         '<button type="button" class="perfil-mini" data-addr-edit="' + esc(a.id) + '">Editar</button>' +
         '<button type="button" class="perfil-mini perfil-mini--danger" data-addr-del="' + esc(a.id) + '">Remover</button>' +
       '</div></li>';
@@ -396,6 +473,7 @@
       '<input type="' + type + '" name="' + name + '" value="' + esc(val || '') + '" ' +
       (opts.autocomplete ? 'autocomplete="' + opts.autocomplete + '" ' : '') +
       (opts.placeholder ? 'placeholder="' + esc(opts.placeholder) + '" ' : '') +
+      (opts.readonly ? 'readonly ' : '') +
       (opts.required === false ? '' : 'required') + '></label>';
   }
   function passRow(label, name) {
@@ -438,14 +516,32 @@
     if (!fd) return;
     fd.addEventListener('submit', (e) => {
       e.preventDefault();
-      const p = getProfile();
-      p.name = fd.name.value.trim();
-      p.email = fd.email.value.trim();
-      p.phone = fd.phone.value.trim();
-      p.cpf = fd.cpf.value.trim();
-      write(PROFILE_KEY, p);
-      setMsg('msgDados', 'Dados atualizados com sucesso.', 'ok');
-      const head = $('.perfil-name'); if (head) head.textContent = (p.name || 'Bem-vinda').split(' ')[0];
+      const token = getToken();
+      if (!token) { setMsg('msgDados', 'Sua sessão expirou. Entre novamente.', 'error'); return; }
+
+      const payload = {
+        full_name: fd.name.value.trim(),
+        phone: fd.phone.value.trim() || null,
+        cpf: fd.cpf.value.trim() || null
+      };
+
+      const btn = $('button[type="submit"]', fd);
+      if (btn) btn.disabled = true;
+      setMsg('msgDados', 'Salvando…', 'info');
+
+      withAuth(window.AmoAPI.updateAccount(payload, token))
+        .then((account) => {
+          accountData = account;
+          write(PROFILE_KEY, { name: account.full_name || '', email: account.email || '' });
+          setMsg('msgDados', 'Dados atualizados com sucesso.', 'ok');
+          const head = $('.perfil-name'); if (head) head.textContent = (account.full_name || 'Bem-vinda').split(' ')[0];
+        })
+        .catch((err) => {
+          if (err && err.status === 409) { setMsg('msgDados', 'Este CPF já está em uso por outra conta.', 'error'); return; }
+          if (err && err.status === 400) { setMsg('msgDados', 'Confira os dados informados e tente novamente.', 'error'); return; }
+          setMsg('msgDados', 'Não foi possível salvar agora. Tente novamente.', 'error');
+        })
+        .finally(() => { if (btn) btn.disabled = false; });
     });
   }
 
@@ -454,14 +550,37 @@
 
     $$('[data-addr-new]', el).forEach((b) => b.addEventListener('click', () => { editingAddr = 'new'; refreshSlide('enderecos'); }));
     $$('[data-addr-cancel]', el).forEach((b) => b.addEventListener('click', () => { editingAddr = null; refreshSlide('enderecos'); }));
-    $$('[data-addr-edit]', el).forEach((b) => b.addEventListener('click', () => { editingAddr = b.dataset.addrEdit; refreshSlide('enderecos'); }));
-    $$('[data-addr-del]', el).forEach((b) => b.addEventListener('click', () => {
-      write(ADDRESS_KEY, getAddresses().filter((a) => a.id !== b.dataset.addrDel));
+    $$('[data-addr-edit]', el).forEach((b) => b.addEventListener('click', () => {
+      // os ids agora vêm da API como number; o dataset é sempre string, então
+      // comparamos como string em getAddresses().find (ver 4.11/4.12 abaixo)
+      editingAddr = b.dataset.addrEdit;
       refreshSlide('enderecos');
     }));
+
+    $$('[data-addr-del]', el).forEach((b) => b.addEventListener('click', () => {
+      const token = getToken();
+      if (!token) return;
+      const id = b.dataset.addrDel;
+      b.disabled = true;
+      withAuth(window.AmoAPI.deleteAddress(id, token))
+        .then(() => {
+          addressList = getAddresses().filter((a) => String(a.id) !== String(id));
+          refreshSlide('enderecos');
+        })
+        .catch(() => { b.disabled = false; setMsg('msgEndereco', 'Não foi possível remover agora. Tente novamente.', 'error'); });
+    }));
+
     $$('[data-addr-default]', el).forEach((b) => b.addEventListener('click', () => {
-      write(ADDRESS_KEY, getAddresses().map((a) => Object.assign({}, a, { isDefault: a.id === b.dataset.addrDefault })));
-      refreshSlide('enderecos');
+      const token = getToken();
+      if (!token) return;
+      const id = b.dataset.addrDefault;
+      b.disabled = true;
+      withAuth(window.AmoAPI.setDefaultAddress(id, token))
+        .then(() => {
+          addressList = getAddresses().map((a) => Object.assign({}, a, { is_default: String(a.id) === String(id) }));
+          refreshSlide('enderecos');
+        })
+        .catch(() => { b.disabled = false; setMsg('msgEndereco', 'Não foi possível definir como principal agora. Tente novamente.', 'error'); });
     }));
 
     const geo = $('#btnGeo', el);
@@ -470,22 +589,48 @@
     const fe = $('#formEndereco', el);
     if (fe) fe.addEventListener('submit', (e) => {
       e.preventDefault();
+      const token = getToken();
+      if (!token) { setMsg('msgEndereco', 'Sua sessão expirou. Entre novamente.', 'error'); return; }
+
       const id = fe.dataset.id;
-      let list = getAddresses();
-      const data = {
-        id: id === 'new' ? ('addr-' + Date.now().toString(36)) : id,
+      const payload = {
         label: fe.label.value.trim() || 'Endereço',
-        cep: fe.cep.value.trim(), street: fe.street.value.trim(), number: fe.number.value.trim(),
-        complement: fe.complement.value.trim(), district: fe.district.value.trim(),
-        city: fe.city.value.trim(), uf: fe.uf.value.trim().toUpperCase().slice(0, 2),
-        isDefault: fe.isDefault.checked
+        cep: fe.cep.value.trim(),
+        street: fe.street.value.trim(),
+        number: fe.number.value.trim(),
+        complement: fe.complement.value.trim() || null,
+        district: fe.district.value.trim(),
+        city: fe.city.value.trim(),
+        uf: fe.uf.value.trim().toUpperCase().slice(0, 2),
+        is_default: fe.isDefault.checked
       };
-      if (!data.street || !data.number || !data.cep) { setMsg('msgEndereco', 'Preencha CEP, endereço e número.', 'error'); return; }
-      if (id === 'new') list.push(data); else list = list.map((a) => a.id === id ? data : a);
-      if (data.isDefault) list = list.map((a) => Object.assign({}, a, { isDefault: a.id === data.id }));
-      if (list.length === 1) list[0].isDefault = true;  // o primeiro vira principal
-      write(ADDRESS_KEY, list);
-      editingAddr = null; refreshSlide('enderecos');
+      if (!payload.street || !payload.number || !payload.cep) { setMsg('msgEndereco', 'Preencha CEP, endereço e número.', 'error'); return; }
+
+      const btn = $('button[type="submit"]', fe);
+      if (btn) btn.disabled = true;
+      setMsg('msgEndereco', 'Salvando…', 'info');
+
+      const chamada = (id === 'new')
+        ? window.AmoAPI.createAddress(payload, token)
+        : window.AmoAPI.updateAddress(id, payload, token);
+
+      withAuth(chamada)
+        .then((salvo) => {
+          let list = getAddresses();
+          if (id === 'new') list = list.concat([salvo]);
+          else list = list.map((a) => String(a.id) === String(id) ? salvo : a);
+          // o backend já zera is_default dos outros quando um novo vira principal;
+          // refletimos isso aqui pra não esperar outro GET
+          if (salvo.is_default) list = list.map((a) => Object.assign({}, a, { is_default: a.id === salvo.id }));
+          addressList = list;
+          editingAddr = null;
+          refreshSlide('enderecos');
+        })
+        .catch((err) => {
+          if (btn) btn.disabled = false;
+          if (err && err.status === 400) { setMsg('msgEndereco', 'Confira o CEP e os demais campos.', 'error'); return; }
+          setMsg('msgEndereco', 'Não foi possível salvar o endereço agora. Tente novamente.', 'error');
+        });
     });
   }
 
@@ -933,7 +1078,12 @@
     applyHash();
     render();
     // reage ao login/logout feito pelo modal
-    if (window.AmoAuth) window.AmoAuth.onChange(() => render());
+    if (window.AmoAuth) window.AmoAuth.onChange(() => {
+      // logout: limpa o cache remoto pra não vazar dados da sessão anterior
+      // num próximo login (ex.: troca de conta na mesma aba)
+      if (!isAuthed()) { accountData = null; addressList = []; remoteLoaded = false; }
+      render();
+    });
     // se o visitante fechar o modal sem entrar, volta para a tela de bloqueio
     document.addEventListener('amo:auth', () => { if (!isAuthed()) renderGate(); });
 

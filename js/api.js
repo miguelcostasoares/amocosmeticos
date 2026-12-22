@@ -372,6 +372,95 @@
     });
   }
 
+  /* ──────────────── conta do cliente (espelha account_bp de app.py) ──────────────── */
+
+  /**
+   * GET /api/account/me  (►► JWT obrigatório)
+   * @param {string} token
+   * @returns {Promise<{id:number, username:string, email:string, full_name:?string, phone:?string, cpf:?string}>}
+   */
+  function getAccount(token) {
+    return request('/account/me', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+  }
+
+  /**
+   * PUT /api/account/me  (►► JWT obrigatório)
+   * Salva nome completo, telefone e CPF de verdade no banco.
+   * @param {{full_name:string, phone?:string, cpf?:string}} payload
+   * @param {string} token
+   */
+  function updateAccount(payload, token) {
+    return request('/account/me', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  /**
+   * GET /api/account/addresses  (►► JWT obrigatório)
+   * @param {string} token
+   * @returns {Promise<Array>}
+   */
+  function listAddresses(token) {
+    return request('/account/addresses', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+  }
+
+  /**
+   * POST /api/account/addresses  (►► JWT obrigatório)
+   * @param {object} payload  { label, cep, street, number, complement, district, city, uf, is_default }
+   * @param {string} token
+   */
+  function createAddress(payload, token) {
+    return request('/account/addresses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  /**
+   * PUT /api/account/addresses/<id>  (►► JWT obrigatório)
+   * @param {number|string} id
+   * @param {object} payload
+   * @param {string} token
+   */
+  function updateAddress(id, payload, token) {
+    return request('/account/addresses/' + encodeURIComponent(id), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  /**
+   * DELETE /api/account/addresses/<id>  (►► JWT obrigatório)
+   * @param {number|string} id
+   * @param {string} token
+   */
+  function deleteAddress(id, token) {
+    return request('/account/addresses/' + encodeURIComponent(id), {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + token }
+    });
+  }
+
+  /**
+   * PATCH /api/account/addresses/<id>/default  (►► JWT obrigatório)
+   * @param {number|string} id
+   * @param {string} token
+   */
+  function setDefaultAddress(id, token) {
+    return request('/account/addresses/' + encodeURIComponent(id) + '/default', {
+      method: 'PATCH',
+      headers: { Authorization: 'Bearer ' + token }
+    });
+  }
+
   /* ──────────────── API pública ──────────────── */
   window.AmoAPI = {
     BASE_URL,          // útil para debug no console
@@ -391,6 +480,13 @@
     createNeed,
     authRegister,
     authLogin,
+    getAccount,
+    updateAccount,
+    listAddresses,
+    createAddress,
+    updateAddress,
+    deleteAddress,
+    setDefaultAddress,
     health,
     getAdminDashboard
   };

@@ -135,12 +135,40 @@ class User(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     username = db.Column(db.String(80), nullable=False, unique=True)
     email = db.Column(db.String(160), nullable=False, unique=True)
+    full_name = db.Column(db.String(160), nullable=True)
+    phone = db.Column(db.String(40), nullable=True)
+    cpf = db.Column(db.String(14), nullable=True, unique=True)
     password_hash = db.Column(db.String(255), nullable=False)
     role = db.Column(db.Enum("admin", "customer", name="user_role"), nullable=False, default="customer")
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     created_at = db.Column(db.DateTime, server_default=func.now())
     updated_at = db.Column(db.DateTime, server_default=func.now(), onupdate=func.now())
 
+    addresses = db.relationship(
+        "Address", back_populates="user",
+        order_by="Address.id", cascade="all, delete-orphan",
+    )
+
+class Address(db.Model):
+    """Endereço de entrega do usuário. Um usuário pode ter vários; um é is_default."""
+
+    __tablename__ = "addresses"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    label = db.Column(db.String(40), nullable=False, default="Endereço")
+    cep = db.Column(db.String(9), nullable=False)
+    street = db.Column(db.String(160), nullable=False)
+    number = db.Column(db.String(20), nullable=False)
+    complement = db.Column(db.String(80), nullable=True)
+    district = db.Column(db.String(80), nullable=False)
+    city = db.Column(db.String(120), nullable=False)
+    uf = db.Column(db.String(2), nullable=False)
+    is_default = db.Column(db.Boolean, nullable=False, default=False)
+    created_at = db.Column(db.DateTime, server_default=func.now())
+    updated_at = db.Column(db.DateTime, server_default=func.now(), onupdate=func.now())
+
+    user = db.relationship("User", back_populates="addresses")
 
 class Category(db.Model):
     """
@@ -605,6 +633,60 @@ class UserOut(BaseModel):
     email: str
     role: str
 
+class AccountIn(BaseModel):
+    """Payload de entrada para PUT /api/account/me."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    full_name: str = Field(min_length=2, max_length=160)
+    phone: Optional[str] = Field(default=None, max_length=40)
+    cpf: Optional[str] = Field(default=None, max_length=14)
+
+
+class AccountOut(BaseModel):
+    """Dados de perfil devolvidos por GET/PUT /api/account/me."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+    email: str
+    full_name: Optional[str] = None
+    phone: Optional[str] = None
+    cpf: Optional[str] = None
+
+
+class AddressIn(BaseModel):
+    """Payload de entrada para criar/editar um endereço."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    label: str = Field(default="Endereço", max_length=40)
+    cep: str = Field(min_length=8, max_length=9)
+    street: str = Field(min_length=1, max_length=160)
+    number: str = Field(min_length=1, max_length=20)
+    complement: Optional[str] = Field(default=None, max_length=80)
+    district: str = Field(min_length=1, max_length=80)
+    city: str = Field(min_length=1, max_length=120)
+    uf: str = Field(min_length=2, max_length=2)
+    is_default: bool = False
+
+
+class AddressOut(BaseModel):
+    """Representação de um endereço devolvida pela API."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    label: str
+    cep: str
+    street: str
+    number: str
+    complement: Optional[str] = None
+    district: str
+    city: str
+    uf: str
+    is_default: bool
 
 class ProductVariantIn(BaseModel):
     """Uma variante dentro do payload de criação/edição de produto."""
@@ -872,6 +954,7 @@ def _product_to_detail(product: Product) -> ProductDetailOut:
 # ══════════════════════════════════════════════════════════════
 
 auth_bp = Blueprint("auth", __name__)
+account_bp = Blueprint("account", __name__)
 catalog_bp = Blueprint("catalog", __name__)
 categories_bp = Blueprint("categories", __name__)
 
@@ -945,6 +1028,150 @@ def login_user():
 
     return jsonify({"access_token": token, "user": UserOut.model_validate(user).model_dump(mode="json")})
 
+def _current_user() -> User:
+    """Carrega o User logado a partir do JWT (current_user_claims é do security.py)."""
+    claims = current_user_claims()
+    return db.session.get(User, int(claims["sub"]))
+
+
+@account_bp.get("/me")
+@jwt_required
+def get_account():
+    """GET /api/account/me — dados de perfil do usuário logado."""
+    user = _current_user()
+    if user is None:
+        return jsonify({"error": "not_found"}), 404
+    return jsonify(AccountOut.model_validate(user).model_dump(mode="json"))
+
+
+@account_bp.put("/me")
+@jwt_required
+def update_account():
+    """
+    PUT /api/account/me
+
+    Salva nome completo, telefone e CPF de verdade no banco (users).
+    Antes disso o front só gravava em localStorage — este é o fix.
+    """
+    try:
+        payload = AccountIn(**(request.get_json(silent=True) or {}))
+    except Exception as exc:
+        return jsonify({"error": "invalid_payload", "details": str(exc)}), 400
+
+    user = _current_user()
+    if user is None:
+        return jsonify({"error": "not_found"}), 404
+
+    if payload.cpf:
+        dono_do_cpf = db.session.scalar(
+            select(User).where(User.cpf == payload.cpf, User.id != user.id)
+        )
+        if dono_do_cpf is not None:
+            return jsonify({"error": "cpf_already_in_use"}), 409
+
+    user.full_name = payload.full_name
+    user.phone = payload.phone
+    user.cpf = payload.cpf
+    db.session.commit()
+
+    return jsonify(AccountOut.model_validate(user).model_dump(mode="json"))
+
+
+@account_bp.get("/addresses")
+@jwt_required
+def list_addresses():
+    """GET /api/account/addresses — endereços do usuário logado."""
+    user = _current_user()
+    addrs = db.session.scalars(
+        select(Address).where(Address.user_id == user.id).order_by(Address.id)
+    ).all()
+    return jsonify([AddressOut.model_validate(a).model_dump(mode="json") for a in addrs])
+
+
+@account_bp.post("/addresses")
+@jwt_required
+def create_address():
+    """POST /api/account/addresses — cria um endereço novo."""
+    try:
+        payload = AddressIn(**(request.get_json(silent=True) or {}))
+    except Exception as exc:
+        return jsonify({"error": "invalid_payload", "details": str(exc)}), 400
+
+    user = _current_user()
+
+    if payload.is_default:
+        db.session.execute(
+            Address.__table__.update().where(Address.user_id == user.id).values(is_default=False)
+        )
+
+    addr = Address(user_id=user.id, **payload.model_dump())
+    db.session.add(addr)
+    db.session.flush()
+
+    # o primeiro endereço do usuário sempre nasce principal
+    existentes = db.session.scalar(select(func.count()).where(Address.user_id == user.id))
+    if existentes == 1:
+        addr.is_default = True
+
+    db.session.commit()
+    return jsonify(AddressOut.model_validate(addr).model_dump(mode="json")), 201
+
+
+@account_bp.put("/addresses/<int:addr_id>")
+@jwt_required
+def update_address(addr_id):
+    """PUT /api/account/addresses/<id> — edita um endereço existente do usuário logado."""
+    try:
+        payload = AddressIn(**(request.get_json(silent=True) or {}))
+    except Exception as exc:
+        return jsonify({"error": "invalid_payload", "details": str(exc)}), 400
+
+    user = _current_user()
+    addr = db.session.get(Address, addr_id)
+    if addr is None or addr.user_id != user.id:
+        return jsonify({"error": "not_found"}), 404
+
+    if payload.is_default:
+        db.session.execute(
+            Address.__table__.update().where(Address.user_id == user.id).values(is_default=False)
+        )
+
+    for field, value in payload.model_dump().items():
+        setattr(addr, field, value)
+    db.session.commit()
+
+    return jsonify(AddressOut.model_validate(addr).model_dump(mode="json"))
+
+
+@account_bp.delete("/addresses/<int:addr_id>")
+@jwt_required
+def delete_address(addr_id):
+    """DELETE /api/account/addresses/<id>."""
+    user = _current_user()
+    addr = db.session.get(Address, addr_id)
+    if addr is None or addr.user_id != user.id:
+        return jsonify({"error": "not_found"}), 404
+
+    db.session.delete(addr)
+    db.session.commit()
+    return "", 204
+
+
+@account_bp.patch("/addresses/<int:addr_id>/default")
+@jwt_required
+def set_default_address(addr_id):
+    """PATCH /api/account/addresses/<id>/default — marca como principal."""
+    user = _current_user()
+    addr = db.session.get(Address, addr_id)
+    if addr is None or addr.user_id != user.id:
+        return jsonify({"error": "not_found"}), 404
+
+    db.session.execute(
+        Address.__table__.update().where(Address.user_id == user.id).values(is_default=False)
+    )
+    addr.is_default = True
+    db.session.commit()
+    return jsonify(AddressOut.model_validate(addr).model_dump(mode="json"))
 
 @catalog_bp.get("")
 def list_products():
@@ -1823,6 +2050,7 @@ def create_app(config_object: type = Config) -> Flask:
     jwt_manager.init_app(app)
 
     app.register_blueprint(auth_bp, url_prefix="/api/auth")
+    app.register_blueprint(account_bp, url_prefix="/api/account")
     app.register_blueprint(catalog_bp, url_prefix="/api/products")
     app.register_blueprint(categories_bp, url_prefix="/api/categories")
     app.register_blueprint(lines_bp, url_prefix="/api/lines")
