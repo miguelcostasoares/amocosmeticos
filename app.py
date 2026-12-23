@@ -442,6 +442,45 @@ class OrderItem(db.Model):
         return (self.unit_price or Decimal(0)) * self.quantity
 
 
+# ──────────────────────────────────────────────────────────────
+# Tabela: favorites
+# Produto favoritado por um cliente (aba "Favoritos" do perfil).
+# UNIQUE(user_id, product_id) no banco evita duplicar o mesmo
+# produto na lista — favoritar de novo um item já salvo é no-op,
+# nunca erro, tratado na própria rota (ver toggle_favorite).
+# ──────────────────────────────────────────────────────────────
+class Favorite(db.Model):
+    __tablename__ = "favorites"
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=False)
+    created_at = db.Column(db.DateTime, server_default=func.now())
+
+    user = db.relationship("User")
+    product = db.relationship("Product")
+
+
+# ──────────────────────────────────────────────────────────────
+# Tabela: weekly_picks
+# Curadoria "Queridinhos da semana" da home. NÃO expira sozinha por
+# data: a seleção vigente é sempre a do `week_start` mais recente
+# cadastrado, e continua valendo até o admin criar uma seleção nova
+# ou editar/apagar itens da atual — nunca some por passar uma semana
+# no calendário (ver _current_week_start / list_weekly_picks).
+# ──────────────────────────────────────────────────────────────
+class WeeklyPick(db.Model):
+    __tablename__ = "weekly_picks"
+
+    id = db.Column(db.Integer, primary_key=True)
+    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=False)
+    week_start = db.Column(db.Date, nullable=False)
+    display_order = db.Column(db.SmallInteger, nullable=False, default=0)
+    created_at = db.Column(db.DateTime, server_default=func.now())
+
+    product = db.relationship("Product")
+
+
 # ══════════════════════════════════════════════════════════════
 # SCHEMAS (Pydantic v2) — validação de saída da API
 # Mantidos separados dos models: o ORM nunca é serializado direto.
@@ -656,6 +695,21 @@ class AccountOut(BaseModel):
     cpf: Optional[str] = None
 
 
+class ChangePasswordIn(BaseModel):
+    """Payload de entrada para POST /api/account/password."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    current_password: str = Field(min_length=1)
+    new_password: str = Field(min_length=8, max_length=128)
+
+    @model_validator(mode="after")
+    def check_different(self):
+        if self.current_password == self.new_password:
+            raise ValueError("a nova senha deve ser diferente da atual")
+        return self
+
+
 class AddressIn(BaseModel):
     """Payload de entrada para criar/editar um endereço."""
 
@@ -687,6 +741,47 @@ class AddressOut(BaseModel):
     city: str
     uf: str
     is_default: bool
+
+
+class FavoriteOut(BaseModel):
+    """
+    Item da lista de favoritos: o produto no mesmo shape enxuto do
+    card de catálogo (ProductCardOut), para o front reaproveitar o
+    mesmo código de card de produto na aba Favoritos.
+    """
+
+    product: ProductCardOut
+    favorited_at: Optional[datetime] = None
+
+
+class WeeklyPickOut(BaseModel):
+    """
+    Item da curadoria "Queridinhos da semana", já no shape de card
+    (ProductCardOut) — o front usa os mesmos campos (brand, price,
+    rating, popularity etc.) que já lê para montar o palco do favStage.
+    """
+
+    product: ProductCardOut
+    rank: int           # posição 1-based dentro da seleção vigente (display_order + 1)
+    week_start: date
+
+
+class WeeklyPickSetIn(BaseModel):
+    """
+    Payload de entrada para PUT /api/admin/weekly-picks — substitui a
+    seleção vigente inteira (lista de product_id, na ordem desejada).
+    ►► INTEGRAÇÃO FUTURA: usado pelo painel admin de Queridinhos.
+    """
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    product_ids: List[int] = Field(min_length=1, max_length=8)
+
+    @model_validator(mode="after")
+    def check_unique(self):
+        if len(set(self.product_ids)) != len(self.product_ids):
+            raise ValueError("produtos repetidos na seleção")
+        return self
 
 class ProductVariantIn(BaseModel):
     """Uma variante dentro do payload de criação/edição de produto."""
@@ -827,6 +922,25 @@ def _apply_product_filters(stmt, params: ProductListQuery):
     stmt = stmt.order_by(sort_map.get(params.sort, Product.popularity.desc()))
 
     return stmt
+
+
+def _current_weekly_picks() -> List[WeeklyPick]:
+    """
+    Seleção vigente de Queridinhos: todas as linhas do `week_start`
+    mais recente cadastrado em weekly_picks, ordenadas por
+    display_order. Não expira por data — só muda quando o admin cria
+    um `week_start` mais novo ou mexe na seleção atual. Lista vazia
+    quando não há nenhuma seleção cadastrada ainda (a home trata
+    esse estado vazio escondendo a seção).
+    """
+    latest = db.session.scalar(select(func.max(WeeklyPick.week_start)))
+    if latest is None:
+        return []
+    return db.session.scalars(
+        select(WeeklyPick)
+        .where(WeeklyPick.week_start == latest)
+        .order_by(WeeklyPick.display_order)
+    ).all()
 
 
 def _product_to_card(product: Product) -> ProductCardOut:
@@ -1172,6 +1286,101 @@ def set_default_address(addr_id):
     addr.is_default = True
     db.session.commit()
     return jsonify(AddressOut.model_validate(addr).model_dump(mode="json"))
+
+
+@account_bp.post("/password")
+@jwt_required
+def change_password():
+    """
+    POST /api/account/password
+
+    Troca a senha do usuário logado. Exige a senha atual correta
+    (confere com bcrypt via verify_password) antes de gravar o novo
+    hash — nunca troca só porque o token é válido.
+    """
+    try:
+        payload = ChangePasswordIn(**(request.get_json(silent=True) or {}))
+    except Exception as exc:
+        return jsonify({"error": "invalid_payload", "details": str(exc)}), 400
+
+    user = _current_user()
+    if user is None:
+        return jsonify({"error": "not_found"}), 404
+
+    if not verify_password(payload.current_password, user.password_hash):
+        return jsonify({"error": "invalid_current_password"}), 401
+
+    user.password_hash = hash_password(payload.new_password)
+    db.session.commit()
+
+    return jsonify({"status": "ok"})
+
+
+@account_bp.get("/favorites")
+@jwt_required
+def list_favorites():
+    """
+    GET /api/account/favorites
+
+    Lista os produtos favoritados pelo usuário logado, mais recentes
+    primeiro. Cada item vem no shape de card (ProductCardOut), igual
+    ao catálogo, para a aba Favoritos reaproveitar o componente de
+    card do frontend sem traduzir formato.
+    """
+    user = _current_user()
+    rows = db.session.execute(
+        select(Favorite)
+        .where(Favorite.user_id == user.id)
+        .order_by(Favorite.created_at.desc())
+    ).scalars().all()
+
+    items = [
+        FavoriteOut(product=_product_to_card(f.product), favorited_at=f.created_at)
+        for f in rows
+        if f.product is not None
+    ]
+    return jsonify([i.model_dump(mode="json") for i in items])
+
+
+@account_bp.post("/favorites/<int:product_id>")
+@jwt_required
+def add_favorite(product_id):
+    """
+    POST /api/account/favorites/<product_id>
+
+    Favorita um produto. Idempotente: favoritar de novo um produto já
+    salvo não gera erro nem duplicata (UNIQUE(user_id, product_id) no
+    banco), apenas devolve o estado atual.
+    """
+    user = _current_user()
+    product = db.session.get(Product, product_id)
+    if product is None:
+        return jsonify({"error": "product_not_found"}), 404
+
+    existing = db.session.scalar(
+        select(Favorite).where(Favorite.user_id == user.id, Favorite.product_id == product_id)
+    )
+    if existing is None:
+        db.session.add(Favorite(user_id=user.id, product_id=product_id))
+        db.session.commit()
+
+    return jsonify({"status": "ok", "product_id": product_id}), 201
+
+
+@account_bp.delete("/favorites/<int:product_id>")
+@jwt_required
+def remove_favorite(product_id):
+    """DELETE /api/account/favorites/<product_id> — remove dos favoritos."""
+    user = _current_user()
+    fav = db.session.scalar(
+        select(Favorite).where(Favorite.user_id == user.id, Favorite.product_id == product_id)
+    )
+    if fav is None:
+        return jsonify({"error": "not_found"}), 404
+
+    db.session.delete(fav)
+    db.session.commit()
+    return "", 204
 
 @catalog_bp.get("")
 def list_products():
@@ -1764,6 +1973,89 @@ def create_need():
 # ══════════════════════════════════════════════════════════════
 
 admin_bp = Blueprint("admin", __name__)
+weekly_picks_bp = Blueprint("weekly_picks", __name__)
+
+
+@weekly_picks_bp.get("")
+def list_weekly_picks():
+    """
+    GET /api/weekly-picks
+
+    Devolve a seleção vigente de "Queridinhos da semana", já no shape
+    de card e com o rank (posição) de cada um. Lista vazia (200, não
+    404) quando ainda não há nenhuma seleção cadastrada — a home
+    esconde a seção "Queridinhos" nesse caso, sem quebrar.
+    """
+    picks = _current_weekly_picks()
+    items = [
+        WeeklyPickOut(product=_product_to_card(p.product), rank=i + 1, week_start=p.week_start)
+        for i, p in enumerate(picks)
+        if p.product is not None
+    ]
+    return jsonify([i.model_dump(mode="json") for i in items])
+
+
+@admin_bp.put("/weekly-picks")
+@admin_required  # curadoria da home é decisão administrativa, não pública
+def set_weekly_picks():
+    """
+    PUT /api/admin/weekly-picks
+
+    Substitui a seleção vigente inteira. Sempre grava num `week_start`
+    novo (hoje) por cima da seleção anterior — o GET público passa a
+    enxergar só esta, automaticamente (ver _current_weekly_picks).
+    As linhas antigas ficam no banco como histórico, não são apagadas.
+    ►► INTEGRAÇÃO FUTURA: rota consumida pelo painel admin de Queridinhos.
+    """
+    try:
+        payload = WeeklyPickSetIn(**(request.get_json(silent=True) or {}))
+    except Exception as exc:
+        return jsonify({"error": "invalid_payload", "details": str(exc)}), 400
+
+    found = db.session.scalars(
+        select(Product).where(Product.id.in_(payload.product_ids))
+    ).all()
+    found_ids = {p.id for p in found}
+    missing = set(payload.product_ids) - found_ids
+    if missing:
+        return jsonify({"error": "products_not_found", "ids": sorted(missing)}), 404
+
+    today = date.today()
+    for order, product_id in enumerate(payload.product_ids):
+        db.session.add(WeeklyPick(product_id=product_id, week_start=today, display_order=order))
+    db.session.commit()
+
+    picks = _current_weekly_picks()
+    items = [
+        WeeklyPickOut(product=_product_to_card(p.product), rank=i + 1, week_start=p.week_start)
+        for i, p in enumerate(picks)
+    ]
+    return jsonify([i.model_dump(mode="json") for i in items]), 201
+
+
+@admin_bp.delete("/weekly-picks/<int:product_id>")
+@admin_required
+def remove_weekly_pick(product_id):
+    """
+    DELETE /api/admin/weekly-picks/<product_id>
+
+    Remove um produto da seleção vigente (mesmo week_start). Some da
+    home imediatamente — não precisa esperar uma seleção nova.
+    ►► INTEGRAÇÃO FUTURA: botão "remover" de cada card no painel admin.
+    """
+    latest = db.session.scalar(select(func.max(WeeklyPick.week_start)))
+    if latest is None:
+        return jsonify({"error": "not_found"}), 404
+
+    pick = db.session.scalar(
+        select(WeeklyPick).where(WeeklyPick.week_start == latest, WeeklyPick.product_id == product_id)
+    )
+    if pick is None:
+        return jsonify({"error": "not_found"}), 404
+
+    db.session.delete(pick)
+    db.session.commit()
+    return "", 204
 
 # Corte de estoque baixo: mesmo critério do resumo de Produtos.
 LOW_STOCK_THRESHOLD = 5
@@ -2057,6 +2349,7 @@ def create_app(config_object: type = Config) -> Flask:
     app.register_blueprint(needs_bp, url_prefix="/api/needs")
     app.register_blueprint(uploads_bp, url_prefix="/api/uploads")
     app.register_blueprint(admin_bp, url_prefix="/api/admin")
+    app.register_blueprint(weekly_picks_bp, url_prefix="/api/weekly-picks")
 
     @app.get("/api/health")
     def health_check():

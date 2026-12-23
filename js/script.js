@@ -9,6 +9,19 @@
   const $  = (sel, ctx) => (ctx || document).querySelector(sel);
   const $$ = (sel, ctx) => Array.from((ctx || document).querySelectorAll(sel));
 
+  /* ►► Helpers próprios deste arquivo — script.js não depende mais de
+     window.Amo/produtos.js (que pode ser apagado no futuro sem quebrar
+     nada aqui). Tudo que precisa de produto vem direto de window.AmoAPI. */
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+  const BRL = (n) => 'R$' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+  const prodUrl = (slug) => 'produto.html?id=' + encodeURIComponent(slug);
+  const onSale = (p) => p.old_price != null && Number(p.old_price) > Number(p.price);
+  const offPct = (p) => (onSale(p) ? Math.round((1 - Number(p.price) / Number(p.old_price)) * 100) : 0);
+
+  /** Token JWT da sessão atual, se houver (favoritar funciona só logado). */
+  function getAuthToken() { return (window.AmoAuth && window.AmoAuth.getToken()) || null; }
+  function isAuthed() { return !!(window.AmoAuth && window.AmoAuth.isAuthed()); }
+
   /* ════════════════════════════════════════════
      1. HERO — slider lateral com dots e partículas festivas
      Transição horizontal (translateX). Dots clicáveis.
@@ -243,11 +256,10 @@
     return CATALOGO + '?' + q.toString();
   }
 
-  /* desenha o conteúdo do menu com base nos dados de produtos.js */
-  function buildCategoriasMenu(menu, Amo) {
-    const esc = Amo.esc || ((s) => s);
-
-    const cols = Amo.LINES.map((line) => {
+  /* desenha o conteúdo do menu a partir de LINES/NEEDS vindos direto do
+     backend (GET /api/lines e GET /api/needs via AmoAPI) — ver loadMegaMenuData */
+  function buildCategoriasMenu(menu, lines, needs) {
+    const cols = lines.map((line) => {
       const titleHref = catalogoURL({ linha: line.id });
 
       // linhas com subcategorias (capilar, corporal, acessórios)
@@ -276,19 +288,48 @@
     }).join('');
 
     // necessidades: versão compacta, em forma de chips
-    const needs = (Amo.NEEDS || []).map((need) => {
+    const needsHtml = (needs || []).map((need) => {
       const href = catalogoURL({ necessidade: need.id });
       return `<li><a class="mm-chip" role="menuitem" href="${href}">${esc(need.name)}</a></li>`;
     }).join('');
 
-    const needsBlock = needs
+    const needsBlock = needsHtml
       ? `<div class="mm-needs">
            <span class="mm-needs-title">Por necessidade</span>
-           <ul class="mm-chips">${needs}</ul>
+           <ul class="mm-chips">${needsHtml}</ul>
          </div>`
       : '';
 
     menu.innerHTML = `<div class="nav-megamenu-inner">${cols}${needsBlock}</div>`;
+  }
+
+  /**
+   * Busca linhas + necessidades direto do backend (GET /api/lines, GET
+   * /api/needs) e adapta ao shape que buildCategoriasMenu espera:
+   * { id, name, blurb, subs: [nomes] } para linha, { id, name } para
+   * necessidade. Faz a mesma tradução que produtos.js fazia (slug→id,
+   * categorias achatadas em subs), mas direto aqui — sem depender dele.
+   * Em erro, devolve listas vazias (o menu vira link simples, ver initCategoriasMenu).
+   */
+  async function loadMegaMenuData() {
+    if (!window.AmoAPI) { console.error('[script] api.js não carregou antes de script.js'); return { lines: [], needs: [] }; }
+    try {
+      const [rawLines, rawNeeds] = await Promise.all([
+        window.AmoAPI.listLines(),
+        window.AmoAPI.listNeeds()
+      ]);
+      const lines = (Array.isArray(rawLines) ? rawLines : []).map((l) => ({
+        id: l.slug,
+        name: l.name,
+        blurb: l.blurb,
+        subs: Array.isArray(l.categories) ? l.categories.map((c) => c.name) : []
+      }));
+      const needs = (Array.isArray(rawNeeds) ? rawNeeds : []).map((n) => ({ id: n.slug, name: n.name }));
+      return { lines, needs };
+    } catch (err) {
+      console.error('[script] Falha ao buscar linhas/necessidades da API:', err);
+      return { lines: [], needs: [] };
+    }
   }
 
   /* liga as interações do menu (hover, clique, Esc, clique-fora, scroll) */
@@ -355,26 +396,13 @@
     const menu    = $('#navCatMenu');
     if (!item || !trigger || !menu) return;
 
-    const Amo = window.Amo;
-
-    // sem o produtos.js o botão vira um link simples para o catálogo
-    if (!Amo) {
-      trigger.addEventListener('click', () => { location.href = CATALOGO; });
-      return;
-    }
-
-    // As linhas/necessidades vêm do backend de forma assíncrona (ver boot/
-    // loadTaxonomy em produtos.js). Esperamos ficarem prontas — dados reais
-    // ou fallback estático — antes de montar o menu, senão ele sairia vazio.
-    const ready = (typeof Amo.whenReady === 'function') ? Amo.whenReady() : Promise.resolve();
-
-    ready.catch(() => {}).then(() => {
-      // sem nenhuma linha (nem fallback): botão vira link para o catálogo
-      if (!Array.isArray(Amo.LINES) || !Amo.LINES.length) {
+    loadMegaMenuData().then(({ lines, needs }) => {
+      // sem nenhuma linha vinda do backend: botão vira link simples para o catálogo
+      if (!lines.length) {
         trigger.addEventListener('click', () => { location.href = CATALOGO; });
         return;
       }
-      buildCategoriasMenu(menu, Amo);
+      buildCategoriasMenu(menu, lines, needs);
       menu.hidden = false;   // a partir daqui a visibilidade é controlada por CSS (.is-open)
       wireCategoriasMenu(item, trigger, menu);
     });
@@ -395,7 +423,7 @@
     if (!panels.length) return;
 
     initHairInitialState(panels);
-    fillHairPicks(panels);
+    fillHairPicks(panels); // assíncrono (busca na API); não bloqueia o resto da UI
     wireHairWhatsapp(panels);
 
     panels.forEach((panel) => {
@@ -476,48 +504,61 @@
     $('.hair-toggle', panels[i]).focus();
   }
 
-  /* produtos indicados: lê os ids do HTML e busca em produtos.js */
-  function fillHairPicks(panels) {
-    const A = window.Amo;
-    const all = window.AMO_PRODUCTS;
-    if (!A || !Array.isArray(all)) return;
+  /**
+   * Produtos indicados: lê os slugs em data-products do HTML (ex.:
+   * "oleo-noturno,kit-newhair") e busca o detalhe de cada um direto no
+   * backend (GET /api/products/<slug> via AmoAPI.getProduct). Painéis
+   * cujos slugs não existirem mais no banco simplesmente ficam sem a
+   * caixa "Comece por aqui" (hidden), sem quebrar o resto da página.
+   */
+  async function fillHairPicks(panels) {
+    if (!window.AmoAPI) { console.error('[script] api.js não carregou antes de script.js'); return; }
 
-    panels.forEach((panel) => {
+    await Promise.all(panels.map(async (panel) => {
       const box = $('.hair-picks', panel);
       const list = box && $('.hair-picks-list', box);
       if (!list) return;
-      const ids = (box.dataset.products || '').split(',').map((s) => s.trim());
-      const items = ids.map((id) => all.find((p) => p.id === id)).filter(Boolean);
+      const slugs = (box.dataset.products || '').split(',').map((s) => s.trim()).filter(Boolean);
+      if (!slugs.length) return;
+
+      const items = (await Promise.all(slugs.map((slug) =>
+        window.AmoAPI.getProduct(slug).catch((err) => {
+          if (err.status !== 404) console.error('[script] Falha ao buscar produto indicado (' + slug + '):', err);
+          return null;
+        })
+      ))).filter(Boolean);
       if (!items.length) return;
+
       list.innerHTML = items.map(hairPickHTML).join('');
       box.hidden = false;
-    });
+    }));
   }
 
+  /** Item da lista "Comece por aqui" — p vem cru da API (ProductDetailOut). */
   function hairPickHTML(p) {
-    const A = window.Amo;
     return `
       <li>
-        <a class="hair-pick" href="${A.url(p)}">
-          <img src="${A.esc(p.img)}" alt="${A.esc(p.name)}" loading="lazy" width="52" height="52">
+        <a class="hair-pick" href="${prodUrl(p.slug)}">
+          <img src="${esc(p.main_image_url)}" alt="${esc(p.name)}" loading="lazy" width="52" height="52">
           <span>
-            <span class="hair-pick-name">${A.esc(p.name)}</span>
-            <span class="hair-pick-price">${A.BRL(p.price)}</span>
+            <span class="hair-pick-name">${esc(p.name)}</span>
+            <span class="hair-pick-price">${BRL(Number(p.price))}</span>
           </span>
         </a>
       </li>`;
   }
 
+  // ►► TROQUE pelo número real (o mesmo WHATSAPP de cart.js/produtos.js)
+  const WHATSAPP_NUMBER = '5599999999999';
+
   /* link do WhatsApp já com o tipo de cabelo na mensagem */
   function wireHairWhatsapp(panels) {
-    const number = window.Amo && window.Amo.WHATSAPP;
     panels.forEach((panel) => {
       const link = $('[data-hair-wa]', panel);
       if (!link) return;
-      if (!number) { link.remove(); return; }
       const tipo = panel.dataset.hairName.toLowerCase();
       const msg = encodeURIComponent(`Olá! Meu cabelo é ${tipo} e quero ajuda para escolher os produtos.`);
-      link.href = `https://wa.me/${number}?text=${msg}`;
+      link.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${msg}`;
     });
   }
 
@@ -684,14 +725,55 @@
 
   /* ════════════════════════════════════════════
      8. Favoritar (coração) nos cards
+     Persiste de verdade em POST/DELETE /api/account/favorites/<id>
+     (via AmoAPI). Exige login: visitante sem sessão é mandado pro
+     login (auth.js) em vez de só marcar visualmente e perder o clique.
+     Funciona por delegação de evento — cobre tanto os .pcard-fav já
+     no DOM no load quanto os inseridos depois (Queridinhos, vitrines),
+     desde que tragam o id numérico do produto em data-fav-id.
      ════════════════════════════════════════════ */
   function initProductFav() {
-    $$('.pcard-fav').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        e.preventDefault(); e.stopPropagation();
-        btn.classList.toggle('is-fav');
-      });
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.pcard-fav');
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      toggleProductFav(btn);
     });
+  }
+
+  function toggleProductFav(btn) {
+    const productId = btn.dataset.favId;
+    if (!productId) return; // card sem id numérico: nada a persistir (ver nota acima)
+
+    if (!isAuthed()) {
+      if (window.AmoAuth) window.AmoAuth.openLogin({ reason: 'Entre para favoritar produtos.' });
+      return;
+    }
+    const token = getAuthToken();
+    if (!token) return;
+
+    const vaiFavoritar = !btn.classList.contains('is-fav');
+    // feedback otimista: muda a aparência na hora, desfaz se a API recusar
+    btn.disabled = true;
+    btn.classList.toggle('is-fav', vaiFavoritar);
+    btn.setAttribute('aria-pressed', String(vaiFavoritar));
+
+    const chamada = vaiFavoritar
+      ? window.AmoAPI.addFavorite(productId, token)
+      : window.AmoAPI.removeFavorite(productId, token);
+
+    chamada
+      .catch((err) => {
+        if (err && err.status === 401 && window.AmoAuth) {
+          window.AmoAuth.logout();
+          window.AmoAuth.openLogin({ reason: 'Sua sessão expirou. Entre novamente.' });
+        }
+        // desfaz o otimismo: a API recusou, o estado real continua o anterior
+        btn.classList.toggle('is-fav', !vaiFavoritar);
+        btn.setAttribute('aria-pressed', String(!vaiFavoritar));
+      })
+      .finally(() => { btn.disabled = false; });
   }
 
     /* ════════════════════════════════════════════
@@ -699,21 +781,123 @@
      Clique (ou seta do teclado) troca o produto em destaque.
      Avança sozinho a cada 7s e pausa com o mouse em cima.
 
-     Os dados saem da base única: cada botão .fav-pick carrega só o
-     data-id, e Amo.renderFavStage() preenche o palco. Montagem dos
-     botões: renderQueridinhos(), em js/produtos.js.
+     ►► Dados vêm direto de GET /api/weekly-picks (via AmoAPI) — a
+     seleção vigente cadastrada pelo admin (tabela weekly_picks no
+     banco). Sem curadoria fixa aqui nem em produtos.js. Se a API não
+     tiver nenhuma seleção cadastrada ainda, a seção inteira é
+     escondida (hidden) em vez de aparecer vazia/quebrada.
      ════════════════════════════════════════════ */
   function initFavorites() {
     const root = $('#favStage');
-    if (!root || !window.Amo) return;
+    if (!root) return;
+    if (!window.AmoAPI) { console.error('[script] api.js não carregou antes de script.js'); root.hidden = true; return; }
 
-    // os botões .fav-pick só existem depois que produtos.js termina o boot
-    // (fetch de /api/lines e /api/needs → desenharTudo); liga o carrossel aí
-    const ready = (typeof Amo.whenReady === 'function') ? Amo.whenReady() : Promise.resolve();
-    ready.catch(() => {}).then(() => wireFavorites(root));
+    window.AmoAPI.listWeeklyPicks()
+      .then((picks) => {
+        const list = Array.isArray(picks) ? picks : [];
+        if (!list.length) return; // sem seleção cadastrada: segue hidden
+        root.hidden = false;
+        montarFavStage(root, list);
+      })
+      .catch((err) => {
+        console.error('[script] Falha ao buscar Queridinhos da semana:', err);
+        // erro de rede/API: segue hidden, não aparece quebrado
+      });
   }
 
-  function wireFavorites(root) {
+  /* estrelas cheias até a nota, vazias no resto */
+  function starsHTML(rating) {
+    const full = Math.round(Math.max(0, Math.min(5, rating || 0)));
+    let out = '';
+    for (let i = 0; i < 5; i++) {
+      out += `<svg class="ico ico-fill${i < full ? '' : ' is-empty'}"><use href="#i-star"/></svg>`;
+    }
+    return out;
+  }
+
+  /* Rótulo de urgência tirado do estoque real (stock_quantity já é o
+     effective_stock, considerando variantes — ver app.py/_product_to_card). */
+  const LOW_STOCK = 5;
+  function urgencyLabel(p) {
+    const s = p.stock_quantity;
+    if (s <= LOW_STOCK) return 'Últimas ' + s + (s === 1 ? ' unidade' : ' unidades');
+    if (p.popularity >= 90) return 'Queridinho das clientes';
+    if (p.popularity >= 80) return 'Muito procurado';
+    return 'Em alta esta semana';
+  }
+
+  /* botão do seletor: carrega o rank, usado para religar ao pick certo no clique */
+  function favPickHTML(pick, i) {
+    const p = pick.product;
+    const on = i === 0;
+    return `
+      <button class="fav-pick${on ? ' is-active' : ''}" type="button" role="tab"
+              id="favTab${i}" data-rank="${esc(pick.rank)}"
+              aria-selected="${on}" aria-current="${on}"
+              aria-controls="favMain" tabindex="${on ? '0' : '-1'}">
+        <span class="fav-pick-thumb"><img src="${esc(p.main_image_url)}" alt="" loading="lazy" draggable="false"></span>
+        <span class="fav-pick-txt"><b>${esc(p.name)}</b><i>${BRL(Number(p.price))}</i></span>
+        <span class="fav-pick-bar"><span></span></span>
+      </button>`;
+  }
+
+  /* preenche o palco com um item vindo de GET /api/weekly-picks (p = ProductCardOut). */
+  function renderFavStage(pick) {
+    if (!pick || !pick.product) return;
+    const p = pick.product;
+    const byId = (id) => document.getElementById(id);
+    const setText = (id, v) => { const el = byId(id); if (el) el.textContent = v; };
+    const setOpt = (id, v) => { const el = byId(id); if (el) { el.textContent = v; el.hidden = !v; } };
+
+    const img = byId('favImg');
+    if (img) { img.src = p.main_image_url; img.alt = p.name; }
+
+    setText('favRank', 'Nº ' + pick.rank);
+    setText('favBrand', p.brand);
+    setText('favName', p.name);
+    setText('favDesc', p.short_description);
+    setText('favNow', BRL(Number(p.price)));
+    setOpt('favOld', onSale(p) ? BRL(Number(p.old_price)) : '');
+    setOpt('favSave', onSale(p) ? '-' + offPct(p) + '%' : '');
+
+    const nota = String(p.rating).replace('.', ',');
+    const stars = byId('favStars');
+    if (stars) {
+      stars.innerHTML = starsHTML(Number(p.rating));
+      stars.setAttribute('aria-label', `Nota ${nota} de 5`);
+    }
+    setText('favNota', nota);
+
+    // ProductCardOut não traz a lista de benefícios (isso é o ProductDetailOut
+    // da página de produto) — a vitrine da home não precisa reabrir um 2º
+    // fetch só pra isso, então a lista de benefícios fica vazia aqui.
+    const perks = byId('favPerks');
+    if (perks) perks.innerHTML = '';
+
+    /* barra de procura: usa a popularidade real da base */
+    const pop = Math.max(0, Math.min(100, p.popularity || 0));
+    setText('favSoldLabel', urgencyLabel(p));
+    setText('favSoldPct', pop + '%');
+    const fill = byId('favSoldFill');
+    if (fill) {
+      fill.dataset.fill = String(pop);
+      fill.style.width = '0%';
+      requestAnimationFrame(() => { fill.style.width = pop + '%'; });
+    }
+
+    const link = byId('favLink');
+    if (link) link.href = prodUrl(p.slug);
+  }
+
+  /* monta o seletor com a seleção vigente e liga o carrossel */
+  function montarFavStage(root, list) {
+    const picksEl = $('#favPicks', root);
+    if (picksEl) picksEl.innerHTML = list.map(favPickHTML).join('');
+    renderFavStage(list[0]);
+    wireFavorites(root, list);
+  }
+
+  function wireFavorites(root, list) {
     const main  = $('#favMain', root);
     const picks = $$('.fav-pick', root);
     if (!main || !picks.length) return;
@@ -739,8 +923,7 @@
     }
 
     function pintar() {
-      const btn = picks[current];
-      Amo.renderFavStage(Amo.find(btn.dataset.id), current + 1);
+      renderFavStage(list[current]);
     }
 
     function marcarAtivo(i, on) {

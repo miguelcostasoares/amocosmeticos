@@ -291,6 +291,11 @@
   function adaptApiProduct(apiProduct) {
     return {
       id: apiProduct.slug,
+      // ►► id NUMÉRICO real do banco (products.id). Usado só para favoritar
+      // (POST/DELETE /api/account/favorites/<dbId>, ver cardHTML/pcard-fav
+      // em script.js) — tudo mais do frontend (URLs, find(), combos)
+      // continua usando `id` (o slug), sem mudança.
+      dbId: apiProduct.id,
       name: apiProduct.name,
       brand: apiProduct.brand,
       cat: apiProduct.category,
@@ -339,6 +344,8 @@
 
     return {
       id: d.slug,
+      // ►► id numérico real do banco — ver nota em adaptApiProduct acima.
+      dbId: d.id,
       name: d.name,
       brand: d.brand,
       cat: d.category,
@@ -472,7 +479,6 @@
   /* ──────────────── helpers ──────────────── */
   const BRL = (n) => 'R$' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
-  const LIKES_KEY = 'amo_likes_v1';           // mesmo do account.js
   const LOW_STOCK = 5;                         // "últimas unidades" a partir daqui
   const WHATSAPP = '5599999999999';            // ►► TROQUE pelo número real (o mesmo do cart.js)
 
@@ -492,11 +498,6 @@
 
   /* produto atende a uma necessidade (ids em NEEDS) */
   const matchesNeed = (p, need) => !need || (Array.isArray(p.needs) && p.needs.includes(need));
-
-  function likedNames() {
-    try { const a = JSON.parse(localStorage.getItem(LIKES_KEY)); return Array.isArray(a) ? a.map((x) => x.name) : []; }
-    catch (e) { return []; }
-  }
 
   /* ──────────────── O CARD (moldura simples) ────────────────
      Mantém as classes .pcard-* porque cart.js e account.js
@@ -520,7 +521,12 @@
     const sale = onSale(p);
     const out = stockOf(p) <= 0;
     const combo = isCombo(p);
-    const fav = (opts.liked || likedNames()).includes(p.name);
+    // ►► favoritos agora vêm da API (ver opts.favoriteIds, calculado uma vez
+    // por renderInto a partir de GET /api/account/favorites). Sem sessão
+    // logada ou sem o id numérico (p.dbId), o card nasce sem marcação —
+    // quem persiste o clique de verdade é script.js (toggleProductFav).
+    const fav = !!(opts.favoriteIds && p.dbId != null && opts.favoriteIds.has(p.dbId));
+    const favIdAttr = p.dbId != null ? ` data-fav-id="${esc(p.dbId)}"` : '';
     /* Selos empilhados no canto. Posição no ranking e desconto podem
        aparecer juntos — antes um escondia o outro e a numeração do
        "mais vendidos" saía furada (Nº 2, Nº 4…). */
@@ -545,7 +551,7 @@
         <div class="pcard-media">
           <img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy" draggable="false">
           ${tag}
-          <button class="pcard-fav${fav ? ' is-fav' : ''}" type="button" aria-label="Favoritar ${esc(p.name)}" aria-pressed="${fav}"><svg class="ico" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
+          <button class="pcard-fav${fav ? ' is-fav' : ''}" type="button"${favIdAttr} aria-label="Favoritar ${esc(p.name)}" aria-pressed="${fav}"><svg class="ico" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
         </div>
         <div class="pcard-body">
           <span class="pcard-brand">${esc(p.brand)}</span>
@@ -713,11 +719,54 @@
     return lista.length;
   }
 
+  /**
+   * Ids numéricos (products.id) favoritados pela pessoa logada, vindos
+   * de GET /api/account/favorites. Cacheado em memória por sessão de
+   * página (invalidado no login/logout) para não refazer o GET a cada
+   * renderInto — várias vitrines da mesma página reaproveitam o resultado.
+   */
+  let favoriteIdsCache = null;   // Set<number> | null (null = ainda não carregado)
+  let favoriteIdsLoading = null; // Promise em andamento, se houver
+
+  function loadFavoriteIds() {
+    if (favoriteIdsCache) return Promise.resolve(favoriteIdsCache);
+    if (favoriteIdsLoading) return favoriteIdsLoading;
+    if (!window.AmoAuth || !window.AmoAuth.isAuthed() || !window.AmoAPI) {
+      favoriteIdsCache = new Set();
+      return Promise.resolve(favoriteIdsCache);
+    }
+    const token = window.AmoAuth.getToken();
+    if (!token) { favoriteIdsCache = new Set(); return Promise.resolve(favoriteIdsCache); }
+
+    favoriteIdsLoading = window.AmoAPI.listFavorites(token)
+      .then((list) => {
+        const ids = (Array.isArray(list) ? list : [])
+          .map((f) => f && f.product && f.product.id)
+          .filter((id) => id != null);
+        favoriteIdsCache = new Set(ids);
+        return favoriteIdsCache;
+      })
+      .catch((err) => {
+        console.error('[Amo] Falha ao buscar favoritos da API:', err);
+        favoriteIdsCache = new Set();
+        return favoriteIdsCache;
+      })
+      .finally(() => { favoriteIdsLoading = null; });
+    return favoriteIdsLoading;
+  }
+
+  // login/logout muda quem está logado: o cache de favoritos some e
+  // recarrega na próxima renderInto, sem vazar favoritos de outra conta
+  if (window.AmoAuth && typeof window.AmoAuth.onChange === 'function') {
+    window.AmoAuth.onChange(() => { favoriteIdsCache = null; });
+  }
+
   function renderInto(el, list, opts) {
     if (!el) return;
-    const liked = likedNames();
-    el.innerHTML = list.map((p, i) => cardHTML(p, Object.assign({ liked }, opts, opts && opts.ranked ? { rank: i + 1 } : {}))).join('');
-    if (window.AmoCart && window.AmoCart.wire) window.AmoCart.wire();
+    loadFavoriteIds().then((favoriteIds) => {
+      el.innerHTML = list.map((p, i) => cardHTML(p, Object.assign({ favoriteIds }, opts, opts && opts.ranked ? { rank: i + 1 } : {}))).join('');
+      if (window.AmoCart && window.AmoCart.wire) window.AmoCart.wire();
+    });
   }
 
   /* listas prontas.
@@ -751,19 +800,10 @@
     });
   }
 
-  /* coração: se nenhum outro script tratou o clique (script.js
-     liga só os cards que já existiam), alterna aqui */
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest('.pcard-fav');
-    if (!btn) return;
-    e.preventDefault();
-    btn.classList.toggle('is-fav');
-  });
-  // mantém aria-pressed em dia, venha o clique de onde vier
-  document.addEventListener('click', (e) => {
-    const btn = e.target.closest('.pcard-fav');
-    if (btn) setTimeout(() => btn.setAttribute('aria-pressed', btn.classList.contains('is-fav')), 0);
-  }, true);
+  /* coração: quem persiste o clique de verdade (POST/DELETE
+     /api/account/favorites/<id>) é script.js (toggleProductFav,
+     delegado em document, cobre qualquer .pcard-fav da página,
+     venha ele daqui ou de qualquer outro lugar). Nada a fazer aqui. */
 
   /* Botão "+" da prateleira de combos: liga e desliga a comparação.
      Ligado, o combo troca o preço com desconto pela notinha dos produtos
@@ -896,114 +936,10 @@
     if (e.key === 'Escape' && lbEl && lbEl.classList.contains('is-open')) fecharLightbox();
   });
 
-  /* ══════════════════════════════════════════════
-     QUERIDINHOS DA SEMANA (landing)
-     Palco e seletor são montados aqui, a partir da base única — o HTML
-     guarda só a estrutura vazia. Assim o preço, a nota, os benefícios e o
-     estoque nunca saem do lugar em relação ao resto do site.
-     ══════════════════════════════════════════════ */
-
-  /* ►► A CURADORIA DA SEMANA: troque os ids abaixo, na ordem de exibição. ◄◄ */
-  const QUERIDINHOS = ['kit-newhair', 'perfume-encanto', 'oleo-noturno', 'shampoo-hidra'];
-
-  const favList = () => QUERIDINHOS.map(find).filter(Boolean);
-
-  /* estrelas cheias até a nota, vazias no resto */
-  function starsHTML(rating) {
-    const full = Math.round(Math.max(0, Math.min(5, rating || 0)));
-    let out = '';
-    for (let i = 0; i < 5; i++) {
-      out += `<svg class="ico ico-fill${i < full ? '' : ' is-empty'}"><use href="#i-star"/></svg>`;
-    }
-    return out;
-  }
-
-  /* Rótulo de urgência tirado do estoque real — nada de porcentagem
-     inventada. Abaixo de LOW_STOCK mostra quantas unidades sobraram. */
-  function urgencyLabel(p) {
-    const s = stockOf(p);
-    if (s <= LOW_STOCK) return 'Últimas ' + s + (s === 1 ? ' unidade' : ' unidades');
-    if (p.pop >= 90) return 'Queridinho das clientes';
-    if (p.pop >= 80) return 'Muito procurado';
-    return 'Em alta esta semana';
-  }
-
-  /* botões do seletor: só o id viaja no HTML, o resto é lido da base */
-  function favPickHTML(p, i) {
-    const on = i === 0;
-    return `
-      <button class="fav-pick${on ? ' is-active' : ''}" type="button" role="tab"
-              id="favTab${i}" data-id="${esc(p.id)}"
-              aria-selected="${on}" aria-current="${on}"
-              aria-controls="favMain" tabindex="${on ? '0' : '-1'}">
-        <span class="fav-pick-thumb"><img src="${esc(p.img)}" alt="" loading="lazy" draggable="false"></span>
-        <span class="fav-pick-txt"><b>${esc(p.name)}</b><i>${BRL(p.price)}</i></span>
-        <span class="fav-pick-bar"><span></span></span>
-      </button>`;
-  }
-
-  /* preenche o palco com um produto. `rank` é a posição na curadoria. */
-  function renderFavStage(p, rank) {
-    if (!p) return;
-    const byId = (id) => document.getElementById(id);
-    const setText = (id, v) => { const el = byId(id); if (el) el.textContent = v; };
-    const setOpt = (id, v) => { const el = byId(id); if (el) { el.textContent = v; el.hidden = !v; } };
-
-    const img = byId('favImg');
-    if (img) { img.src = p.img; img.alt = p.name; }
-
-    setText('favRank', 'Nº ' + rank);
-    setText('favBrand', p.brand);
-    setText('favName', p.name);
-    setText('favDesc', p.about || p.desc);
-    setText('favNow', BRL(p.price));
-    setOpt('favOld', onSale(p) ? BRL(p.old) : '');
-    setOpt('favSave', onSale(p) ? '-' + off(p) + '%' : '');
-
-    const nota = String(p.rating).replace('.', ',');
-    const stars = byId('favStars');
-    if (stars) {
-      stars.innerHTML = starsHTML(p.rating);
-      stars.setAttribute('aria-label', `Nota ${nota} de 5`);
-    }
-    setText('favNota', nota);
-
-    const perks = byId('favPerks');
-    if (perks) {
-      perks.innerHTML = (p.benefits || []).map((b) =>
-        `<li><span class="perk-ico"><svg class="ico"><use href="#i-check"/></svg></span><span>${esc(b)}</span></li>`
-      ).join('');
-    }
-
-    /* barra de procura: usa a popularidade, que é dado real da base */
-    const pop = Math.max(0, Math.min(100, p.pop || 0));
-    setText('favSoldLabel', urgencyLabel(p));
-    setText('favSoldPct', pop + '%');
-    const fill = byId('favSoldFill');
-    if (fill) {
-      fill.dataset.fill = String(pop);
-      fill.style.width = '0%';
-      requestAnimationFrame(() => { fill.style.width = pop + '%'; });
-    }
-
-    const link = byId('favLink');
-    if (link) link.href = url(p);
-  }
-
-  /* monta o seletor e já deixa o palco com o primeiro produto */
-  function renderQueridinhos() {
-    const picks = document.getElementById('favPicks');
-    if (!picks) return;
-    const list = favList();
-    if (!list.length) return;
-    picks.innerHTML = list.map(favPickHTML).join('');
-    renderFavStage(list[0], 1);
-  }
-
   /* ──────────────── API PÚBLICA ──────────────── */
   window.AMO_PRODUCTS = PRODUCTS; // ainda só os estáticos — script.js e produto.js seguem lendo isto sem mudança
   window.Amo = {
-    BRL, esc, find, url, onSale, off, stockOf, LOW_STOCK, WHATSAPP, cardHTML, renderInto, lists, likedNames,
+    BRL, esc, find, url, onSale, off, stockOf, LOW_STOCK, WHATSAPP, cardHTML, renderInto, lists,
     get LINES() { return LINES; }, // getters: LINES/NEEDS são reatribuídas após o fetch (ver loadTaxonomy)
     get NEEDS() { return NEEDS; }, // um objeto espalhado congelaria o array vazio inicial
     lineOfCat,
@@ -1011,7 +947,8 @@
     comboShelfHTML, renderCombos,                     // prateleira de combos
     matchesNeed,                                      // usado por renderVitrines
     renderVitrines,
-    favList, renderFavStage, urgencyLabel, starsHTML, // Queridinhos
+    // ►► Queridinhos da semana saiu daqui: agora é montado em script.js
+    // direto da API (GET /api/weekly-picks), sem curadoria fixa neste arquivo.
     fetchRemoteProducts, // ►► catalogo.js: puxa a lista real do banco (GET /api/products)
     fetchRemoteProduct,  // ►► produto.js: puxa o detalhe real do banco (GET /api/products/<slug>)
     fetchRemoteLines,    // ►► puxa as linhas do banco (GET /api/lines)
@@ -1039,8 +976,9 @@
   // antes do script.js/account.js, para que eles enxerguem os cards.
   function desenharTudo() {
     renderVitrines();
-    renderQueridinhos();
     renderCombos();
+    /* Queridinhos da semana agora é montado por script.js (initFavorites),
+       direto de GET /api/weekly-picks — independente deste boot. */
     /* avisa o vitrines.js que os cards já estão no DOM: ele reavalia quais
        faixas esconder (as realmente vazias) e remede a rolagem. Sem este
        aviso, como o desenho é assíncrono, as faixas eram escondidas antes

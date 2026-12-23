@@ -30,6 +30,12 @@
   let remoteLoaded = false;   // true depois do primeiro carregamento bem-sucedido da API
   let remoteLoading = false;  // evita disparar o GET duas vezes em paralelo
 
+  // ►► Favoritos agora vêm de GET /api/account/favorites (substitui 'amo_likes_v1'
+  // em localStorage). Carregados sob demanda na 1ª vez que a aba é aberta.
+  let favoriteList = [];       // [{ product: {id, slug, name, brand, price, old_price, main_image_url, ...}, favorited_at }]
+  let favoritesLoaded = false;
+  let favoritesLoading = false;
+
   // Resolvido no boot (start): funciona mesmo se o script carregar antes de
   // o #perfilShell existir no DOM (ex.: tag no <head> ou sem defer).
   let shell = null;
@@ -79,7 +85,27 @@
   }
   const getAddresses = () => (Array.isArray(addressList) ? addressList : []);
   const getOrders    = () => (Array.isArray(read(ORDERS_KEY, [])) ? read(ORDERS_KEY, []) : []);
-  const getLikes     = () => (Array.isArray(read('amo_likes_v1', [])) ? read('amo_likes_v1', []) : []);
+  const getFavorites = () => (Array.isArray(favoriteList) ? favoriteList : []);
+
+  /**
+   * Carrega os favoritos da API uma vez por sessão de página (chamado ao
+   * abrir a aba Favoritos). Em erro, mantém a lista vazia e avisa no console
+   * — a tela trata o estado vazio normalmente (empty state), não é bug.
+   */
+  function loadRemoteFavorites() {
+    if (favoritesLoading || favoritesLoaded || !isAuthed()) return Promise.resolve();
+    const token = getToken();
+    if (!token) return Promise.resolve();
+
+    favoritesLoading = true;
+    return withAuth(window.AmoAPI.listFavorites(token))
+      .then((list) => {
+        favoriteList = Array.isArray(list) ? list : [];
+        favoritesLoaded = true;
+      })
+      .catch((err) => { console.error('Falha ao carregar favoritos da API:', err); })
+      .finally(() => { favoritesLoading = false; });
+  }
 
   /**
    * Carrega perfil + endereços da API uma vez por sessão de página.
@@ -408,43 +434,42 @@
 
   /* ════════════ seção: favoritos ════════════ */
   function panelFavoritos() {
-    const likes = getLikes();
+    // dispara o carregamento real (1ª vez que a aba é aberta) sem travar a
+    // renderização atual; quando chegar, re-renderiza só esta seção
+    if (!favoritesLoaded && !favoritesLoading) {
+      loadRemoteFavorites().then(() => { if (isAuthed()) refreshSlide('favoritos'); });
+    }
+
     let inner;
-    if (!likes.length) {
-      inner = empty('Nenhum favorito ainda.', 'Toque no coração dos produtos para salvá-los aqui.');
+    if (!favoritesLoaded && favoritesLoading) {
+      inner = '<div class="perfil-empty"><b>Carregando favoritos…</b></div>';
     } else {
-      inner = '<div class="perfil-fav-grid">' + likes.map(favCard).join('') + '</div>';
+      const favs = getFavorites();
+      if (!favs.length) {
+        inner = empty('Nenhum favorito ainda.', 'Toque no coração dos produtos para salvá-los aqui.');
+      } else {
+        inner = '<div class="perfil-fav-grid">' + favs.map(favCard).join('') + '</div>';
+      }
     }
     return card(ico.heart, 'Produtos favoritos', 'Toque para abrir o produto que você salvou.', inner);
   }
 
-  /** Link direto ao produto (produto.html?id=…); cai no catálogo quando não há id. */
-  function prodHref(p) {
-    if (p && p.id) return '/produto.html?id=' + encodeURIComponent(p.id);
-    // fallback p/ registros antigos (sem id): tenta resolver pelo nome no catálogo
-    if (p && p.name && window.Amo && typeof window.Amo.byName === 'function') {
-      const found = window.Amo.byName(p.name);
-      if (found) return '/produto.html?id=' + encodeURIComponent(found.id);
-    }
-    // último recurso: busca no catálogo
-    return '/catalogo.html?q=' + encodeURIComponent((p && p.name) || '');
+  /** Link direto ao produto (produto.html?id=<slug>), a chave usada por produtos.js. */
+  function favHref(p) {
+    return '/produto.html?id=' + encodeURIComponent(p.slug || p.id || '');
   }
 
-  /** Só há link confiável quando o item tem id ou é resolvível pelo nome. */
-  function temLink(p) {
-    if (p && p.id) return true;
-    return !!(p && p.name && window.Amo && typeof window.Amo.byName === 'function' && window.Amo.byName(p.name));
-  }
-
-  /** Mantido por compatibilidade com a seção de favoritos. */
-  const favHref = prodHref;
-
-  function favCard(p) {
-    return '<a class="perfil-fav" href="' + esc(favHref(p)) + '">' +
-      '<span class="perfil-fav-thumb"><img src="' + esc(p.img || '') + '" alt="' + esc(p.name) + '" loading="lazy" onerror="this.style.visibility=\'hidden\'"></span>' +
-      '<span class="perfil-fav-name">' + esc(p.name) + '</span>' +
-      (p.price ? '<span class="perfil-fav-price">' + esc(p.price) + '</span>' : '') +
-    '</a>';
+  function favCard(fav) {
+    const p = fav.product || {};
+    const price = p.price != null ? brl(p.price) : '';
+    return '<div class="perfil-fav" data-fav-id="' + esc(p.id) + '">' +
+      '<a href="' + esc(favHref(p)) + '">' +
+        '<span class="perfil-fav-thumb"><img src="' + esc(p.main_image_url || '') + '" alt="' + esc(p.name || '') + '" loading="lazy" onerror="this.style.visibility=\'hidden\'"></span>' +
+        '<span class="perfil-fav-name">' + esc(p.name || '') + '</span>' +
+        (price ? '<span class="perfil-fav-price">' + esc(price) + '</span>' : '') +
+      '</a>' +
+      '<button type="button" class="perfil-fav-remove" data-fav-remove="' + esc(p.id) + '" aria-label="Remover dos favoritos">' + ico.close + '</button>' +
+    '</div>';
   }
 
   /* ════════════ seção: configurações ════════════ */
@@ -505,8 +530,29 @@
     if (id === 'enderecos') return wireEnderecos(el);
     if (id === 'seguranca') return wireSeguranca(el);
     if (id === 'pedidos')   return wirePedidos(el);
+    if (id === 'favoritos') return wireFavoritos(el);
     if (id === 'config')    return wireConfig(el);
-    // favoritos: só links, nada a ligar
+  }
+
+  function wireFavoritos(el) {
+    $$('[data-fav-remove]', el).forEach((b) => b.addEventListener('click', () => {
+      const token = getToken();
+      if (!token) return;
+      const productId = b.dataset.favRemove;
+      const card = b.closest('[data-fav-id]');
+      if (card) card.classList.add('is-removing');
+      b.disabled = true;
+
+      withAuth(window.AmoAPI.removeFavorite(productId, token))
+        .then(() => {
+          favoriteList = getFavorites().filter((f) => String((f.product || {}).id) !== String(productId));
+          refreshSlide('favoritos');
+        })
+        .catch(() => {
+          b.disabled = false;
+          if (card) card.classList.remove('is-removing');
+        });
+    }));
   }
 
   function wireDados(el) {
@@ -654,11 +700,25 @@
       if (next.length < 8) { setMsg('msgSenha', 'A nova senha deve ter ao menos 8 caracteres.', 'error'); return; }
       if (next !== conf) { setMsg('msgSenha', 'A confirmação não corresponde à nova senha.', 'error'); return; }
       if (next === cur) { setMsg('msgSenha', 'A nova senha deve ser diferente da atual.', 'error'); return; }
-      // ►► INTEGRAÇÃO FUTURA: enviar a troca ao backend (ex.: POST /api/auth/password)
-      //    com o token de sessão. Sem esse endpoint, não aplicamos troca real
-      //    nem fingimos sucesso — avisamos o estado honestamente.
-      fs.reset();
-      setMsg('msgSenha', 'Senha validada. A alteração será aplicada assim que a autenticação do servidor estiver conectada.', 'ok');
+
+      const token = getToken();
+      if (!token) { setMsg('msgSenha', 'Sua sessão expirou. Entre novamente.', 'error'); return; }
+
+      const btn = $('button[type="submit"]', fs);
+      if (btn) btn.disabled = true;
+      setMsg('msgSenha', 'Alterando senha…', 'info');
+
+      withAuth(window.AmoAPI.changePassword({ current_password: cur, new_password: next }, token))
+        .then(() => {
+          fs.reset();
+          setMsg('msgSenha', 'Senha alterada com sucesso.', 'ok');
+        })
+        .catch((err) => {
+          if (err && err.status === 401) { setMsg('msgSenha', 'Senha atual incorreta.', 'error'); return; }
+          if (err && err.status === 400) { setMsg('msgSenha', 'Confira os dados informados e tente novamente.', 'error'); return; }
+          setMsg('msgSenha', 'Não foi possível alterar a senha agora. Tente novamente.', 'error');
+        })
+        .finally(() => { if (btn) btn.disabled = false; });
     });
   }
 
@@ -1081,7 +1141,10 @@
     if (window.AmoAuth) window.AmoAuth.onChange(() => {
       // logout: limpa o cache remoto pra não vazar dados da sessão anterior
       // num próximo login (ex.: troca de conta na mesma aba)
-      if (!isAuthed()) { accountData = null; addressList = []; remoteLoaded = false; }
+      if (!isAuthed()) {
+        accountData = null; addressList = []; remoteLoaded = false;
+        favoriteList = []; favoritesLoaded = false;
+      }
       render();
     });
     // se o visitante fechar o modal sem entrar, volta para a tela de bloqueio

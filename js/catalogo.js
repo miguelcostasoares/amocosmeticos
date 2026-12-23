@@ -7,9 +7,11 @@
    O estado fica na URL (?linha=&cat=&necessidade=…),
    então qualquer combinação pode ser compartilhada.
 
-   ►► Produtos, linhas e necessidades vêm 100% do backend, via
-   js/produtos.js (Amo.fetchRemoteProducts / Amo.LINES / Amo.NEEDS).
-   Sem dados mockados neste arquivo. ◄◄
+   ►► 100% desvinculado de produtos.js — fala só com window.AmoAPI
+   (js/api.js). Produtos, linhas e necessidades vêm direto do backend
+   (GET /api/products, /api/lines, /api/needs). Sem dados mockados,
+   sem localStorage de favoritos, sem depender de produtos.js rodar:
+   esse arquivo pode ser apagado no futuro sem quebrar nada aqui. ◄◄
    Os cards são os mesmos .pcard da home: cart.js liga
    o "adicionar à sacola" sozinho.
    ══════════════════════════════════════════════ */
@@ -39,7 +41,17 @@
   const norm = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
   const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
 
-  let Amo = null;          // window.Amo (produtos.js)
+  /* ►► Helpers próprios deste arquivo — mesmo padrão adotado em script.js.
+     Nada aqui lê window.Amo/produtos.js. */
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+  const BRL = (n) => 'R$' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+  const prodUrl = (slug) => 'produto.html?id=' + encodeURIComponent(slug);
+  const onSale = (p) => !!(p.old && p.old > p.price);
+  const offPct = (p) => (onSale(p) ? Math.round((1 - p.price / p.old) * 100) : 0);
+  const stockOf = (p) => p.stock;
+  // ►► TROQUE pelo número real (o mesmo WHATSAPP de produtos.js/script.js/cart.js)
+  const WHATSAPP = '5599999999999';
+
   let PRODUCTS = [];       // vem só da API (ver loadProducts)
   let LINES = [];
   let NEEDS = [];
@@ -61,12 +73,83 @@
   /* ══════════════ DADOS ══════════════ */
 
   /**
-   * Busca os produtos direto do backend. ►► Mockados removidos: o
-   * catálogo não lê mais window.AMO_PRODUCTS (produtos.js) — só a API.
+   * Converte um produto da LISTAGEM (GET /api/products) para o shape
+   * que este arquivo usa (id/cat/img/desc/line/dbId). Mesma tradução
+   * que produtos.js fazia (adaptApiProduct) — reimplementada aqui para
+   * não depender dele.
    */
-  async function loadProducts() {
-    const remote = await Amo.fetchRemoteProducts();
-    return remote.map((p) => Object.assign({ needs: [] }, p, { line: p.line || Amo.lineOfCat(p.cat) }));
+  function adaptProduct(apiProduct) {
+    return {
+      id: apiProduct.slug,
+      dbId: apiProduct.id, // id numérico real do banco — usado para favoritar
+      name: apiProduct.name,
+      brand: apiProduct.brand,
+      cat: apiProduct.category,
+      line: apiProduct.line,
+      needs: Array.isArray(apiProduct.needs) ? apiProduct.needs : [],
+      price: Number(apiProduct.price),
+      old: apiProduct.old_price != null ? Number(apiProduct.old_price) : 0,
+      img: apiProduct.main_image_url,
+      desc: apiProduct.short_description,
+      rating: Number(apiProduct.rating),
+      pop: apiProduct.popularity,
+      stock: apiProduct.stock_quantity
+    };
+  }
+
+  /**
+   * Busca TODAS as páginas de produtos direto do backend (GET
+   * /api/products), já adaptadas ao shape local. Sem mockados, sem
+   * window.AMO_PRODUCTS: só a API.
+   */
+  async function fetchAllProducts() {
+    if (!window.AmoAPI) { console.error('[catalogo] api.js não carregou antes de catalogo.js'); return []; }
+    const MAX_PAGE_SIZE = 60; // mesmo teto de Config.MAX_PAGE_SIZE no backend
+    try {
+      let page = 1;
+      let totalPages = 1;
+      const all = [];
+      do {
+        const data = await window.AmoAPI.listProducts({ page, page_size: MAX_PAGE_SIZE });
+        const items = data && Array.isArray(data.items) ? data.items : [];
+        all.push(...items);
+        totalPages = (data && data.pagination && data.pagination.total_pages) || 1;
+        page += 1;
+      } while (page <= totalPages);
+      return all.map(adaptProduct);
+    } catch (err) {
+      console.error('[catalogo] Falha ao buscar produtos da API:', err);
+      return [];
+    }
+  }
+
+  /** Linhas direto do backend (GET /api/lines), adaptadas: { id, name, blurb, subs: [nomes] }. */
+  async function fetchLines() {
+    if (!window.AmoAPI) return [];
+    try {
+      const raw = await window.AmoAPI.listLines();
+      return (Array.isArray(raw) ? raw : []).map((l) => ({
+        id: l.slug,
+        name: l.name,
+        blurb: l.blurb,
+        subs: Array.isArray(l.categories) ? l.categories.map((c) => c.name) : []
+      }));
+    } catch (err) {
+      console.error('[catalogo] Falha ao buscar linhas da API:', err);
+      return [];
+    }
+  }
+
+  /** Necessidades direto do backend (GET /api/needs), adaptadas: { id, name, tone, hint }. */
+  async function fetchNeeds() {
+    if (!window.AmoAPI) return [];
+    try {
+      const raw = await window.AmoAPI.listNeeds();
+      return (Array.isArray(raw) ? raw : []).map((n) => ({ id: n.slug, name: n.name, tone: n.tone, hint: n.hint }));
+    } catch (err) {
+      console.error('[catalogo] Falha ao buscar necessidades da API:', err);
+      return [];
+    }
   }
 
   const lineById = (id) => LINES.find((l) => l.id === id) || null;
@@ -88,7 +171,7 @@
       if (!skip.includes('cat') && state.cat && p.cat !== state.cat) return false;
       if (!skip.includes('need') && state.need && !p.needs.includes(state.need)) return false;
       if (!skip.includes('brand') && state.brands.length && !state.brands.includes(p.brand)) return false;
-      if (state.saleOnly && !Amo.onSale(p)) return false;
+      if (state.saleOnly && !onSale(p)) return false;
       if (p.price > state.priceMax) return false;
       if (q) {
         const needNames = p.needs.map((id) => (needById(id) || {}).name || '').join(' ');
@@ -120,8 +203,8 @@
         <li>
           <button class="line-tile${active ? ' is-active' : ''}${n ? '' : ' is-soon'}" type="button" data-line="${l.id}" aria-pressed="${active}">
             <span class="line-arch" aria-hidden="true"><svg viewBox="0 0 24 24">${LINE_ICONS[l.id] || ''}</svg></span>
-            <span class="line-name">${Amo.esc(l.name)}</span>
-            <span class="line-blurb">${Amo.esc(l.blurb)}</span>
+            <span class="line-name">${esc(l.name)}</span>
+            <span class="line-blurb">${esc(l.blurb)}</span>
             <span class="line-count">${n ? plural(n, 'produto', 'produtos') : 'Em breve'}</span>
           </button>
         </li>`;
@@ -134,7 +217,7 @@
     $('#filterNeeds').innerHTML = list.map((n) => {
       const c = base.filter((p) => p.needs.includes(n.id)).length;
       return `<li><button class="filter-opt${state.need === n.id ? ' is-active' : ''}" type="button" data-need="${n.id}" aria-pressed="${state.need === n.id}"${c || state.need === n.id ? '' : ' disabled'}>
-        <span class="filter-dot filter-dot--${n.tone}" aria-hidden="true"></span>${Amo.esc(n.name)}<span class="filter-n">${c}</span></button></li>`;
+        <span class="filter-dot filter-dot--${n.tone}" aria-hidden="true"></span>${esc(n.name)}<span class="filter-n">${c}</span></button></li>`;
     }).join('');
   }
 
@@ -145,7 +228,7 @@
     $('#filterTree').innerHTML = all + LINES.map((l) => {
       const inLine = base.filter((p) => p.line === l.id);
       const selected = state.line === l.id;
-      const lineBtn = `<button class="filter-opt filter-opt--line${selected && !state.cat ? ' is-active' : ''}${selected ? ' is-current' : ''}" type="button" data-line="${l.id}" aria-pressed="${selected && !state.cat}">${Amo.esc(l.name)}<span class="filter-n">${inLine.length || 'em breve'}</span></button>`;
+      const lineBtn = `<button class="filter-opt filter-opt--line${selected && !state.cat ? ' is-active' : ''}${selected ? ' is-current' : ''}" type="button" data-line="${l.id}" aria-pressed="${selected && !state.cat}">${esc(l.name)}<span class="filter-n">${inLine.length || 'em breve'}</span></button>`;
       if (!l.subs.length) return `<li class="tree-line">${lineBtn}</li>`;
 
       const open = openLines.has(l.id);
@@ -153,13 +236,13 @@
       const subs = l.subs.map((s) => {
         const c = inLine.filter((p) => p.cat === s).length;
         const on = state.cat === s;
-        return `<li><button class="filter-opt filter-opt--sub${on ? ' is-active' : ''}" type="button" data-line="${l.id}" data-cat="${Amo.esc(s)}" aria-pressed="${on}">${Amo.esc(s)}<span class="filter-n">${c || 'em breve'}</span></button></li>`;
+        return `<li><button class="filter-opt filter-opt--sub${on ? ' is-active' : ''}" type="button" data-line="${l.id}" data-cat="${esc(s)}" aria-pressed="${on}">${esc(s)}<span class="filter-n">${c || 'em breve'}</span></button></li>`;
       }).join('');
       return `
         <li class="tree-line${open ? '' : ' is-collapsed'}">
           <div class="tree-row">
             ${lineBtn}
-            <button class="tree-toggle" type="button" data-toggle="${l.id}" aria-expanded="${open}" aria-controls="${subId}" aria-label="${open ? 'Esconder' : 'Mostrar'} categorias de ${Amo.esc(l.name)}">
+            <button class="tree-toggle" type="button" data-toggle="${l.id}" aria-expanded="${open}" aria-controls="${subId}" aria-label="${open ? 'Esconder' : 'Mostrar'} categorias de ${esc(l.name)}">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </button>
           </div>
@@ -187,7 +270,7 @@
     $('#filterBrands').innerHTML = brandsAll().map((b) => {
       const on = state.brands.includes(b);
       const c = base.filter((p) => p.brand === b).length;
-      return `<li><label class="filter-check"><input type="checkbox" value="${Amo.esc(b)}"${on ? ' checked' : ''}><span class="filter-box" aria-hidden="true"></span>${Amo.esc(b)}<span class="filter-n">${c}</span></label></li>`;
+      return `<li><label class="filter-check"><input type="checkbox" value="${esc(b)}"${on ? ' checked' : ''}><span class="filter-box" aria-hidden="true"></span>${esc(b)}<span class="filter-n">${c}</span></label></li>`;
     }).join('');
   }
 
@@ -199,7 +282,7 @@
     const base = filterList(['cat']);
     const chip = (label, cat, n) => {
       const on = state.cat === cat;
-      return `<button class="subcat${on ? ' is-active' : ''}${n ? '' : ' is-soon'}" type="button" data-cat="${Amo.esc(cat)}" aria-pressed="${on}">${Amo.esc(label)}<span>${n || 'em breve'}</span></button>`;
+      return `<button class="subcat${on ? ' is-active' : ''}${n ? '' : ' is-soon'}" type="button" data-cat="${esc(cat)}" aria-pressed="${on}">${esc(label)}<span>${n || 'em breve'}</span></button>`;
     };
     box.innerHTML = chip('Tudo', '', base.length) + line.subs.map((s) => chip(s, s, base.filter((p) => p.cat === s).length)).join('');
     box.hidden = false;
@@ -211,7 +294,7 @@
     if (state.need) chips.push({ key: 'need', label: (needById(state.need) || {}).name });
     state.brands.forEach((b) => chips.push({ key: 'brand', value: b, label: b }));
     if (state.saleOnly) chips.push({ key: 'sale', label: 'Em oferta' });
-    if (state.priceMax < PRICE_MAX) chips.push({ key: 'price', label: 'Até ' + Amo.BRL(state.priceMax) });
+    if (state.priceMax < PRICE_MAX) chips.push({ key: 'price', label: 'Até ' + BRL(state.priceMax) });
     if (state.search.trim()) chips.push({ key: 'search', label: '“' + state.search.trim() + '”' });
     return chips;
   }
@@ -221,8 +304,8 @@
     const chips = activeChips();
     box.hidden = !chips.length;
     box.innerHTML = chips.map((c) => `
-      <li><button class="active-chip" type="button" data-remove="${c.key}"${c.value ? ` data-value="${Amo.esc(c.value)}"` : ''} aria-label="Remover filtro ${Amo.esc(c.label)}">
-        ${Amo.esc(c.label)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></li>`).join('');
+      <li><button class="active-chip" type="button" data-remove="${c.key}"${c.value ? ` data-value="${esc(c.value)}"` : ''} aria-label="Remover filtro ${esc(c.label)}">
+        ${esc(c.label)}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button></li>`).join('');
     const n = $('#catalogFilterN');
     const total = chips.length + (state.line ? 1 : 0);
     n.hidden = !total;
@@ -253,7 +336,7 @@
     if (state.cat) parts.push([state.cat, null]);
     parts.forEach(([label, href], i) => {
       const last = i === parts.length - 1;
-      crumbs.push(last ? `<span aria-current="page">${Amo.esc(label)}</span>` : `<a href="${href}" data-crumb="${i}">${Amo.esc(label)}</a>`);
+      crumbs.push(last ? `<span aria-current="page">${esc(label)}</span>` : `<a href="${href}" data-crumb="${i}">${esc(label)}</a>`);
     });
     $('#catalogCrumbs').innerHTML = crumbs.join(sep);
   }
@@ -266,7 +349,7 @@
 
     const scopeEmpty = !PRODUCTS.some((p) => (!state.line || p.line === state.line) && (!state.cat || p.cat === state.cat));
     const label = state.cat || (lineById(state.line) || {}).name || 'Esta categoria';
-    const wa = `https://wa.me/${Amo.WHATSAPP}?text=${encodeURIComponent('Olá! Quero ser avisada quando chegar: ' + label)}`;
+    const wa = `https://wa.me/${WHATSAPP}?text=${encodeURIComponent('Olá! Quero ser avisada quando chegar: ' + label)}`;
 
     if (scopeEmpty) {
       $('#catalogEmptyTitle').textContent = 'Chegando em breve';
@@ -283,10 +366,130 @@
     }
   }
 
+  /* ══════════════ CARDS (.pcard) ══════════════ */
+
+  /**
+   * Ids numéricos (products.id) favoritados pela pessoa logada — vindos
+   * de GET /api/account/favorites. Cacheado em memória por sessão de
+   * página, invalidado no login/logout, mesmo padrão usado em produtos.js.
+   */
+  let favoriteIdsCache = null;
+  let favoriteIdsLoading = null;
+
+  function loadFavoriteIds() {
+    if (favoriteIdsCache) return Promise.resolve(favoriteIdsCache);
+    if (favoriteIdsLoading) return favoriteIdsLoading;
+    if (!window.AmoAuth || !window.AmoAuth.isAuthed() || !window.AmoAPI) {
+      favoriteIdsCache = new Set();
+      return Promise.resolve(favoriteIdsCache);
+    }
+    const token = window.AmoAuth.getToken();
+    if (!token) { favoriteIdsCache = new Set(); return Promise.resolve(favoriteIdsCache); }
+
+    favoriteIdsLoading = window.AmoAPI.listFavorites(token)
+      .then((list) => {
+        const ids = (Array.isArray(list) ? list : [])
+          .map((f) => f && f.product && f.product.id)
+          .filter((id) => id != null);
+        favoriteIdsCache = new Set(ids);
+        return favoriteIdsCache;
+      })
+      .catch((err) => {
+        console.error('[catalogo] Falha ao buscar favoritos da API:', err);
+        favoriteIdsCache = new Set();
+        return favoriteIdsCache;
+      })
+      .finally(() => { favoriteIdsLoading = null; });
+    return favoriteIdsLoading;
+  }
+
+  if (window.AmoAuth && typeof window.AmoAuth.onChange === 'function') {
+    window.AmoAuth.onChange(() => { favoriteIdsCache = null; });
+  }
+
+  /** Card .pcard — mesmo HTML/classes de produtos.js, para cart.js continuar funcionando sem mudança. */
+  function cardHTML(p, favoriteIds) {
+    const sale = onSale(p);
+    const out = stockOf(p) <= 0;
+    const fav = !!(favoriteIds && p.dbId != null && favoriteIds.has(p.dbId));
+    const favIdAttr = p.dbId != null ? ` data-fav-id="${esc(p.dbId)}"` : '';
+
+    const selos = [];
+    if (out) selos.push('<span class="pcard-tag pcard-tag--out">Esgotado</span>');
+    else if (sale) selos.push(`<span class="pcard-tag pcard-tag--sale">-${offPct(p)}%</span>`);
+    const tag = selos.length ? `<div class="pcard-tags">${selos.join('')}</div>` : '';
+
+    return `
+      <article class="pcard${sale ? ' pcard--sale' : ''}${out ? ' pcard--out' : ''}" data-id="${esc(p.id)}" data-cat="${esc(p.cat)}">
+        <div class="pcard-media">
+          <img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy" draggable="false">
+          ${tag}
+          <button class="pcard-fav${fav ? ' is-fav' : ''}" type="button"${favIdAttr} aria-label="Favoritar ${esc(p.name)}" aria-pressed="${fav}"><svg class="ico" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
+        </div>
+        <div class="pcard-body">
+          <span class="pcard-brand">${esc(p.brand)}</span>
+          <h3 class="pcard-name"><a class="pcard-link" href="${prodUrl(p.id)}">${esc(p.name)}</a></h3>
+          <p class="pcard-desc">${esc(p.desc)}</p>
+          <div class="pcard-foot">
+            <span class="pcard-price"><span class="now">${BRL(p.price)}</span>${sale ? `<span class="old">${BRL(p.old)}</span>` : ''}</span>
+            <button class="pcard-add" type="button" aria-label="Adicionar ${esc(p.name)} à sacola"${out ? ' disabled' : ''}><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  /** Favoritar: igual produtos.js/script.js — delega no document, persiste
+      de verdade via AmoAPI.add/removeFavorite. Ligado uma única vez. */
+  function wireFavDelegation() {
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest('.pcard-fav');
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const productId = btn.dataset.favId;
+      if (!productId) return;
+
+      if (!window.AmoAuth || !window.AmoAuth.isAuthed()) {
+        if (window.AmoAuth) window.AmoAuth.openLogin({ reason: 'Entre para favoritar produtos.' });
+        return;
+      }
+      const token = window.AmoAuth.getToken();
+      if (!token) return;
+
+      const vaiFavoritar = !btn.classList.contains('is-fav');
+      btn.disabled = true;
+      btn.classList.toggle('is-fav', vaiFavoritar);
+      btn.setAttribute('aria-pressed', String(vaiFavoritar));
+
+      const chamada = vaiFavoritar
+        ? window.AmoAPI.addFavorite(productId, token)
+        : window.AmoAPI.removeFavorite(productId, token);
+
+      chamada
+        .catch((err) => {
+          if (err && err.status === 401 && window.AmoAuth) {
+            window.AmoAuth.logout();
+            window.AmoAuth.openLogin({ reason: 'Sua sessão expirou. Entre novamente.' });
+          }
+          btn.classList.toggle('is-fav', !vaiFavoritar);
+          btn.setAttribute('aria-pressed', String(!vaiFavoritar));
+        })
+        .finally(() => { btn.disabled = false; });
+    });
+  }
+  wireFavDelegation();
+
+  function renderGrid(grid, list) {
+    loadFavoriteIds().then((favoriteIds) => {
+      grid.innerHTML = list.map((p) => cardHTML(p, favoriteIds)).join('');
+      if (window.AmoCart && window.AmoCart.wire) window.AmoCart.wire();
+    });
+  }
+
   function render() {
     const list = sortList(filterList());
     const grid = $('#catalogGrid');
-    Amo.renderInto(grid, list.slice(0, shown));
+    renderGrid(grid, list.slice(0, shown));
     grid.hidden = !list.length;
 
     $('#catalogCount').innerHTML = `<b>${list.length}</b> ${list.length === 1 ? 'produto' : 'produtos'}`;
@@ -357,7 +560,7 @@
   function setPrice(v) {
     const range = $('#filterPrice');
     range.value = v;
-    $('#filterPriceMaxLabel').textContent = Amo.BRL(Number(v));
+    $('#filterPriceMaxLabel').textContent = BRL(Number(v));
     const pct = ((v - PRICE_MIN) / (PRICE_MAX - PRICE_MIN || 1)) * 100;
     $('#filterRangeFill').style.width = pct + '%';
   }
@@ -366,17 +569,23 @@
     const range = $('#filterPrice');
     range.min = PRICE_MIN;
     range.max = PRICE_MAX;
-    $('#filterPriceMinLabel').textContent = Amo.BRL(PRICE_MIN);
+    $('#filterPriceMinLabel').textContent = BRL(PRICE_MIN);
     setPrice(state.priceMax);
   }
 
   /* ══════════════ URL ══════════════ */
 
+  /** Acha o id da linha que tem essa subcategoria, a partir das LINES já carregadas da API. */
+  function lineOfCat(cat) {
+    const found = LINES.find((l) => Array.isArray(l.subs) && l.subs.includes(cat));
+    return found ? found.id : '';
+  }
+
   function readURL() {
     const q = new URLSearchParams(location.search);
     let cat = q.get('cat') || '';
     cat = CAT_ALIASES[cat] || cat;
-    const line = q.get('linha') || (cat ? Amo.lineOfCat(cat) : '');
+    const line = q.get('linha') || (cat ? lineOfCat(cat) : '');
     if (lineById(line)) state.line = line;
     if (cat && lineById(state.line) && lineById(state.line).subs.includes(cat)) state.cat = cat;
     if (needById(q.get('necessidade'))) state.need = q.get('necessidade');
@@ -522,19 +731,13 @@
   /* ══════════════ INÍCIO ══════════════ */
 
   async function init() {
-    Amo = window.Amo;
-    if (!Amo) return;
-    // Amo.LINES/Amo.NEEDS são preenchidas por produtos.js (loadTaxonomy),
-    // que busca GET /api/lines e GET /api/needs e só cai no fallback
-    // estático mínimo (LINES_FALLBACK/NEEDS_FALLBACK) se a API falhar de
-    // verdade — então catalogo.js só precisa aguardar esse boot terminar,
-    // sem duplicar a chamada de fetch. whenReady() garante essa ordem
-    // mesmo que catalogo.html não tenha nenhuma vitrine que force
-    // produtos.js a rodar mais cedo.
-    await Amo.whenReady();
-    LINES = Amo.LINES;
-    NEEDS = Amo.NEEDS;
-    PRODUCTS = await loadProducts();
+    if (!window.AmoAPI) { console.error('[catalogo] api.js não carregou antes de catalogo.js'); return; }
+
+    // linhas, necessidades e produtos buscados em paralelo, direto do backend
+    const [lines, needs, products] = await Promise.all([fetchLines(), fetchNeeds(), fetchAllProducts()]);
+    LINES = lines;
+    NEEDS = needs;
+    PRODUCTS = products;
     PRICE_MAX = Math.ceil(Math.max(...PRODUCTS.map((p) => p.price), 0) / 10) * 10 || 200;
     state.priceMax = PRICE_MAX;
 

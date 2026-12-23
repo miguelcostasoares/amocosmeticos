@@ -340,6 +340,46 @@
     return request('/admin/dashboard', { headers });
   }
 
+  /* ──────────────── Queridinhos da semana (espelha weekly_picks_bp/admin_bp) ──────────────── */
+
+  /**
+   * GET /api/weekly-picks
+   * Seleção vigente da curadoria "Queridinhos da semana", já no shape
+   * de card (ProductCardOut) + rank. Pública — sem token.
+   * @returns {Promise<Array<{product:object, rank:number, week_start:string}>>}
+   */
+  function listWeeklyPicks() {
+    return request('/weekly-picks');
+  }
+
+  /**
+   * PUT /api/admin/weekly-picks  (►► JWT admin obrigatório)
+   * Substitui a seleção vigente inteira pela lista de product_id, na
+   * ordem desejada (vira o rank). Usado pelo painel admin de Queridinhos.
+   * @param {number[]} productIds  até 8 ids, sem repetição
+   * @param {string} token
+   */
+  function setWeeklyPicks(productIds, token) {
+    return request('/admin/weekly-picks', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ product_ids: productIds || [] })
+    });
+  }
+
+  /**
+   * DELETE /api/admin/weekly-picks/<productId>  (►► JWT admin obrigatório)
+   * Remove um produto da seleção vigente. Some da home na hora.
+   * @param {number|string} productId
+   * @param {string} token
+   */
+  function removeWeeklyPick(productId, token) {
+    return request('/admin/weekly-picks/' + encodeURIComponent(productId), {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + token }
+    });
+  }
+
   /* ──────────────── autenticação (espelha auth_bp de app.py) ──────────────── */
 
   /**
@@ -461,6 +501,57 @@
     });
   }
 
+  /**
+   * POST /api/account/password  (►► JWT obrigatório)
+   * Troca a senha do usuário logado. O backend confere a senha atual
+   * antes de gravar a nova (401 se não bater).
+   * @param {{current_password:string, new_password:string}} payload
+   * @param {string} token
+   */
+  function changePassword(payload, token) {
+    return request('/account/password', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  /**
+   * GET /api/account/favorites  (►► JWT obrigatório)
+   * @param {string} token
+   * @returns {Promise<Array<{product:object, favorited_at:?string}>>}
+   */
+  function listFavorites(token) {
+    return request('/account/favorites', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+  }
+
+  /**
+   * POST /api/account/favorites/<productId>  (►► JWT obrigatório)
+   * Idempotente: favoritar de novo não duplica nem dá erro.
+   * @param {number|string} productId
+   * @param {string} token
+   */
+  function addFavorite(productId, token) {
+    return request('/account/favorites/' + encodeURIComponent(productId), {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + token }
+    });
+  }
+
+  /**
+   * DELETE /api/account/favorites/<productId>  (►► JWT obrigatório)
+   * @param {number|string} productId
+   * @param {string} token
+   */
+  function removeFavorite(productId, token) {
+    return request('/account/favorites/' + encodeURIComponent(productId), {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + token }
+    });
+  }
+
   /* ──────────────── API pública ──────────────── */
   window.AmoAPI = {
     BASE_URL,          // útil para debug no console
@@ -487,6 +578,13 @@
     updateAddress,
     deleteAddress,
     setDefaultAddress,
+    changePassword,
+    listFavorites,
+    addFavorite,
+    removeFavorite,
+    listWeeklyPicks,
+    setWeeklyPicks,
+    removeWeeklyPick,
     health,
     getAdminDashboard
   };
