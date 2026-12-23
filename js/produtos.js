@@ -482,7 +482,7 @@
   const LOW_STOCK = 5;                         // "últimas unidades" a partir daqui
   const WHATSAPP = '5599999999999';            // ►► TROQUE pelo número real (o mesmo do cart.js)
 
-  const find = (id) => PRODUCTS.find((p) => p.id === id) || null;
+  const find = (id) => CATALOGO.find((p) => p.id === id) || null;
   const url = (p) => 'produto.html?id=' + encodeURIComponent(p.id);
   const onSale = (p) => !!(p.old && p.old > p.price);
   const off = (p) => (onSale(p) ? Math.round((1 - p.price / p.old) * 100) : 0);
@@ -774,10 +774,10 @@
      própria, e repetir o mesmo item em duas faixas seguidas só polui a home. */
   const avulso = (p) => !isCombo(p) && stockOf(p) > 0;
   const lists = {
-    'mais-vendidos': () => PRODUCTS.filter(avulso).sort((a, b) => b.pop - a.pop),
-    'ofertas': () => PRODUCTS.filter((p) => avulso(p) && onSale(p)).sort((a, b) => off(b) - off(a)),
-    'combos': () => PRODUCTS.filter((p) => isCombo(p) && stockOf(p) > 0).sort((a, b) => b.pop - a.pop),
-    'lancamentos': () => PRODUCTS.slice().reverse()
+    'mais-vendidos': () => CATALOGO.filter(avulso).sort((a, b) => b.pop - a.pop),
+    'ofertas': () => CATALOGO.filter((p) => avulso(p) && onSale(p)).sort((a, b) => off(b) - off(a)),
+    'combos': () => CATALOGO.filter((p) => isCombo(p) && stockOf(p) > 0).sort((a, b) => b.pop - a.pop),
+    'lancamentos': () => CATALOGO.slice().reverse()
   };
 
   /* <div class="prod-grid" data-vitrine="mais-vendidos" data-limit="15"></div>
@@ -937,7 +937,7 @@
   });
 
   /* ──────────────── API PÚBLICA ──────────────── */
-  window.AMO_PRODUCTS = PRODUCTS; // ainda só os estáticos — script.js e produto.js seguem lendo isto sem mudança
+  Object.defineProperty(window, 'AMO_PRODUCTS', { get: () => CATALOGO }); // agora é o catálogo real vindo da API (ver loadTaxonomy)
   window.Amo = {
     BRL, esc, find, url, onSale, off, stockOf, LOW_STOCK, WHATSAPP, cardHTML, renderInto, lists,
     get LINES() { return LINES; }, // getters: LINES/NEEDS são reatribuídas após o fetch (ver loadTaxonomy)
@@ -966,10 +966,12 @@
    * nenhuma linha/categoria para navegar.
    */
   async function loadTaxonomy() {
-    const [lines, needs] = await Promise.all([fetchRemoteLines(), fetchRemoteNeeds()]);
+    const [lines, needs, produtos] = await Promise.all([fetchRemoteLines(), fetchRemoteNeeds(), fetchRemoteProducts({})]);
     LINES = lines.length ? lines : LINES_FALLBACK;
     NEEDS = needs.length ? needs : NEEDS_FALLBACK;
+    CATALOGO = produtos; // só produtos reais e ativos (API já filtra); vazio se a API falhar
     if (!lines.length) console.warn('[Amo] /api/lines indisponível ou vazio — usando fallback estático de linhas.');
+    if (!produtos.length) console.warn('[Amo] /api/products indisponível ou vazio — nenhuma vitrine terá produtos.');
   }
 
   // vitrines já presentes no HTML acima deste <script> renderizam na hora,
