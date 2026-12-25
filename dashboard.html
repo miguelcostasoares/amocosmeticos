@@ -13,9 +13,12 @@
         href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/tema-escuro.css">
     <link rel="stylesheet" href="/css/auth.css">
     <link rel="stylesheet" href="/css/auth-dashboard.css">
     <link rel="shortcut icon" href="/favicon/favicon.ico" type="image/x-icon">
+    <!-- Tema aplicado antes da pintura para evitar flash (no-flash). -->
+    <script src="/js/tema.js"></script>
 </head>
 
 <body>
@@ -61,7 +64,7 @@
                 </button>
                 <div class="nav-user-menu" role="menu" aria-label="Opções da conta">
                     <p>Conta</p>
-                    <a href="/index.html" role="menuitem">
+                    <a href="/configuracoes.html" role="menuitem">
                         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
                         Configurações</a>
                     <a href="/index.html" role="menuitem" class="is-logout">
@@ -88,17 +91,23 @@
             <p class="page-updated">Atualizado<br><strong id="updatedAt">—</strong></p>
         </div>
 
-        <!-- Filtro de canais: aplica aos KPIs e ao comparativo (todos / loja física / loja online) -->
-        <div class="channel-filter" id="channelFilter" role="tablist" aria-label="Canal de vendas">
-            <button type="button" data-channel="all" class="is-active" role="tab" aria-selected="true">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v4H3zM5 7v14h14V7M9 11h6"/></svg>
-                Todos os canais</button>
-            <button type="button" data-channel="physical" role="tab" aria-selected="false">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1-5h14l1 5M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M4 9h16"/></svg>
-                Loja física</button>
-            <button type="button" data-channel="online" role="tab" aria-selected="false">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>
-                Loja online</button>
+        <!-- Barra de canais: rótulo + seletor (aplica aos KPIs e ao comparativo) -->
+        <div class="channel-bar">
+            <span class="channel-bar__label">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+                Canal de vendas
+            </span>
+            <div class="channel-filter" id="channelFilter" role="tablist" aria-label="Canal de vendas">
+                <button type="button" data-channel="all" class="is-active" role="tab" aria-selected="true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h18v4H3zM5 7v14h14V7M9 11h6"/></svg>
+                    Todos os canais</button>
+                <button type="button" data-channel="physical" role="tab" aria-selected="false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1-5h14l1 5M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M4 9h16"/></svg>
+                    Loja física</button>
+                <button type="button" data-channel="online" role="tab" aria-selected="false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>
+                    Loja online</button>
+            </div>
             <span class="channel-note" id="channelNote" hidden></span>
         </div>
 
@@ -107,7 +116,7 @@
         <!-- ───── Visão geral: KPIs ───── -->
         <section id="visao" aria-label="Indicadores principais">
             <dl class="kpis">
-                <div class="kpi-card kpi-card--revenue">
+                <div class="kpi-card kpi-card--revenue" data-kpi-key="monthRevenue">
                     <div class="kpi-top">
                         <span class="kpi-icon kpi-icon--revenue" aria-hidden="true">
                             <svg viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><circle cx="12" cy="12" r="3"/></svg>
@@ -118,7 +127,7 @@
                     <div class="kpi-foot" data-kpi="monthRevenueDelta"></div>
                 </div>
 
-                <div class="kpi-card kpi-card--sales">
+                <div class="kpi-card kpi-card--sales" data-kpi-key="salesToday">
                     <div class="kpi-top">
                         <span class="kpi-icon kpi-icon--sales" aria-hidden="true">
                             <svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 7-8M19 8h-4M19 8v4"/></svg>
@@ -129,7 +138,7 @@
                     <div class="kpi-foot" data-kpi="salesTodayDelta"></div>
                 </div>
 
-                <div class="kpi-card kpi-card--ticket">
+                <div class="kpi-card kpi-card--ticket" data-kpi-key="avgTicket">
                     <div class="kpi-top">
                         <span class="kpi-icon kpi-icon--ticket" aria-hidden="true">
                             <svg viewBox="0 0 24 24"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 0 0 6 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2 2 2 0 0 0 0-6z"/><path d="M12 7v10"/></svg>
@@ -140,7 +149,7 @@
                     <div class="kpi-foot" data-kpi="avgTicketDelta"></div>
                 </div>
 
-                <div class="kpi-card kpi-card--pending">
+                <div class="kpi-card kpi-card--pending" data-kpi-key="pendingOrders">
                     <div class="kpi-top">
                         <span class="kpi-icon kpi-icon--pending" aria-hidden="true">
                             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
@@ -151,7 +160,7 @@
                     <div class="kpi-foot" data-kpi="pendingOrdersDelta"></div>
                 </div>
 
-                <div class="kpi-card kpi-card--profit">
+                <div class="kpi-card kpi-card--profit" data-kpi-key="profit">
                     <div class="kpi-top">
                         <span class="kpi-icon kpi-icon--profit" aria-hidden="true">
                             <svg viewBox="0 0 24 24"><path d="M4 18V9m5 9V5m5 13v-6m5 6V8"/></svg>
@@ -162,7 +171,7 @@
                     <div class="kpi-foot" data-kpi="profitDelta"></div>
                 </div>
 
-                <div class="kpi-card kpi-card--alerts">
+                <div class="kpi-card kpi-card--alerts" data-kpi-key="stockAlerts">
                     <div class="kpi-top">
                         <span class="kpi-icon kpi-icon--alerts" aria-hidden="true">
                             <svg viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17h.01"/></svg>

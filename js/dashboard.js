@@ -57,6 +57,23 @@
         }
     }
 
+    /* Preferência do admin: quais indicadores aparecem na visão geral.
+       Lê a mesma configuração salva pela tela de Configurações (localStorage)
+       e oculta os cartões não escolhidos. Se não houver preferência, mostra todos. */
+    function aplicarIndicadoresVisao() {
+        var cards = $$('.kpi-card[data-kpi-key]');
+        if (!cards.length) return;
+        var escolhidos;
+        try {
+            var cfg = JSON.parse(localStorage.getItem('amo_painel_config')) || {};
+            escolhidos = cfg.interface && cfg.interface.indicadores;
+        } catch (e) { escolhidos = null; }
+        if (!Array.isArray(escolhidos)) return; // sem preferência: mantém todos
+        cards.forEach(function (card) {
+            card.hidden = escolhidos.indexOf(card.dataset.kpiKey) === -1;
+        });
+    }
+
     /* Selo de pedidos pendentes na navbar — vale para todas as páginas,
        mesmo as que não têm os cartões de KPI. */
     function syncPendingPill(data) {
@@ -359,6 +376,7 @@
                     '<div class="top-bar"><div class="top-bar__fill" style="width:' + pct + '%"></div></div>' +
                     '<small>' + money.format(p.revenue) + ' em vendas</small>' +
                 '</div>';
+            tornarClicavel(li, () => abrirProduto(p), 'Ver detalhes de ' + p.name);
             list.append(li);
         });
     }
@@ -405,6 +423,7 @@
                 '<div class="cust-body"><span class="cust-name">' + esc(cli.name) + '</span>' +
                 '<small>' + int.format(cli.orders) + ' pedido' + (cli.orders === 1 ? '' : 's') + '</small></div>' +
                 '<strong>' + money.format(cli.spent) + '</strong>';
+            tornarClicavel(li, () => abrirCliente(acharCliente(cli.name) || cli), 'Ver cliente ' + cli.name);
             list.append(li);
         });
     }
@@ -581,6 +600,7 @@
                 '<div class="order-side"><strong>' + money.format(o.total) + '</strong>' +
                 '<span class="status-badge status-badge--' + esc(o.status) + '">' +
                 (STATUS[o.status] || esc(o.status)) + '</span></div>';
+            tornarClicavel(li, () => abrirPedido(o), 'Ver pedido ' + o.code + ' de ' + o.customer);
             list.append(li);
         });
     }
@@ -707,13 +727,257 @@
         });
     }
 
+    /* ═══════════════════════════════════════════════════════════════
+       POP-UPS (produto · cliente · pedido)
+       Um único modal, injetado uma vez, reaproveitado pelas três listas
+       da visão geral. O detalhe do cliente é o MESMO componente usado na
+       página de Clientes (exposto em AmoPainel.clienteDetalheHTML).
+       ═══════════════════════════════════════════════════════════════ */
+
+    const PAG_METODO = { pix: 'Pix', card: 'Cartão', cash: 'Dinheiro', transfer: 'Transferência', boleto: 'Boleto' };
+    const PAG_STATUS = { paid: 'Pago', awaiting: 'Aguardando pagamento', refused: 'Recusado', refunded: 'Estornado' };
+    const SEG_NOME = { novos: 'Novos', recorrentes: 'Recorrentes', vip: 'VIP', inativos: 'Inativos' };
+    const SEG_TAG = { novos: 'info', recorrentes: 'ok', vip: 'low', inativos: 'out' };
+
+    /* Cruza dados: acha o registro completo do cliente e seus pedidos recentes. */
+    function dadosAtuais() { return chartState.data || window.AMO_PAINEL_DADOS || {}; }
+    function acharCliente(nome) {
+        const lista = (dadosAtuais().customers && dadosAtuais().customers.list) || [];
+        return lista.find((c) => c.name === nome) || null;
+    }
+    function pedidosDoCliente(nome) {
+        return (dadosAtuais().recent_orders || []).filter((o) => o.customer === nome);
+    }
+
+    /* Deixa um elemento de lista clicável como um botão (mouse + teclado). */
+    function tornarClicavel(el, aoAtivar, rotulo) {
+        el.classList.add('is-click');
+        el.setAttribute('tabindex', '0');
+        el.setAttribute('role', 'button');
+        if (rotulo) el.setAttribute('aria-label', rotulo);
+        el.addEventListener('click', aoAtivar);
+        el.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); aoAtivar(); }
+        });
+    }
+
+    /* ── Modal: criação única, abrir, fechar, prender foco ── */
+    let modalEl = null;
+    let focoAnterior = null;
+
+    function garantirModal() {
+        if (modalEl) return modalEl;
+        modalEl = document.createElement('div');
+        modalEl.className = 'modal';
+        modalEl.id = 'painelModal';
+        modalEl.hidden = true;
+        modalEl.innerHTML =
+            '<div class="modal__backdrop" data-modal-close></div>' +
+            '<div class="modal__dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitulo" tabindex="-1">' +
+                '<button class="modal__close" type="button" aria-label="Fechar" data-modal-close>' +
+                    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' +
+                '</button>' +
+                '<div class="modal__content" id="modalConteudo"></div>' +
+            '</div>';
+        document.body.appendChild(modalEl);
+        modalEl.addEventListener('click', (e) => { if (e.target.closest('[data-modal-close]')) fecharModal(); });
+        modalEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') { fecharModal(); return; }
+            if (e.key === 'Tab') prenderFoco(e);
+        });
+        return modalEl;
+    }
+    function prenderFoco(e) {
+        const foco = $$('.modal__dialog button, .modal__dialog [href], .modal__dialog [tabindex]:not([tabindex="-1"])', modalEl)
+            .filter((el) => !el.disabled && el.offsetParent !== null);
+        if (!foco.length) return;
+        const primeiro = foco[0], ultimo = foco[foco.length - 1];
+        if (e.shiftKey && document.activeElement === primeiro) { e.preventDefault(); ultimo.focus(); }
+        else if (!e.shiftKey && document.activeElement === ultimo) { e.preventDefault(); primeiro.focus(); }
+    }
+    function abrirModal(html) {
+        const m = garantirModal();
+        $('#modalConteudo').innerHTML = html;
+        focoAnterior = document.activeElement;
+        m.hidden = false;
+        document.body.classList.add('modal-aberto');
+        requestAnimationFrame(() => m.classList.add('is-open'));
+        const dlg = m.querySelector('.modal__dialog');
+        if (dlg) dlg.focus();
+    }
+    function fecharModal() {
+        if (!modalEl || modalEl.hidden) return;
+        modalEl.classList.remove('is-open');
+        document.body.classList.remove('modal-aberto');
+        window.setTimeout(() => { modalEl.hidden = true; }, 180);
+        if (focoAnterior && focoAnterior.focus) focoAnterior.focus();
+    }
+
+    /* ── Conteúdo: produto ── */
+    function produtoDetalheHTML(p) {
+        const temPreco = typeof p.price === 'number';
+        const temEstoque = typeof p.stock === 'number';
+        const estoqueTag = !temEstoque ? '' :
+            (p.stock <= 0 ? '<span class="tag tag--out">Esgotado</span>'
+                : p.stock <= 5 ? '<span class="tag tag--low">Estoque baixo</span>'
+                    : '<span class="tag tag--ok">Em estoque</span>');
+        return '' +
+            '<div class="modal-head">' +
+                '<span class="modal-thumb" data-initial="' + esc(initials(p.name)) + '">' +
+                    (p.image_url ? '<img src="' + esc(p.image_url) + '" alt="' + esc(p.name) + '" loading="lazy" onerror="this.remove()">' : '') +
+                '</span>' +
+                '<div class="modal-head__text">' +
+                    '<span class="modal-eyebrow">Produto</span>' +
+                    '<h2 id="modalTitulo">' + esc(p.name) + '</h2>' +
+                    '<p>' + esc([p.brand, p.category, p.variant].filter(Boolean).join(' · ') || '—') + '</p>' +
+                '</div>' +
+            '</div>' +
+            '<div class="detail-grid">' +
+                '<div class="detail-cell"><span>Vendidos no mês</span><strong>' + int.format(p.sold || 0) + ' un.</strong></div>' +
+                '<div class="detail-cell"><span>Receita no mês</span><strong>' + money.format(p.revenue || 0) + '</strong></div>' +
+                '<div class="detail-cell"><span>Preço</span><strong>' + (temPreco ? money.format(p.price) : '—') + '</strong></div>' +
+                '<div class="detail-cell"><span>Em estoque</span><strong>' + (temEstoque ? int.format(p.stock) + ' un.' : '—') + '</strong></div>' +
+            '</div>' +
+            '<ul class="detail-lines">' +
+                '<li><span>Código (SKU)</span><strong>' + esc(p.sku || '—') + '</strong></li>' +
+                '<li><span>Categoria</span><strong>' + esc(p.category || '—') + '</strong></li>' +
+                '<li><span>Variante</span><strong>' + esc(p.variant || '—') + '</strong></li>' +
+                '<li><span>Situação do estoque</span><strong>' + (estoqueTag || '—') + '</strong></li>' +
+            '</ul>' +
+            (p.description ? '<p class="modal-desc">' + esc(p.description) + '</p>' : '') +
+            '<div class="modal-actions">' +
+                '<a class="btn btn--primary" href="/produtos.html">Gerenciar no catálogo' +
+                    '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>' +
+            '</div>';
+    }
+
+    /* ── Conteúdo: cliente (MESMO componente da página de Clientes) ── */
+    function clienteDetalheHTML(c) {
+        const ticket = c.orders ? c.spent / c.orders : 0;
+        const desde = c.since ? new Date(c.since + 'T00:00').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }) : null;
+        const linha = (rotulo, valor) => '<li><span>' + rotulo + '</span><strong>' + esc(valor || '—') + '</strong></li>';
+        const compras = pedidosDoCliente(c.name);
+
+        return '' +
+            '<div class="detail-head">' +
+                '<span class="avatar avatar--brand">' + esc(initials(c.name)) + '</span>' +
+                '<span class="detail-title" id="modalTitulo">' + esc(c.name) +
+                    '<small>' + esc(SEG_NOME[c.segment] || c.segment || 'Cliente') + (desde ? ' · cliente desde ' + desde : '') + '</small></span>' +
+            '</div>' +
+            '<div class="detail-grid">' +
+                '<div class="detail-cell"><span>Total gasto</span><strong>' + money.format(c.spent || 0) + '</strong></div>' +
+                '<div class="detail-cell"><span>Compras</span><strong>' + int.format(c.orders || 0) + '</strong></div>' +
+                '<div class="detail-cell"><span>Ticket médio</span><strong>' + money.format(ticket) + '</strong></div>' +
+                '<div class="detail-cell"><span>Última compra</span><strong>' + (c.last_order ? timeAgo(c.last_order) : '—') + '</strong></div>' +
+            '</div>' +
+            '<ul class="detail-lines">' +
+                linha('Telefone', c.phone) +
+                linha('E-mail', c.email) +
+                linha('Cidade', c.city ? c.city + (c.state ? '/' + c.state : '') : null) +
+                linha('Origem do cadastro', c.origin) +
+                linha('Categorias que mais compra', (c.categories || []).join(', ')) +
+            '</ul>' +
+            (compras.length
+                ? '<p class="modal-sub">Últimas compras</p><ul class="modal-orders">' +
+                    compras.map((o) =>
+                        '<li><div><span class="mo-code">' + esc(o.code) + '</span>' +
+                        '<small>' + timeAgo(o.created_at) + ' · ' + int.format(o.items || (o.lines ? o.lines.length : 0)) + ' item(ns)</small></div>' +
+                        '<div class="mo-side"><strong>' + money.format(o.total) + '</strong>' +
+                        '<span class="status-badge status-badge--' + esc(o.status) + '">' + (STATUS[o.status] || esc(o.status)) + '</span></div></li>'
+                    ).join('') + '</ul>'
+                : '') +
+            (c.phone ? '<p class="needs-data" style="margin-top:14px">' +
+                '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 4.5 16.8L21 21l-1.2-4.5A9 9 0 0 0 12 3z"/></svg>' +
+                '<span>Atendimento pelo WhatsApp a partir do telefone cadastrado — ' +
+                '<strong>integração oficial ainda não conectada</strong>.</span></p>' : '');
+    }
+
+    /* ── Conteúdo: pedido ── */
+    function pedidoDetalheHTML(o) {
+        const cli = acharCliente(o.customer);
+        const linhas = o.lines || [];
+        const temResumo = typeof o.subtotal === 'number';
+        const metodo = PAG_METODO[o.payment_method] || o.payment_method || '—';
+        const pagStatus = PAG_STATUS[o.payment_status] || o.payment_status;
+        const quando = o.created_at
+            ? new Date(o.created_at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+            : '—';
+
+        const itensHTML = linhas.length
+            ? '<p class="modal-sub">Itens do pedido</p><ul class="modal-items">' +
+                linhas.map((l) =>
+                    '<li><div class="mi-main"><span class="mi-name">' + esc(l.name) + '</span>' +
+                    (l.variant ? '<small>' + esc(l.variant) + '</small>' : '') + '</div>' +
+                    '<span class="mi-qty">' + int.format(l.qty || 1) + ' × ' + money.format(l.unit_price || 0) + '</span>' +
+                    '<strong class="mi-sub">' + money.format((l.qty || 1) * (l.unit_price || 0)) + '</strong></li>'
+                ).join('') + '</ul>'
+            : '';
+
+        const resumoHTML = temResumo
+            ? '<ul class="modal-totais">' +
+                '<li><span>Subtotal</span><strong>' + money.format(o.subtotal) + '</strong></li>' +
+                (o.coupon ? '<li><span>Cupom</span><strong class="is-coupon">' + esc(o.coupon) + '</strong></li>' : '') +
+                (o.discount ? '<li><span>Desconto</span><strong class="is-neg">− ' + money.format(o.discount) + '</strong></li>' : '') +
+                '<li><span>Frete</span><strong>' + (o.shipping ? money.format(o.shipping) : 'Grátis') + '</strong></li>' +
+                '<li class="is-total"><span>Total</span><strong>' + money.format(o.total) + '</strong></li>' +
+            '</ul>'
+            : '<ul class="modal-totais"><li class="is-total"><span>Total</span><strong>' + money.format(o.total) + '</strong></li></ul>';
+
+        const clienteBtn = cli
+            ? '<button type="button" class="btn" data-abrir-cliente="' + esc(cli.name) + '">Ver cliente' +
+                '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>'
+            : '';
+
+        return '' +
+            '<div class="modal-head modal-head--order">' +
+                '<div class="modal-head__text">' +
+                    '<span class="modal-eyebrow">Pedido ' + esc(o.code) + '</span>' +
+                    '<h2 id="modalTitulo">' + esc(o.customer) + '</h2>' +
+                    '<p>' + quando + ' · ' + esc(CANAIS[o.channel] || o.channel || '—') + '</p>' +
+                '</div>' +
+                '<span class="status-badge status-badge--' + esc(o.status) + '">' + (STATUS[o.status] || esc(o.status)) + '</span>' +
+            '</div>' +
+            '<div class="detail-grid detail-grid--3">' +
+                '<div class="detail-cell"><span>Itens</span><strong>' + int.format(o.items || linhas.length || 0) + '</strong></div>' +
+                '<div class="detail-cell"><span>Pagamento</span><strong>' + esc(metodo) + '</strong></div>' +
+                '<div class="detail-cell"><span>Situação</span><strong>' + esc(pagStatus || '—') + '</strong></div>' +
+            '</div>' +
+            itensHTML +
+            resumoHTML +
+            (cli
+                ? '<p class="modal-sub">Cliente</p><ul class="detail-lines">' +
+                    '<li><span>Telefone</span><strong>' + esc(cli.phone || '—') + '</strong></li>' +
+                    '<li><span>E-mail</span><strong>' + esc(cli.email || '—') + '</strong></li>' +
+                    '<li><span>Cidade</span><strong>' + esc(cli.city ? cli.city + (cli.state ? '/' + cli.state : '') : '—') + '</strong></li>' +
+                '</ul>'
+                : '') +
+            (clienteBtn ? '<div class="modal-actions">' + clienteBtn + '</div>' : '');
+    }
+
+    /* ── Aberturas ── */
+    function abrirProduto(p) { if (p) abrirModal(produtoDetalheHTML(p)); }
+    function abrirCliente(c) { if (c) abrirModal(clienteDetalheHTML(c)); }
+    function abrirPedido(o) {
+        if (!o) return;
+        abrirModal(pedidoDetalheHTML(o));
+        // "Ver cliente" dentro do pedido abre o pop-up do cliente.
+        const btn = modalEl && modalEl.querySelector('[data-abrir-cliente]');
+        if (btn) btn.addEventListener('click', () => {
+            const c = acharCliente(btn.getAttribute('data-abrir-cliente'));
+            if (c) abrirCliente(c);
+        });
+    }
+
     /* ────────── API compartilhada com os módulos por página ──────────
        Os arquivos painel-*.js reaproveitam estes formatadores e escutam o
        evento 'painel:dados' em vez de refazer fetch ou duplicar código. */
     window.AmoPainel = {
         money, int, esc, timeAgo, deltaChip,
         STATUS, CANAIS, COR,
-        formatoMoedaCurta: moneyShort
+        formatoMoedaCurta: moneyShort,
+        // Pop-ups compartilhados
+        abrirProduto, abrirCliente, abrirPedido,
+        clienteDetalheHTML, acharCliente
     };
 
     /* Avisa os módulos de página que os dados chegaram. */
@@ -740,6 +1004,7 @@
                     .toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
             }
             renderKpis(data);
+            aplicarIndicadoresVisao();
             renderChannels(data);
             renderCategories(data);
             renderTopProducts(data.top_products);

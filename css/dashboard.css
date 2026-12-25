@@ -1123,3 +1123,204 @@ section[id], .panel[id] { scroll-margin-top: var(--nav-space); }
 @media (max-width: 1024px) {
     .order-tiles--4, .order-tiles--3 { grid-template-columns: repeat(2, 1fr); }
 }
+/* ══════════════════════════════════════════════════════════════
+   VISÃO GERAL — espaçamento do cabeçalho + barra de canais
+   (melhor respiro entre o título "Visão geral" e os cartões; o
+   seletor de canal agora tem rótulo e posição próprias)
+   ══════════════════════════════════════════════════════════════ */
+.page-head { margin-bottom: 20px; }
+
+.channel-bar {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin: 4px 0 34px;
+}
+.channel-bar__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: .74rem;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted-soft);
+}
+.channel-bar__label svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; }
+/* A nota do canal ganha espaço próprio, fora da pílula */
+.channel-bar .channel-note { margin-left: 2px; }
+
+/* Primeira seção (KPIs) um pouco mais afastada da barra de canais */
+#visao { margin-top: 2px; }
+
+/* ══════════════════════════════════════════════════════════════
+   LISTAS CLICÁVEIS (mais vendidos · clientes · pedidos)
+   ══════════════════════════════════════════════════════════════ */
+.list--top .top-item.is-click,
+.list--cust li.is-click,
+.list--orders li.is-click {
+    cursor: pointer;
+    border-radius: var(--r-md);
+    margin: 0 -10px;
+    padding-left: 10px;
+    padding-right: 10px;
+    transition: background var(--ease);
+}
+.list--top .top-item.is-click:hover,
+.list--cust li.is-click:hover,
+.list--orders li.is-click:hover { background: var(--lilas-whisper); }
+.list--top .top-item.is-click:focus-visible,
+.list--cust li.is-click:focus-visible,
+.list--orders li.is-click:focus-visible { outline: 2px solid var(--lilas-deep); outline-offset: -2px; }
+
+/* ══════════════════════════════════════════════════════════════
+   MODAL (pop-ups de produto / cliente / pedido)
+   Usa as variáveis do :root → adapta sozinho ao tema escuro.
+   ══════════════════════════════════════════════════════════════ */
+body.modal-aberto { overflow: hidden; }
+
+.modal {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+}
+@media (min-width: 640px) { .modal { align-items: center; } }
+
+.modal__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(26, 18, 28, .55);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+    opacity: 0;
+    transition: opacity .2s ease;
+}
+.modal.is-open .modal__backdrop { opacity: 1; }
+
+.modal__dialog {
+    position: relative;
+    width: 100%;
+    max-width: 520px;
+    max-height: 92vh;
+    overflow-y: auto;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-xl) var(--r-xl) 0 0;
+    box-shadow: var(--shadow-lg);
+    padding: 26px 26px 24px;
+    transform: translateY(14px);
+    opacity: 0;
+    transition: transform .2s cubic-bezier(.4, 0, .2, 1), opacity .2s ease;
+}
+@media (min-width: 640px) {
+    .modal__dialog { border-radius: var(--r-xl); transform: translateY(8px) scale(.98); }
+}
+.modal.is-open .modal__dialog { transform: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+    .modal__backdrop, .modal__dialog { transition: none; }
+    .modal__dialog { transform: none; }
+}
+
+.modal__close {
+    position: absolute;
+    top: 14px; right: 14px;
+    width: 36px; height: 36px;
+    display: grid; place-items: center;
+    border: 1px solid var(--border);
+    background: var(--white);
+    border-radius: var(--r-full);
+    color: var(--muted);
+    cursor: pointer;
+    transition: border-color var(--ease), color var(--ease), background var(--ease);
+}
+.modal__close:hover { border-color: var(--lilas-light); color: var(--lilas-deep); }
+.modal__close svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* Cabeçalho do modal */
+.modal-head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 18px; padding-right: 34px; }
+.modal-head__text { min-width: 0; }
+.modal-eyebrow {
+    display: inline-block; font-size: .7rem; font-weight: 700; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--lilas-deep); margin-bottom: 3px;
+}
+.modal-head h2 { font-family: var(--serif); font-weight: 600; font-size: 1.5rem; color: var(--plum); line-height: 1.15; }
+.modal-head__text p { font-size: .84rem; color: var(--muted); margin-top: 3px; }
+.modal-head--order { align-items: center; justify-content: space-between; }
+
+.modal-thumb {
+    position: relative;
+    width: 60px; height: 60px; flex: none;
+    border-radius: var(--r-md);
+    background: var(--lilas-ghost);
+    overflow: hidden;
+    display: grid; place-items: center;
+}
+.modal-thumb::before {
+    content: attr(data-initial);
+    font-family: var(--serif); font-weight: 600; font-size: 1.1rem; color: var(--lilas-deep);
+}
+.modal-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* Reaproveita .detail-grid; variante de 3 colunas para pedidos */
+.detail-grid--3 { grid-template-columns: repeat(3, 1fr); }
+
+.modal-sub {
+    font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--muted-soft); margin: 20px 0 10px; padding-top: 16px;
+    border-top: 1px dashed var(--border);
+}
+.modal-desc { margin-top: 14px; font-size: .9rem; line-height: 1.55; color: var(--muted); }
+
+/* Itens do pedido */
+.modal-items { list-style: none; display: flex; flex-direction: column; }
+.modal-items li {
+    display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--border-soft);
+}
+.modal-items li:last-child { border-bottom: none; }
+.mi-main { min-width: 0; }
+.mi-name { display: block; font-size: .9rem; font-weight: 600; color: var(--plum); }
+.mi-main small { font-size: .76rem; color: var(--muted); }
+.mi-qty { font-size: .82rem; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mi-sub { font-size: .88rem; font-weight: 700; color: var(--plum); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Totais do pedido */
+.modal-totais { list-style: none; display: flex; flex-direction: column; gap: 2px; margin-top: 14px; }
+.modal-totais li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; font-size: .9rem; }
+.modal-totais span { color: var(--muted); }
+.modal-totais strong { font-weight: 600; color: var(--plum); font-variant-numeric: tabular-nums; }
+.modal-totais .is-neg { color: var(--danger); }
+.modal-totais .is-coupon {
+    font-size: .74rem; font-weight: 700; letter-spacing: .04em;
+    background: var(--lilas-ghost); color: var(--lilas-deep);
+    padding: 3px 9px; border-radius: var(--r-full);
+}
+.modal-totais .is-total {
+    margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--border);
+}
+.modal-totais .is-total span { color: var(--plum); font-weight: 600; }
+.modal-totais .is-total strong { font-size: 1.2rem; font-weight: 700; }
+
+/* Lista de últimas compras (no pop-up do cliente) */
+.modal-orders { list-style: none; display: flex; flex-direction: column; }
+.modal-orders li {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--border-soft);
+}
+.modal-orders li:last-child { border-bottom: none; }
+.mo-code { display: block; font-size: .88rem; font-weight: 600; color: var(--plum); }
+.modal-orders small { font-size: .76rem; color: var(--muted); }
+.mo-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.mo-side strong { font-size: .86rem; font-weight: 700; color: var(--plum); }
+
+.modal-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 20px; }
+.modal-actions .btn { text-decoration: none; }
+
+@media (max-width: 480px) {
+    .detail-grid--3 { grid-template-columns: repeat(2, 1fr); }
+    .modal__dialog { padding: 22px 18px 20px; }
+}

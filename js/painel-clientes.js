@@ -158,10 +158,17 @@
         }
     }
 
-    /* ── Perfil individual ── */
+    /* ── Perfil individual ──
+       Usa o MESMO componente do pop-up da visão geral (AmoPainel.clienteDetalheHTML),
+       garantindo que a tela do cliente seja idêntica nas duas páginas. Se o módulo
+       compartilhado não estiver disponível, cai no layout local (nunca quebra). */
     function renderPerfil(c, P) {
         const caixa = $('#perfilCliente');
         if (!caixa) return;
+        if (window.AmoPainel && typeof window.AmoPainel.clienteDetalheHTML === 'function') {
+            caixa.innerHTML = window.AmoPainel.clienteDetalheHTML(c);
+            return;
+        }
         const iniciais = c.name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
         const ticket = c.orders ? c.spent / c.orders : 0;
         const desde = c.since ? new Date(c.since + 'T00:00').toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' }) : null;

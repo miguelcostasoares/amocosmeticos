@@ -1,0 +1,420 @@
+/* ══════════════════════════════════════════════════════════════
+   AMO COSMÉTICOS — PAINEL · CONFIGURAÇÕES
+   ----------------------------------------------------------------
+   Estende dashboard.css. Reaproveita .panel, .btn, .section-head e as
+   variáveis do :root — nada de cor literal aqui. Adiciona só o que a
+   tela de configurações precisa: trilho de abas, interruptores,
+   controle segmentado, campos de etiquetas e a matriz de notificações.
+   Funciona nos dois temas porque tudo referencia variáveis.
+   ══════════════════════════════════════════════════════════════ */
+
+/* ── Cabeçalho da página: status de salvamento ── */
+.save-state {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 14px;
+    border-radius: var(--r-full);
+    background: var(--ok-soft);
+    color: var(--ok);
+    font-size: .8rem;
+    font-weight: 600;
+    transition: opacity var(--ease);
+}
+.save-state::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.save-state[data-state="saving"] { background: var(--warn-soft); color: var(--warn); }
+.save-state[data-state="idle"]   { background: var(--bg-deep); color: var(--muted); }
+
+/* ══════════════════════════════════════════════
+   SHELL: trilho de abas + conteúdo
+   ══════════════════════════════════════════════ */
+.config-shell {
+    display: grid;
+    grid-template-columns: 236px 1fr;
+    gap: 26px;
+    align-items: start;
+}
+
+/* Trilho lateral de abas (vira tabs no desktop) */
+.config-rail {
+    position: sticky;
+    top: var(--nav-space);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 10px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-xl);
+    box-shadow: var(--shadow-sm);
+}
+.config-rail button {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    width: 100%;
+    text-align: left;
+    border: none;
+    background: transparent;
+    color: var(--plum-soft);
+    font-family: inherit;
+    font-size: .92rem;
+    font-weight: 500;
+    padding: 11px 13px;
+    border-radius: var(--r-md);
+    cursor: pointer;
+    transition: background var(--ease), color var(--ease);
+}
+.config-rail button svg {
+    width: 18px; height: 18px;
+    fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round;
+    opacity: .7;
+    flex: none;
+}
+.config-rail button:hover { background: var(--lilas-ghost); color: var(--lilas-deep); }
+.config-rail button.is-active {
+    background: var(--lilas-ghost);
+    color: var(--lilas-deep);
+    font-weight: 600;
+}
+.config-rail button.is-active svg { opacity: 1; }
+
+/* Conteúdo: uma aba visível por vez */
+.config-content { min-width: 0; }
+.config-tab { display: none; }
+.config-tab.is-active { display: block; }
+
+/* Espaço entre painéis dentro de uma aba */
+.config-content .panel + .panel { margin-top: 18px; }
+.panel-note {
+    display: block;
+    margin-top: 2px;
+    font-size: .82rem;
+    color: var(--muted);
+}
+
+/* ══════════════════════════════════════════════
+   LINHAS DE CONFIGURAÇÃO
+   ══════════════════════════════════════════════ */
+.cfg-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px;
+    padding: 15px 0;
+    border-bottom: 1px solid var(--border-soft);
+}
+.cfg-row:first-of-type { padding-top: 2px; }
+.cfg-row:last-child { border-bottom: none; padding-bottom: 2px; }
+
+.cfg-label { min-width: 0; }
+.cfg-label strong {
+    display: block;
+    font-size: .95rem;
+    font-weight: 600;
+    color: var(--plum);
+}
+.cfg-label small {
+    display: block;
+    margin-top: 2px;
+    font-size: .8rem;
+    color: var(--muted);
+    line-height: 1.4;
+}
+.cfg-control { flex: none; display: flex; align-items: center; gap: 10px; }
+
+/* Variante empilhada para controles largos (etiquetas, matrizes) */
+.cfg-block { padding: 16px 0; border-bottom: 1px solid var(--border-soft); }
+.cfg-block:last-child { border-bottom: none; }
+.cfg-block > .cfg-label { margin-bottom: 12px; }
+
+/* ── Campos de formulário (select / número / texto) ── */
+.cfg-input,
+.cfg-select {
+    font-family: inherit;
+    font-size: .9rem;
+    color: var(--plum);
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    padding: 9px 12px;
+    transition: border-color var(--ease), box-shadow var(--ease);
+}
+.cfg-input:focus,
+.cfg-select:focus { outline: none; border-color: var(--lilas-light); box-shadow: 0 0 0 3px var(--lilas-ghost); }
+.cfg-input:hover,
+.cfg-select:hover { border-color: var(--lilas-light); }
+.cfg-select {
+    cursor: pointer;
+    min-width: 180px;
+    appearance: none; -webkit-appearance: none;
+    padding-right: 34px;
+    background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b6a80' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center / 15px;
+}
+html[data-theme="dark"] .cfg-select {
+    background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b3a2b7' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 11px center / 15px;
+}
+.cfg-input--num { width: 120px; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Sufixo/prefixo (ex.: % ou R$) acoplado a um número */
+.cfg-affix {
+    display: inline-flex;
+    align-items: center;
+    gap: 0;
+    border: 1px solid var(--border);
+    border-radius: var(--r-sm);
+    background: var(--white);
+    overflow: hidden;
+    transition: border-color var(--ease), box-shadow var(--ease);
+}
+.cfg-affix:focus-within { border-color: var(--lilas-light); box-shadow: 0 0 0 3px var(--lilas-ghost); }
+.cfg-affix input {
+    border: none; background: transparent; font-family: inherit;
+    font-size: .9rem; color: var(--plum); padding: 9px 10px;
+    width: 86px; text-align: right; font-variant-numeric: tabular-nums;
+}
+.cfg-affix input:focus { outline: none; }
+.cfg-affix .affix {
+    padding: 0 11px; align-self: stretch; display: inline-flex; align-items: center;
+    background: var(--bg-deep); color: var(--muted);
+    font-size: .82rem; font-weight: 600;
+}
+.cfg-affix .affix--pre { border-right: 1px solid var(--border); }
+.cfg-affix .affix--suf { border-left: 1px solid var(--border); }
+
+/* ══════════════════════════════════════════════
+   INTERRUPTOR (toggle)
+   ══════════════════════════════════════════════ */
+.sw { position: relative; display: inline-flex; flex: none; cursor: pointer; }
+.sw input {
+    position: absolute; opacity: 0;
+    width: 100%; height: 100%; margin: 0; cursor: pointer;
+}
+.sw-track {
+    width: 44px; height: 25px;
+    border-radius: var(--r-full);
+    background: var(--border);
+    position: relative;
+    transition: background .18s ease;
+}
+.sw-knob {
+    position: absolute; top: 3px; left: 3px;
+    width: 19px; height: 19px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
+    transition: transform .18s ease;
+}
+.sw input:checked + .sw-track { background: var(--lilas-deep); }
+.sw input:checked + .sw-track .sw-knob { transform: translateX(19px); }
+.sw input:focus-visible + .sw-track { outline: 2px solid var(--lilas-deep); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+    .sw-track, .sw-knob { transition: none; }
+}
+
+/* ══════════════════════════════════════════════
+   CONTROLE SEGMENTADO (claro/escuro/sistema, etc.)
+   ══════════════════════════════════════════════ */
+.seg {
+    display: inline-flex;
+    background: var(--bg-deep);
+    border-radius: 11px;
+    padding: 3px;
+    gap: 2px;
+}
+.seg input { position: absolute; opacity: 0; width: 0; height: 0; }
+.seg label {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 15px; border-radius: 8px; cursor: pointer;
+    color: var(--muted); font-size: .82rem; font-weight: 600;
+    transition: background var(--ease), color var(--ease); white-space: nowrap;
+}
+.seg label svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.seg label:hover { color: var(--plum); }
+.seg input:checked + label { background: var(--white); color: var(--lilas-deep); box-shadow: var(--shadow-xs); }
+.seg input:focus-visible + label { outline: 2px solid var(--lilas-deep); outline-offset: 2px; }
+
+/* ══════════════════════════════════════════════
+   CAMPO DE ETIQUETAS (listas: formas de pagamento, categorias…)
+   ══════════════════════════════════════════════ */
+.tagfield {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 9px 10px;
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    transition: border-color var(--ease), box-shadow var(--ease);
+}
+.tagfield:focus-within { border-color: var(--lilas-light); box-shadow: 0 0 0 3px var(--lilas-ghost); }
+.tag {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 5px 7px 5px 12px;
+    border-radius: var(--r-full);
+    background: var(--lilas-ghost);
+    color: var(--lilas-deep);
+    font-size: .82rem; font-weight: 600;
+    white-space: nowrap;
+}
+.tag button {
+    display: inline-grid; place-items: center;
+    width: 17px; height: 17px; border: none; cursor: pointer;
+    border-radius: 50%; background: transparent; color: inherit;
+    transition: background var(--ease);
+}
+.tag button:hover { background: rgba(0, 0, 0, .12); }
+.tag button svg { width: 11px; height: 11px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+.tagfield input {
+    flex: 1; min-width: 140px;
+    border: none; background: transparent;
+    font-family: inherit; font-size: .88rem; color: var(--plum);
+    padding: 5px 4px;
+}
+.tagfield input:focus { outline: none; }
+.tagfield input::placeholder { color: var(--muted-soft); }
+
+/* ══════════════════════════════════════════════
+   LINHAS DINÂMICAS (taxas por método, contas/caixas)
+   ══════════════════════════════════════════════ */
+.rows { display: flex; flex-direction: column; gap: 10px; }
+.rows-item {
+    display: flex; align-items: center; gap: 10px;
+}
+.rows-item .cfg-input,
+.rows-item .cfg-select,
+.rows-item .cfg-affix { }
+.rows-item .grow { flex: 1; min-width: 0; }
+.row-del {
+    display: inline-grid; place-items: center;
+    width: 38px; height: 38px; flex: none;
+    border: 1px solid var(--border); background: var(--white);
+    border-radius: var(--r-sm); cursor: pointer; color: var(--muted);
+    transition: border-color var(--ease), color var(--ease), background var(--ease);
+}
+.row-del:hover { border-color: var(--danger-dot); color: var(--danger); background: var(--danger-soft); }
+.row-del svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.row-add {
+    align-self: flex-start;
+    display: inline-flex; align-items: center; gap: 7px;
+    margin-top: 2px; padding: 8px 14px;
+    border: 1px dashed var(--border); background: transparent;
+    border-radius: var(--r-sm); cursor: pointer;
+    font-family: inherit; font-size: .84rem; font-weight: 600; color: var(--lilas-deep);
+    transition: border-color var(--ease), background var(--ease);
+}
+.row-add:hover { border-color: var(--lilas-light); background: var(--lilas-ghost); }
+.row-add svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* ══════════════════════════════════════════════
+   GRADE DE INDICADORES (quais KPIs aparecem na visão geral)
+   ══════════════════════════════════════════════ */
+.pick-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 10px;
+}
+.pick {
+    display: flex; align-items: center; gap: 11px;
+    padding: 13px 15px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--white);
+    cursor: pointer;
+    transition: border-color var(--ease), background var(--ease);
+}
+.pick:hover { border-color: var(--lilas-light); }
+.pick:has(input:checked) { border-color: var(--lilas-light); background: var(--lilas-ghost); }
+.pick input { position: absolute; opacity: 0; width: 0; height: 0; }
+.pick-box {
+    width: 20px; height: 20px; flex: none;
+    border: 1.8px solid var(--border); border-radius: 6px;
+    display: grid; place-items: center;
+    transition: border-color var(--ease), background var(--ease);
+}
+.pick-box svg { width: 13px; height: 13px; fill: none; stroke: #fff; stroke-width: 3; opacity: 0; }
+.pick input:checked + .pick-box { background: var(--lilas-deep); border-color: var(--lilas-deep); }
+.pick input:checked + .pick-box svg { opacity: 1; }
+.pick input:focus-visible + .pick-box { outline: 2px solid var(--lilas-deep); outline-offset: 2px; }
+.pick span { font-size: .9rem; font-weight: 500; color: var(--plum); }
+
+/* ══════════════════════════════════════════════
+   MATRIZ DE NOTIFICAÇÕES (evento × canal)
+   ══════════════════════════════════════════════ */
+.notif { display: flex; flex-direction: column; gap: 4px; }
+.notif-head,
+.notif-row {
+    display: grid;
+    grid-template-columns: 1fr 76px 76px 76px;
+    align-items: center;
+    gap: 8px;
+}
+.notif-head {
+    padding: 0 4px 10px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 4px;
+}
+.notif-head span:first-child { font-size: .82rem; font-weight: 600; color: var(--muted); }
+.notif-head .notif-ch {
+    text-align: center; font-size: .7rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .04em; color: var(--muted-soft);
+}
+.notif-group {
+    font-family: var(--serif); font-weight: 600; font-size: 1.05rem;
+    color: var(--lilas-deep); padding: 14px 4px 6px;
+}
+.notif-group:first-child { padding-top: 2px; }
+.notif-row {
+    padding: 9px 4px;
+    border-radius: var(--r-sm);
+    transition: background var(--ease);
+}
+.notif-row:hover { background: var(--lilas-whisper); }
+.notif-row > span:first-child { font-size: .9rem; color: var(--plum); }
+.notif-row .sw { justify-self: center; }
+
+/* ══════════════════════════════════════════════
+   RODAPÉ DE AÇÕES (restaurar padrões)
+   ══════════════════════════════════════════════ */
+.config-foot {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; flex-wrap: wrap;
+    margin-top: 22px; padding-top: 20px;
+    border-top: 1px solid var(--border);
+}
+.config-foot p { font-size: .82rem; color: var(--muted); max-width: 48ch; }
+.btn--ghost-danger { color: var(--danger); border-color: var(--border); }
+.btn--ghost-danger:hover { border-color: var(--danger-dot); color: var(--danger); background: var(--danger-soft); box-shadow: none; }
+
+/* ══════════════════════════════════════════════
+   RESPONSIVO
+   ══════════════════════════════════════════════ */
+@media (max-width: 920px) {
+    .config-shell { grid-template-columns: 1fr; gap: 18px; }
+    .config-rail {
+        position: static;
+        flex-direction: row;
+        overflow-x: auto;
+        padding: 8px;
+        gap: 4px;
+        scrollbar-width: none;
+    }
+    .config-rail::-webkit-scrollbar { display: none; }
+    .config-rail button { white-space: nowrap; padding: 10px 14px; }
+    .config-rail button span.rail-txt { display: inline; }
+}
+@media (max-width: 620px) {
+    .cfg-row { flex-direction: column; align-items: flex-start; gap: 12px; }
+    .cfg-control { width: 100%; }
+    .cfg-control .cfg-select,
+    .cfg-control .seg { width: 100%; }
+    .cfg-select { min-width: 0; }
+    .notif-head { grid-template-columns: 1fr 52px 52px 52px; }
+    .notif-row { grid-template-columns: 1fr 52px 52px 52px; }
+    .notif-head .notif-ch { font-size: .6rem; }
+}

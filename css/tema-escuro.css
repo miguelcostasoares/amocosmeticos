@@ -1,0 +1,155 @@
+/* ══════════════════════════════════════════════════════════════
+   AMO COSMÉTICOS — PAINEL · TEMA ESCURO + TAMANHO DE FONTE
+   ----------------------------------------------------------------
+   O painel inteiro usa variáveis do :root (dashboard.css). Aqui só
+   reescrevemos essas variáveis quando o <html> está em data-theme="dark"
+   e corrigimos os poucos pontos com cor literal (navbar de vidro, setas
+   de <select>, barras). Nenhuma cor nova é inventada: mantemos a
+   identidade lilás/ameixa, agora sobre superfícies escuras.
+   Aplicado por js/tema.js em todas as páginas do painel.
+   ══════════════════════════════════════════════════════════════ */
+
+html[data-theme="dark"] {
+    /* Marca — lilás ganha luz para brilhar sobre o escuro */
+    --plum: #f4ecf5;          /* vira o texto principal (claro) */
+    --plum-soft: #d7c6da;
+    --lilas: #c8a6cb;
+    --lilas-deep: #d8bcda;    /* texto de destaque / links, agora claro */
+    --lilas-ghost: #38293b;   /* fundos suaves de destaque */
+    --lilas-light: #7d5b81;
+    --lilas-whisper: #221826;
+    --gold: #d8bd8a;
+    --rose: #d79aa1;
+
+    /* Superfícies — ameixa bem escura, nunca preto puro */
+    --bg: #16101a;
+    --bg-deep: #211829;
+    --white: #211a25;         /* "branco" passa a ser a superfície dos cartões */
+    --card: #211a25;
+    --border: #352b3a;
+    --border-soft: #2b2230;
+    --muted: #b3a2b7;
+    --muted-soft: #8c7d91;
+
+    /* Estados — tons mais luminosos para contraste em fundo escuro */
+    --ok: #6cc08c;
+    --ok-soft: #1d3327;
+    --ok-dot: #6fbd8d;
+    --warn: #e0b063;
+    --warn-soft: #342a19;
+    --warn-dot: #e6b566;
+    --danger: #e38f9a;
+    --danger-soft: #3a1f24;
+    --danger-dot: #cf6673;
+
+    /* Sombras — pretas e mais densas para dar profundidade no escuro */
+    --shadow-xs: 0 1px 3px rgba(0, 0, 0, .4);
+    --shadow-sm: 0 2px 10px rgba(0, 0, 0, .42);
+    --shadow-md: 0 8px 26px rgba(0, 0, 0, .5);
+    --shadow-lg: 0 18px 46px rgba(0, 0, 0, .6);
+}
+
+/* Fundo do app (o gradiente usa cor literal, então reescrevemos no escuro) */
+html[data-theme="dark"] body {
+    background:
+        radial-gradient(1200px 520px at 100% -10%, #241a28, transparent 62%),
+        var(--bg);
+}
+
+/* Navbar de vidro: trocar o branco translúcido por ameixa translúcida */
+html[data-theme="dark"] .topnav {
+    background: rgba(33, 26, 37, .72);
+    border-color: rgba(200, 166, 203, .16);
+}
+html[data-theme="dark"] .topnav.is-scrolled {
+    background: rgba(33, 26, 37, .94);
+}
+
+/* Botões/estados que fixam texto branco precisam de fundo lilás saturado,
+   porque no escuro --lilas-deep ficou claro demais para texto branco. */
+html[data-theme="dark"] .btn--primary {
+    background: #8a6690;
+    border-color: #8a6690;
+    color: #fff;
+}
+html[data-theme="dark"] .btn--primary:hover {
+    background: #a079a6;
+    border-color: #a079a6;
+    color: #fff;
+}
+html[data-theme="dark"] .channel-filter button.is-active {
+    background: #8a6690;
+    color: #fff;
+}
+
+/* Barra de canais usa branco literal como trilho */
+html[data-theme="dark"] .ch-bar { background: var(--bg-deep); }
+
+/* Setas dos <select>: o SVG embutido tem o traço na cor clara (muted).
+   No escuro, reescrevemos com um traço lilás claro para manter contraste. */
+html[data-theme="dark"] .filter-field select,
+html[data-theme="dark"] .data-table select {
+    background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23b3a2b7' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 15px;
+}
+
+/* ══════════════════════════════════════════════
+   TAMANHO DE FONTE (preferência de interface)
+   Escala o root; os textos em rem acompanham.
+   ══════════════════════════════════════════════ */
+html[data-font="compacto"]    { font-size: 15px; }
+html[data-font="padrao"]      { font-size: 16px; }
+html[data-font="confortavel"] { font-size: 17.5px; }
+
+/* ══════════════════════════════════════════════
+   BOTÃO DE TEMA NA NAVBAR (injetado por tema.js)
+   Mesma linguagem do .nav-store / .nav-toggle.
+   ══════════════════════════════════════════════ */
+.nav-theme {
+    display: inline-grid;
+    place-items: center;
+    width: 42px;
+    height: 42px;
+    border: 1px solid var(--border);
+    background: var(--white);
+    border-radius: var(--r-full);
+    cursor: pointer;
+    color: var(--plum-soft);
+    transition: border-color var(--ease), color var(--ease), box-shadow var(--ease);
+    flex: none;
+}
+.nav-theme svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.nav-theme:hover {
+    border-color: var(--lilas-light);
+    color: var(--lilas-deep);
+    box-shadow: var(--shadow-sm);
+}
+
+/* ══════════════════════════════════════════════
+   TRANSIÇÃO DE TROCA DE TEMA (curta e discreta)
+   Só na troca deliberada (classe .tema-anim) e só
+   para quem não pediu movimento reduzido.
+   ══════════════════════════════════════════════ */
+@media (prefers-reduced-motion: no-preference) {
+    html.tema-anim,
+    html.tema-anim .topnav,
+    html.tema-anim .panel,
+    html.tema-anim .config-rail,
+    html.tema-anim .config-shell,
+    html.tema-anim .kpi-card,
+    html.tema-anim .nav-store,
+    html.tema-anim .nav-user-btn,
+    html.tema-anim .nav-theme,
+    html.tema-anim .sw-track,
+    html.tema-anim .seg,
+    html.tema-anim body {
+        transition: background-color .28s ease, border-color .28s ease, color .28s ease;
+    }
+}

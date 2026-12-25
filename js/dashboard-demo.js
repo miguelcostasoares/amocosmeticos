@@ -76,12 +76,14 @@ window.AMO_ADMIN_DEMO = (function () {
             ]
         },
 
+        /* Campos OPCIONAIS de detalhe (price, sku, stock, variant, description)
+           alimentam o pop-up de produto. Sem eles, o pop-up mostra "—". */
         top_products: [
-            { name: 'Kit Cachos Perfeitos', brand: 'Amo Cosméticos', category: 'Capilares', image_url: '/assets/produtos/kit-cachos.webp', sold: 42, revenue: 5875.8 },
-            { name: 'Shampoo Nutritivo Amo', brand: 'Amo Cosméticos', category: 'Capilares', image_url: '/assets/produtos/shampoo-nutritivo.webp', sold: 38, revenue: 1630.2 },
-            { name: 'Leave-in Multifuncional 10 em 1', brand: 'Amo Cosméticos', category: 'Capilares', image_url: '/assets/produtos/leave-in.webp', sold: 31, revenue: 1488.0 },
-            { name: 'Body Splash Floral', brand: 'Amo Cosméticos', category: 'Corpo e banho', image_url: '/assets/produtos/body-splash.webp', sold: 27, revenue: 1482.3 },
-            { name: 'Óleo Reparador Noturno', brand: 'Amo Cosméticos', category: 'Skincare', image_url: '/assets/produtos/oleo-reparador.webp', sold: 19, revenue: 1328.1 }
+            { name: 'Kit Cachos Perfeitos', brand: 'Amo Cosméticos', category: 'Capilares', image_url: '/assets/produtos/kit-cachos.webp', sold: 42, revenue: 5875.8, price: 139.9, sku: 'AMO-KIT-CAC', stock: 9, variant: 'Kit completo', description: 'Kit completo para cachos definidos: shampoo, condicionador e ativador de cachos. O carro-chefe da linha capilar.' },
+            { name: 'Shampoo Nutritivo Amo', brand: 'Amo Cosméticos', category: 'Capilares', image_url: '/assets/produtos/shampoo-nutritivo.webp', sold: 38, revenue: 1630.2, price: 42.9, sku: 'AMO-SHP-300', stock: 18, variant: '300 ml', description: 'Shampoo de limpeza suave com óleos nutritivos, para cabelos secos e ressecados.' },
+            { name: 'Leave-in Multifuncional 10 em 1', brand: 'Amo Cosméticos', category: 'Capilares', image_url: '/assets/produtos/leave-in.webp', sold: 31, revenue: 1488.0, price: 48.0, sku: 'AMO-LVI-150', stock: 12, variant: '150 ml', description: 'Creme leave-in com 10 benefícios: proteção térmica, brilho, controle de frizz e mais.' },
+            { name: 'Body Splash Floral', brand: 'Amo Cosméticos', category: 'Corpo e banho', image_url: '/assets/produtos/body-splash.webp', sold: 27, revenue: 1482.3, price: 54.9, sku: 'AMO-BSP-200', stock: 16, variant: '200 ml', description: 'Body splash de fragrância floral e marcante, fixação prolongada para o dia a dia.' },
+            { name: 'Óleo Reparador Noturno', brand: 'Amo Cosméticos', category: 'Skincare', image_url: '/assets/produtos/oleo-reparador.webp', sold: 19, revenue: 1328.1, price: 69.9, sku: 'AMO-OLE-060', stock: 3, variant: '60 ml', description: 'Óleo facial de uso noturno que repara e nutre a pele enquanto você dorme.' }
         ],
 
         customers: {
@@ -168,15 +170,34 @@ window.AMO_ADMIN_DEMO = (function () {
             ]
         },
 
+        /* Campos OPCIONAIS de detalhe (lines, subtotal, discount, coupon, shipping)
+           alimentam o pop-up de pedido. Sem eles, o pop-up oculta essas partes.
+           Em todos os casos: total = subtotal − desconto + frete. */
         recent_orders: [
-            { code: '#1016', customer: 'Larissa Costa', total: 42.9, status: 'pending', payment_status: 'awaiting', payment_method: 'pix', channel: 'online', items: 1, created_at: new Date().toISOString() },
-            { code: '#1015', customer: 'Mariana Souza', total: 150.9, status: 'paid', payment_status: 'paid', payment_method: 'card', channel: 'physical', items: 3, created_at: diasAtras(1) },
-            { code: '#1014', customer: 'Patrícia Lima', total: 69.9, status: 'pending', payment_status: 'awaiting', payment_method: 'pix', channel: 'online', items: 1, created_at: diasAtras(1) },
-            { code: '#1013', customer: 'Camila Oliveira', total: 225.7, status: 'paid', payment_status: 'paid', payment_method: 'pix', channel: 'online', items: 4, created_at: diasAtras(2) },
-            { code: '#1012', customer: 'Renata Alves', total: 44.9, status: 'pending', payment_status: 'refused', payment_method: 'card', channel: 'online', items: 1, created_at: diasAtras(2) },
-            { code: '#1011', customer: 'Larissa Costa', total: 169.7, status: 'shipped', payment_status: 'paid', payment_method: 'card', channel: 'online', items: 2, created_at: diasAtras(3) },
-            { code: '#1010', customer: 'Fernanda Dias', total: 312.4, status: 'delivered', payment_status: 'paid', payment_method: 'cash', channel: 'physical', items: 5, created_at: diasAtras(6) },
-            { code: '#1009', customer: 'Aline Pereira', total: 98.5, status: 'canceled', payment_status: 'refunded', payment_method: 'pix', channel: 'online', items: 2, created_at: diasAtras(9) }
+            { code: '#1016', customer: 'Larissa Costa', total: 42.9, status: 'pending', payment_status: 'awaiting', payment_method: 'pix', channel: 'online', items: 1, created_at: new Date().toISOString(),
+              subtotal: 42.9, discount: 0, shipping: 0, coupon: null,
+              lines: [ { name: 'Shampoo Nutritivo Amo', variant: '300 ml', qty: 1, unit_price: 42.9 } ] },
+            { code: '#1015', customer: 'Mariana Souza', total: 139.8, status: 'paid', payment_status: 'paid', payment_method: 'card', channel: 'physical', items: 3, created_at: diasAtras(1),
+              subtotal: 139.8, discount: 0, shipping: 0, coupon: null,
+              lines: [ { name: 'Leave-in Multifuncional 10 em 1', variant: '150 ml', qty: 1, unit_price: 48.0 }, { name: 'Body Splash Floral', variant: '200 ml', qty: 1, unit_price: 54.9 }, { name: 'Batom Matte Longa Duração', variant: 'Rosé', qty: 1, unit_price: 36.9 } ] },
+            { code: '#1014', customer: 'Patrícia Lima', total: 69.9, status: 'pending', payment_status: 'awaiting', payment_method: 'pix', channel: 'online', items: 1, created_at: diasAtras(1),
+              subtotal: 69.9, discount: 0, shipping: 0, coupon: null,
+              lines: [ { name: 'Perfume Capilar Doce', variant: '120 ml', qty: 1, unit_price: 69.9 } ] },
+            { code: '#1013', customer: 'Camila Oliveira', total: 225.7, status: 'paid', payment_status: 'paid', payment_method: 'pix', channel: 'online', items: 3, created_at: diasAtras(2),
+              subtotal: 236.7, discount: 11.0, shipping: 0, coupon: 'BEMVINDA',
+              lines: [ { name: 'Kit Cachos Perfeitos', variant: 'Kit completo', qty: 1, unit_price: 139.9 }, { name: 'Protetor Solar Facial FPS 50', variant: '50 g', qty: 1, unit_price: 59.9 }, { name: 'Batom Matte Longa Duração', variant: 'Rosé', qty: 1, unit_price: 36.9 } ] },
+            { code: '#1012', customer: 'Renata Alves', total: 44.9, status: 'pending', payment_status: 'refused', payment_method: 'card', channel: 'online', items: 1, created_at: diasAtras(2),
+              subtotal: 44.9, discount: 0, shipping: 0, coupon: null,
+              lines: [ { name: 'Máscara de Cílios Volume', variant: 'Preto', qty: 1, unit_price: 44.9 } ] },
+            { code: '#1011', customer: 'Larissa Costa', total: 169.7, status: 'shipped', payment_status: 'paid', payment_method: 'card', channel: 'online', items: 2, created_at: diasAtras(3),
+              subtotal: 182.8, discount: 13.1, shipping: 0, coupon: 'VOLTEI10',
+              lines: [ { name: 'Kit Cachos Perfeitos', variant: 'Kit completo', qty: 1, unit_price: 139.9 }, { name: 'Shampoo Nutritivo Amo', variant: '300 ml', qty: 1, unit_price: 42.9 } ] },
+            { code: '#1010', customer: 'Fernanda Dias', total: 312.4, status: 'delivered', payment_status: 'paid', payment_method: 'cash', channel: 'physical', items: 5, created_at: diasAtras(6),
+              subtotal: 339.6, discount: 27.2, shipping: 0, coupon: 'AMO15',
+              lines: [ { name: 'Kit Cachos Perfeitos', variant: 'Kit completo', qty: 1, unit_price: 139.9 }, { name: 'Protetor Solar Facial FPS 50', variant: '50 g', qty: 1, unit_price: 59.9 }, { name: 'Body Splash Floral', variant: '200 ml', qty: 1, unit_price: 54.9 }, { name: 'Leave-in Multifuncional 10 em 1', variant: '150 ml', qty: 1, unit_price: 48.0 }, { name: 'Batom Matte Longa Duração', variant: 'Rosé', qty: 1, unit_price: 36.9 } ] },
+            { code: '#1009', customer: 'Aline Pereira', total: 98.5, status: 'canceled', payment_status: 'refunded', payment_method: 'pix', channel: 'online', items: 2, created_at: diasAtras(9),
+              subtotal: 89.8, discount: 0, shipping: 8.7, coupon: null,
+              lines: [ { name: 'Óleo Reparador Noturno', variant: '60 ml', qty: 1, unit_price: 69.9 }, { name: 'Sabonete Esfoliante', variant: '90 g', qty: 1, unit_price: 19.9 } ] }
         ],
 
         /* ───── OPCIONAL: fechamento de caixa da loja física ───── */
