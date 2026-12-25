@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Painel administrativo da Amo Cosméticos.">
+    <title>Clientes | Amo Cosméticos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/auth.css">
+    <link rel="stylesheet" href="/css/auth-dashboard.css">
+    <link rel="shortcut icon" href="/favicon/favicon.ico" type="image/x-icon">
+</head>
+
+<body>
+    <!-- ░░░ NAVBAR (compartilhada pelo painel) ░░░ -->
+    <nav class="topnav" id="topnav" aria-label="Navegação do painel">
+        <a class="topnav-brand" href="/dashboard.html" aria-label="Amo Cosméticos — início do painel">
+            <span class="topnav-logo" role="img" aria-label="Amo Cosméticos"></span>
+            <span class="topnav-tag">Painel</span>
+        </a>
+
+        <ul class="topnav-menu" id="navMenu">
+            <li><a href="/dashboard.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z"/></svg>
+                Visão geral</a></li>
+            <li><a href="/vendas.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 4 7-9M19 6h-4M19 6v4"/></svg>
+                Vendas</a></li>
+            <li><a href="/estoque.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7"/></svg>
+                Estoque</a></li>
+            <li><a href="/clientes.html" class="is-active">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M3.5 20c0-3.3 2.5-5 5.5-5s5.5 1.7 5.5 5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6M20.5 20c0-2.6-1.4-4.2-3.5-4.8"/></svg>
+                Clientes</a></li>
+            <li><a href="/pedidos.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 10V6a3 3 0 0 1 6 0v4"/></svg>
+                Pedidos <span class="nav-pill" data-menu-pill="pending" hidden>0</span></a></li>
+            <li><a href="/relatorios.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6zM14 3v4h4"/><path d="M9 13h6M9 17h6"/></svg>
+                Relatórios</a></li>
+        </ul>
+
+        <div class="topnav-right">
+            <a class="nav-store" href="/index.html" title="Abrir a loja">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1-5h14l1 5M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M4 9h16M9 13h6"/></svg>
+                Ver loja
+            </a>
+
+            <div class="nav-user" id="navUser">
+                <button class="nav-user-btn" id="navUserBtn" type="button" aria-haspopup="true" aria-expanded="false">
+                    <span class="avatar avatar--brand">AC</span>
+                    <span class="nav-user-name"><strong>Equipe Amo</strong><span>Administrador</span></span>
+                    <svg class="nav-user-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="nav-user-menu" role="menu" aria-label="Opções da conta">
+                    <p>Conta</p>
+                    <a href="/index.html" role="menuitem">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                        Configurações</a>
+                    <a href="/index.html" role="menuitem" class="is-logout">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12H4M9 7l-5 5 5 5M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg>
+                        Sair do painel</a>
+                </div>
+            </div>
+
+            <button class="nav-toggle" id="navToggle" type="button" aria-controls="navMenu" aria-label="Abrir ou fechar o menu" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ░░░ CONTEÚDO ░░░ -->
+    <main class="main">
+        <div class="page-head">
+            <div>
+                <h1>Clientes</h1>
+                <p class="page-sub">Base, segmentação e fidelização</p>
+            </div>
+            <p class="page-updated">Atualizado<br><strong id="updatedAt">—</strong></p>
+        </div>
+        <p class="status" id="status" role="status">Carregando o painel…</p>
+        <section id="kpisClientes" aria-label="Indicadores de clientes">
+            <dl class="kpis">
+                <div class="kpi-card kpi-card--revenue">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--revenue" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M3.5 20c0-3.3 2.5-5 5.5-5s5.5 1.7 5.5 5"/></svg>
+                        </span>
+                        <dt>Clientes cadastrados</dt>
+                    </div>
+                    <dd data-ckpi="total">—</dd>
+                    <div class="kpi-foot" data-ckpi-foot="total"></div>
+                </div>
+                <div class="kpi-card kpi-card--sales">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--sales" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.4"/><path d="M3.5 20c0-3.3 2.5-5 5.5-5s5.5 1.7 5.5 5"/></svg>
+                        </span>
+                        <dt>Novos no mês</dt>
+                    </div>
+                    <dd data-ckpi="novos">—</dd>
+                    <div class="kpi-foot" data-ckpi-foot="novos"></div>
+                </div>
+                <div class="kpi-card kpi-card--ticket">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--ticket" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 7-8M19 8h-4M19 8v4"/></svg>
+                        </span>
+                        <dt>Compraram no período</dt>
+                    </div>
+                    <dd data-ckpi="ativos">—</dd>
+                    <div class="kpi-foot" data-ckpi-foot="ativos"></div>
+                </div>
+                <div class="kpi-card kpi-card--profit">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--profit" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M4 18V9m5 9V5m5 13v-6m5 6V8"/></svg>
+                        </span>
+                        <dt>Clientes recorrentes</dt>
+                    </div>
+                    <dd data-ckpi="recorrentes">—</dd>
+                    <div class="kpi-foot" data-ckpi-foot="recorrentes"></div>
+                </div>
+                <div class="kpi-card kpi-card--alerts">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--alerts" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17h.01"/></svg>
+                        </span>
+                        <dt>Clientes inativos</dt>
+                    </div>
+                    <dd data-ckpi="inativos">—</dd>
+                    <div class="kpi-foot" data-ckpi-foot="inativos"></div>
+                </div>
+                <div class="kpi-card kpi-card--ticket">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--ticket" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 0 0 6 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2 2 2 0 0 0 0-6z"/><path d="M12 7v10"/></svg>
+                        </span>
+                        <dt>Ticket médio por cliente</dt>
+                    </div>
+                    <dd data-ckpi="ticket">—</dd>
+                    <div class="kpi-foot" data-ckpi-foot="ticket"></div>
+                </div>
+                <div class="kpi-card kpi-card--pending">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--pending" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                        </span>
+                        <dt>Taxa de recompra</dt>
+                    </div>
+                    <dd data-ckpi="recompra">—</dd>
+                    <div class="kpi-foot" data-ckpi-foot="recompra"></div>
+                </div>
+            </dl>
+        </section>
+        <section id="segmentos" aria-label="Segmentos de clientes" hidden>
+            <div class="section-head">
+                <h2>Segmentação</h2>
+                <span class="section-rule"></span>
+                <span class="section-tag">Clique para filtrar a base</span>
+            </div>
+            <div class="seg-grid" id="segGrid"></div>
+        </section>
+        <section id="clientes" aria-label="Visão de clientes">
+            <div class="grid grid--main">
+                <article class="panel panel--customers">
+                    <div class="panel-head">
+                        <h2>Recorrência</h2>
+                    </div>
+                    <div class="cust-overview">
+                        <div class="cust-ring">
+                            <canvas id="custRing" aria-label="Taxa de recorrência"></canvas>
+                            <div class="cust-ring__center">
+                                <strong data-cust="returning">—</strong>
+                                <span>recorrência</span>
+                            </div>
+                        </div>
+                        <div class="cust-stats">
+                            <div><strong data-cust="total">—</strong><span>clientes</span></div>
+                            <div><strong class="is-new" data-cust="new">—</strong><span>novos no mês</span></div>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <h2>Top clientes</h2>
+                            <span class="panel-subtitle">Quem mais comprou no período</span>
+                        </div>
+                    </div>
+                    <ul class="list list--cust" id="custList"></ul>
+                </article>
+            </div>
+        </section>
+        <section id="baseClientes" aria-label="Base de clientes" hidden>
+            <div class="section-head">
+                <h2>Base de clientes</h2>
+                <span class="section-rule"></span>
+                <span class="section-tag">Clique em um cliente para ver o perfil</span>
+            </div>
+            <div class="grid grid--main">
+                <article class="panel">
+                    <div class="tbl-toolbar">
+                        <label class="tbl-search">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                            <input type="search" id="clienteBusca" data-filtro-cliente
+                                   placeholder="Buscar por nome, e-mail ou telefone" aria-label="Buscar cliente">
+                        </label>
+                        <select class="tbl-select" id="clienteCidade" data-filtro-cliente aria-label="Filtrar por cidade">
+                            <option value="all">Todas as cidades</option>
+                        </select>
+                        <span class="tbl-count" id="clienteCount"></span>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col">Cliente</th>
+                                    <th scope="col">Cidade</th>
+                                    <th scope="col" class="num">Pedidos</th>
+                                    <th scope="col" class="num">Total gasto</th>
+                                    <th scope="col">Última compra</th>
+                                    <th scope="col">Segmento</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tblClientesBody"></tbody>
+                        </table>
+                    </div>
+                </article>
+
+                <article class="panel">
+                    <div class="panel-head">
+                        <div>
+                            <h2>Perfil do cliente</h2>
+                            <span class="panel-subtitle">Histórico e contato</span>
+                        </div>
+                    </div>
+                    <div id="perfilCliente">
+                        <p class="detail-empty">Selecione um cliente na tabela para ver o perfil completo.</p>
+                    </div>
+                </article>
+            </div>
+        </section>
+    </main>
+
+    <!-- Dados de demonstração (usados só quando o backend não responde). -->
+    <script src="/js/dashboard-demo.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <!-- <script src="/js/api.js"></script>
+    <script src="/js/auth-dashboard.js"></script> -->
+    <script src="/js/painel-clientes.js"></script>
+    <script src="/js/dashboard.js"></script>
+</body>
+
+</html>

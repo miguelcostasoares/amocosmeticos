@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Painel administrativo da Amo Cosméticos.">
+    <title>Vendas | Amo Cosméticos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/auth.css">
+    <link rel="stylesheet" href="/css/auth-dashboard.css">
+    <link rel="shortcut icon" href="/favicon/favicon.ico" type="image/x-icon">
+</head>
+
+<body>
+    <!-- ░░░ NAVBAR (compartilhada pelo painel) ░░░ -->
+    <nav class="topnav" id="topnav" aria-label="Navegação do painel">
+        <a class="topnav-brand" href="/dashboard.html" aria-label="Amo Cosméticos — início do painel">
+            <span class="topnav-logo" role="img" aria-label="Amo Cosméticos"></span>
+            <span class="topnav-tag">Painel</span>
+        </a>
+
+        <ul class="topnav-menu" id="navMenu">
+            <li><a href="/dashboard.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z"/></svg>
+                Visão geral</a></li>
+            <li><a href="/vendas.html" class="is-active">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 4 7-9M19 6h-4M19 6v4"/></svg>
+                Vendas</a></li>
+            <li><a href="/estoque.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7"/></svg>
+                Estoque</a></li>
+            <li><a href="/clientes.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M3.5 20c0-3.3 2.5-5 5.5-5s5.5 1.7 5.5 5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6M20.5 20c0-2.6-1.4-4.2-3.5-4.8"/></svg>
+                Clientes</a></li>
+            <li><a href="/pedidos.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 10V6a3 3 0 0 1 6 0v4"/></svg>
+                Pedidos <span class="nav-pill" data-menu-pill="pending" hidden>0</span></a></li>
+            <li><a href="/relatorios.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6zM14 3v4h4"/><path d="M9 13h6M9 17h6"/></svg>
+                Relatórios</a></li>
+        </ul>
+
+        <div class="topnav-right">
+            <a class="nav-store" href="/index.html" title="Abrir a loja">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1-5h14l1 5M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M4 9h16M9 13h6"/></svg>
+                Ver loja
+            </a>
+
+            <div class="nav-user" id="navUser">
+                <button class="nav-user-btn" id="navUserBtn" type="button" aria-haspopup="true" aria-expanded="false">
+                    <span class="avatar avatar--brand">AC</span>
+                    <span class="nav-user-name"><strong>Equipe Amo</strong><span>Administrador</span></span>
+                    <svg class="nav-user-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="nav-user-menu" role="menu" aria-label="Opções da conta">
+                    <p>Conta</p>
+                    <a href="/index.html" role="menuitem">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                        Configurações</a>
+                    <a href="/index.html" role="menuitem" class="is-logout">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12H4M9 7l-5 5 5 5M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg>
+                        Sair do painel</a>
+                </div>
+            </div>
+
+            <button class="nav-toggle" id="navToggle" type="button" aria-controls="navMenu" aria-label="Abrir ou fechar o menu" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ░░░ CONTEÚDO ░░░ -->
+    <main class="main">
+        <div class="page-head">
+            <div>
+                <h1>Vendas</h1>
+                <p class="page-sub">Resumo do período <span class="period-badge" id="periodBadge">—</span></p>
+            </div>
+            <p class="page-updated">Atualizado<br><strong id="updatedAt">—</strong></p>
+        </div>
+        <p class="status" id="status" role="status">Carregando o painel…</p>
+        <section id="kpisVendas" aria-label="Indicadores de vendas">
+            <dl class="kpis">
+                <div class="kpi-card kpi-card--revenue">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--revenue" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 6h18v12H3z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </span>
+                        <dt>Faturamento total</dt>
+                    </div>
+                    <dd data-vkpi="revenue">—</dd>
+                    <div class="kpi-foot" data-vkpi-foot="revenue"></div>
+                </div>
+                <div class="kpi-card kpi-card--sales">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--sales" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 17l5-5 4 4 7-8M19 8h-4M19 8v4"/></svg>
+                        </span>
+                        <dt>Vendas realizadas</dt>
+                    </div>
+                    <dd data-vkpi="orders">—</dd>
+                    <div class="kpi-foot" data-vkpi-foot="orders"></div>
+                </div>
+                <div class="kpi-card kpi-card--ticket">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--ticket" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 0 0 6 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2 2 2 0 0 0 0-6z"/><path d="M12 7v10"/></svg>
+                        </span>
+                        <dt>Ticket médio</dt>
+                    </div>
+                    <dd data-vkpi="ticket">—</dd>
+                    <div class="kpi-foot" data-vkpi-foot="ticket"></div>
+                </div>
+                <div class="kpi-card kpi-card--sales">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--sales" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7"/></svg>
+                        </span>
+                        <dt>Produtos vendidos</dt>
+                    </div>
+                    <dd data-vkpi="units">—</dd>
+                    <div class="kpi-foot" data-vkpi-foot="units"></div>
+                </div>
+                <div class="kpi-card kpi-card--revenue">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--revenue" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M4 9l1-5h14l1 5M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M4 9h16"/></svg>
+                        </span>
+                        <dt>Vendas na loja física</dt>
+                    </div>
+                    <dd data-vkpi="physical">—</dd>
+                    <div class="kpi-foot" data-vkpi-foot="physical"></div>
+                </div>
+                <div class="kpi-card kpi-card--revenue">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--revenue" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 5h18v11H3zM8 20h8M12 16v4"/></svg>
+                        </span>
+                        <dt>Vendas online</dt>
+                    </div>
+                    <dd data-vkpi="online">—</dd>
+                    <div class="kpi-foot" data-vkpi-foot="online"></div>
+                </div>
+                <div class="kpi-card kpi-card--alerts">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--alerts" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M12 3l9 16H3zM12 10v4M12 17h.01"/></svg>
+                        </span>
+                        <dt>Descontos concedidos</dt>
+                    </div>
+                    <dd data-vkpi="discounts">—</dd>
+                    <div class="kpi-foot" data-vkpi-foot="discounts"></div>
+                </div>
+                <div class="kpi-card kpi-card--ticket">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--ticket" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2 2 2 0 0 0 0 6 2 2 0 0 1-2 2H5a2 2 0 0 1-2-2 2 2 0 0 0 0-6z"/><path d="M12 7v10"/></svg>
+                        </span>
+                        <dt>Dinheiro recebido</dt>
+                    </div>
+                    <dd data-vkpi="received">—</dd>
+                    <div class="kpi-foot" data-vkpi-foot="received"></div>
+                </div>
+                <div class="kpi-card kpi-card--profit">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--profit" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M4 18V9m5 9V5m5 13v-6m5 6V8"/></svg>
+                        </span>
+                        <dt>Lucro bruto estimado</dt>
+                    </div>
+                    <dd data-vkpi="profit">—</dd>
+                    <div class="kpi-foot" data-vkpi-foot="profit"></div>
+                </div>
+            </dl>
+        </section>
+        <section id="vendas" aria-label="Desempenho de vendas">
+            <div class="section-head">
+                <h2>Evolução das vendas</h2>
+                <span class="section-rule"></span>
+                <span class="section-tag">Faturamento e pedidos</span>
+            </div>
+
+            <article class="panel panel--chart">
+                <div class="panel-head">
+                    <div>
+                        <h2 id="chartTitle">Vendas dos últimos 7 dias</h2>
+                        <span class="panel-subtitle" id="chartSubtitle"></span>
+                    </div>
+                    <div class="panel-actions">
+                        <div class="chip-group" id="periodFilters" role="tablist" aria-label="Período">
+                            <button type="button" class="chip" data-period="today">Hoje</button>
+                            <button type="button" class="chip is-active" data-period="7d">7 dias</button>
+                            <button type="button" class="chip" data-period="30d">30 dias</button>
+                            <button type="button" class="chip" data-period="12m">12 meses</button>
+                        </div>
+                        <div class="chip-group chip-group--type" id="typeFilters" role="tablist" aria-label="Tipo de gráfico">
+                            <button type="button" class="chip-icon is-active" data-chart-type="bar" title="Barras" aria-label="Barras">
+                                <svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
+                            </button>
+                            <button type="button" class="chip-icon" data-chart-type="line" title="Linha" aria-label="Linha">
+                                <svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 4 7-9"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="chart"><canvas id="salesChart" aria-label="Vendas no período"></canvas></div>
+                <div class="chart-stats">
+                    <div class="chart-stat"><span>Total no período</span><strong data-chart-stat="total">—</strong></div>
+                    <div class="chart-stat"><span>Média por dia</span><strong data-chart-stat="avg">—</strong></div>
+                    <div class="chart-stat"><span>Melhor dia</span><strong data-chart-stat="best">—</strong> <small data-chart-stat="bestDate"></small></div>
+                </div>
+            </article>
+
+            <div class="grid grid--main" style="margin-top:18px">
+                <article class="panel" id="canais">
+                    <div class="panel-head">
+                        <div>
+                            <h2>Vendas por canal</h2>
+                            <span class="panel-subtitle">Loja física × loja online no mês</span>
+                        </div>
+                    </div>
+                    <div class="channels" id="channelsList"></div>
+                </article>
+
+                <article class="panel" id="categorias">
+                    <div class="panel-head">
+                        <div>
+                            <h2>Vendas por categoria</h2>
+                            <span class="panel-subtitle">Participação no faturamento</span>
+                        </div>
+                    </div>
+                    <ul class="cats" id="catsList"></ul>
+                </article>
+            </div>
+        </section>
+        <div class="grid grid--main" style="margin-top:18px">
+            <article class="panel" id="metaBloco" hidden>
+                <div class="panel-head">
+                    <div>
+                        <h2>Meta do mês</h2>
+                        <span class="panel-subtitle">Faturamento acumulado no período</span>
+                    </div>
+                </div>
+                <div class="goal">
+                    <div class="goal-top">
+                        <span class="goal-value" data-meta="valor">—</span>
+                        <span class="goal-target" data-meta="alvo">—</span>
+                    </div>
+                    <div class="goal-bar"><i data-meta="barra" style="width:0"></i></div>
+                    <div class="goal-foot">
+                        <span data-meta="pct"></span>
+                        <span data-meta="falta"></span>
+                    </div>
+                </div>
+            </article>
+
+            <article class="panel" id="comparativo" hidden>
+                <div class="panel-head">
+                    <div>
+                        <h2>Comparação de períodos</h2>
+                        <span class="panel-subtitle" id="cmpSubtitle"></span>
+                    </div>
+                </div>
+                <ul class="cmp-list" id="cmpList"></ul>
+            </article>
+        </div>
+        <div class="section-head">
+            <h2>Produtos</h2>
+            <span class="section-rule"></span>
+            <a class="panel-link" href="/estoque.html">Ver estoque
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+        </div>
+
+        <div class="grid grid--main">
+            <article class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h2>Produtos mais vendidos</h2>
+                        <span class="panel-subtitle">Ranking do mês</span>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Produto</th>
+                                <th scope="col" class="num">Unidades</th>
+                                <th scope="col" class="num">Faturamento</th>
+                                <th scope="col" class="num">Preço médio</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblTopBody"></tbody>
+                    </table>
+                </div>
+            </article>
+
+            <article class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h2>Destaques</h2>
+                        <span class="panel-subtitle">Calculado sobre o ranking</span>
+                    </div>
+                </div>
+                <ul class="detail-lines" id="destaquesList"></ul>
+            </article>
+        </div>
+
+        <article class="panel" style="margin-top:18px">
+            <div class="panel-head">
+                <div>
+                    <h2>Vendas recentes</h2>
+                    <span class="panel-subtitle">Últimos registros dos dois canais</span>
+                </div>
+                <a class="panel-link" href="/pedidos.html">Ver todos os pedidos
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></a>
+            </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr id="tblVendasHead">
+                            <th scope="col">Venda</th>
+                            <th scope="col">Data</th>
+                            <th scope="col">Cliente</th>
+                            <th scope="col">Canal</th>
+                            <th scope="col" class="num">Valor</th>
+                            <th scope="col">Pagamento</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tblVendasBody"></tbody>
+                </table>
+            </div>
+        </article>
+        <section id="caixa" aria-label="Fechamento de caixa" hidden>
+            <div class="section-head">
+                <h2>Fechamento de caixa</h2>
+                <span class="section-rule"></span>
+                <span class="section-tag">Loja física</span>
+            </div>
+            <article class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h2>Sessão atual</h2>
+                        <span class="panel-subtitle" data-caixa="operador">—</span>
+                    </div>
+                    <span class="tag tag--muted" data-caixa="status">—</span>
+                </div>
+                <div class="order-tiles">
+                    <div class="stock-tile"><span>Abertura</span><strong data-caixa="abertura">—</strong></div>
+                    <div class="stock-tile"><span>Dinheiro</span><strong data-caixa="dinheiro">—</strong></div>
+                    <div class="stock-tile"><span>Cartão</span><strong data-caixa="cartao">—</strong></div>
+                    <div class="stock-tile"><span>Pix</span><strong data-caixa="pix">—</strong></div>
+                    <div class="stock-tile"><span>Retiradas</span><strong data-caixa="retiradas">—</strong></div>
+                    <div class="stock-tile"><span>Esperado em caixa</span><strong data-caixa="esperado">—</strong></div>
+                </div>
+                <ul class="detail-lines" style="margin-top:8px">
+                    <li><span>Total vendido na sessão</span><strong data-caixa="total">—</strong></li>
+                </ul>
+            </article>
+        </section>
+    </main>
+
+    <!-- Dados de demonstração (usados só quando o backend não responde). -->
+    <script src="/js/dashboard-demo.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+    <!-- <script src="/js/api.js"></script>
+    <script src="/js/auth-dashboard.js"></script> -->
+    <script src="/js/painel-vendas.js"></script>
+    <script src="/js/dashboard.js"></script>
+</body>
+
+</html>

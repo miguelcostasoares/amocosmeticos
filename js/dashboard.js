@@ -57,6 +57,17 @@
         }
     }
 
+    /* Selo de pedidos pendentes na navbar — vale para todas as páginas,
+       mesmo as que não têm os cartões de KPI. */
+    function syncPendingPill(data) {
+        const pill = $('[data-menu-pill="pending"]');
+        if (!pill) return;
+        const value = data && data.kpis && data.kpis.pending_orders
+            ? data.kpis.pending_orders.value : 0;
+        pill.textContent = int.format(value);
+        pill.hidden = !value;
+    }
+
     /* ────────────────────────── KPIs ────────────────────────── */
 
     /* Monta o selo de variação (↑/↓ %) com cor conforme o sinal. */
@@ -70,6 +81,8 @@
     }
 
     function renderKpis(data) {
+        // Guarda: só roda em páginas que têm os cartões de KPI (ex.: Visão geral).
+        if (!$('[data-kpi="monthRevenue"]')) return;
         const k = data.kpis;
         const ch = chartState.channel;
         const channels = data.channels;              // opcional (quebra por canal)
@@ -105,12 +118,6 @@
         $('[data-kpi="avgTicketDelta"]').innerHTML = '<span class="kpi-note">' + ticketNote + '</span>';
 
         $('[data-kpi="pendingOrders"]').textContent = int.format(k.pending_orders.value);
-        // Espelha a contagem de pendentes no selo da navbar (some se zero).
-        const pill = $('[data-menu-pill="pending"]');
-        if (pill) {
-            pill.textContent = int.format(k.pending_orders.value);
-            pill.hidden = !k.pending_orders.value;
-        }
         const oldest = k.pending_orders.oldest_days;
         $('[data-kpi="pendingOrdersDelta"]').innerHTML = k.pending_orders.value
             ? '<span class="kpi-note">' + (oldest > 0
@@ -214,7 +221,7 @@
     }
 
     function renderSalesChart() {
-        if (!window.Chart) return;
+        if (!window.Chart || !$('#salesChart')) return;
         const series = currentSeries();
         const config = {
             type: chartState.type,
@@ -241,6 +248,7 @@
 
     /* Resumo abaixo do gráfico: total, média por dia e melhor dia do período. */
     function renderChartStats(series) {
+        if (!$('#chartSubtitle')) return;
         const total = series.reduce((s, d) => s + d.total, 0);
         const avg = series.length ? total / series.length : 0;
         const best = series.reduce((a, b) => (b.total > (a ? a.total : -1) ? b : a), null);
@@ -263,6 +271,7 @@
     };
 
     function initChartFilters() {
+        if (!$('#periodFilters') || !$('#typeFilters')) return;
         $('#periodFilters').addEventListener('click', (e) => {
             const btn = e.target.closest('[data-period]');
             if (!btn) return;
@@ -328,6 +337,7 @@
 
     function renderTopProducts(products) {
         const list = $('#topList');
+        if (!list) return;
         list.innerHTML = '';
         if (!products || !products.length) {
             list.innerHTML = '<li class="empty">Nenhuma venda registrada neste mês.</li>';
@@ -356,6 +366,7 @@
     /* ─────────────────────── Clientes ─────────────────────── */
 
     function renderCustomers(c) {
+        if (!$('[data-cust="total"]')) return;
         $('[data-cust="total"]').textContent = int.format(c.total);
         $('[data-cust="new"]').textContent = '+' + int.format(c.new_this_month);
         $('[data-cust="returning"]').textContent = c.returning_pct + '%';
@@ -402,6 +413,7 @@
 
     function renderChannels(data) {
         const wrap = $('#channelsList');
+        if (!wrap) return;
         const section = $('#canais');
         const c = data.channels;
         if (!c || (!c.physical && !c.online)) {
@@ -439,6 +451,7 @@
 
     function renderCategories(data) {
         const list = $('#catsList');
+        if (!list) return;
         const section = $('#categorias');
         const cats = data.category_performance;
         if (!cats || !cats.length) {
@@ -468,6 +481,7 @@
     /* ──────────────────────── Estoque ──────────────────────── */
 
     function renderStock(s) {
+        if (!$('[data-stock="score"]')) return;
         const total = s.total_products || (s.healthy + s.low + s.out) || 0;
         const attention = s.low + s.out;
         const score = total ? Math.round((s.healthy / total) * 100) : 0;
@@ -553,6 +567,7 @@
 
     function renderRecentOrders(orders) {
         const list = $('#ordersList');
+        if (!list) return;
         list.innerHTML = '';
         if (!orders || !orders.length) {
             list.innerHTML = '<li class="empty">Nenhum pedido ainda.</li>';
@@ -642,6 +657,36 @@
                 p.name, p.variant || '', p.stock, p.threshold, p.stock === 0 ? 'Esgotado' : 'Baixo'
             ]);
             downloadCsv('amo-reposicao-' + hoje + '.csv', metaBlock('Estoque e reposição', f) + toCsv(['Produto', 'Variação', 'Estoque', 'Mínimo', 'Situação'], rows));
+        } else if (kind === 'customers') {
+            const base = (d.customers && d.customers.list) || [];
+            const rows = base.length
+                ? base.map((c) => [c.name, (c.city || '') + (c.state ? '/' + c.state : ''), c.orders, br(c.spent),
+                    c.last_order ? new Date(c.last_order).toLocaleDateString('pt-BR') : '', c.segment || ''])
+                : ((d.customers && d.customers.top) || []).map((c) => [c.name, '', c.orders, br(c.spent), '', '']);
+            downloadCsv('amo-clientes-' + hoje + '.csv', metaBlock('Clientes', f) +
+                toCsv(['Cliente', 'Cidade/UF', 'Pedidos', 'Total gasto (R$)', 'Última compra', 'Segmento'], rows));
+        } else if (kind === 'categories') {
+            const cats = d.category_performance || [];
+            const totalRev = cats.reduce((s, c) => s + (c.revenue || 0), 0) || 1;
+            const rows = cats.map((c) => [c.name, br(c.revenue), c.sold != null ? c.sold : '',
+                c.margin_pct != null ? c.margin_pct + '%' : '', Math.round((c.revenue / totalRev) * 100) + '%']);
+            downloadCsv('amo-categorias-' + hoje + '.csv', metaBlock('Desempenho por categoria', f) +
+                toCsv(['Categoria', 'Faturamento (R$)', 'Unidades', 'Margem', 'Participação'], rows));
+        } else if (kind === 'financial') {
+            // Deixa explícito o que entra em cada linha: faturamento ≠ recebido ≠ lucro.
+            const resumo = d.sales_summary || {};
+            const k = d.kpis || {};
+            const linha = (nome, valor, obs) => [nome, valor == null ? 'não informado' : br(valor), obs || ''];
+            const rows = [
+                linha('Faturamento bruto', k.month_revenue ? k.month_revenue.value : null, 'vendas do mês, exceto canceladas'),
+                linha('Descontos concedidos', resumo.discounts, 'abatimentos aplicados nas vendas'),
+                linha('Recebido', resumo.received, 'pagamentos já compensados'),
+                linha('Lucro estimado', d.profit ? d.profit.value : null,
+                    d.profit && d.profit.margin_pct != null ? 'margem de ' + d.profit.margin_pct + '%' : 'exige custo cadastrado'),
+                linha('Valor investido em estoque', d.stock ? d.stock.invested_value : null, 'custo × quantidade em estoque')
+            ];
+            downloadCsv('amo-financeiro-' + hoje + '.csv', metaBlock('Resumo financeiro', f) +
+                toCsv(['Indicador', 'Valor (R$)', 'O que entra'], rows));
         } else if (kind === 'print') {
             window.print();
         }
@@ -662,16 +707,36 @@
         });
     }
 
+    /* ────────── API compartilhada com os módulos por página ──────────
+       Os arquivos painel-*.js reaproveitam estes formatadores e escutam o
+       evento 'painel:dados' em vez de refazer fetch ou duplicar código. */
+    window.AmoPainel = {
+        money, int, esc, timeAgo, deltaChip,
+        STATUS, CANAIS, COR,
+        formatoMoedaCurta: moneyShort
+    };
+
+    /* Avisa os módulos de página que os dados chegaram. */
+    function publicarDados(data) {
+        // Guarda os dados para um módulo que seja avaliado depois do evento.
+        window.AMO_PAINEL_DADOS = data;
+        document.dispatchEvent(new CustomEvent('painel:dados', { detail: data }));
+    }
+
     /* ──────────────────────── Carga ──────────────────────── */
 
     async function loadDashboard() {
         const status = $('#status');
+        const periodBadge = $('#periodBadge');
+        const updatedAt = $('#updatedAt');
+        const chartTitle = $('#chartTitle');
         try {
             const data = await fetchDashboard();
             chartState.data = data;
-            if (data.period_label) $('#periodBadge').textContent = data.period_label;
-            if (data.generated_at) {
-                $('#updatedAt').textContent = new Date(data.generated_at)
+            syncPendingPill(data);
+            if (periodBadge && data.period_label) periodBadge.textContent = data.period_label;
+            if (updatedAt && data.generated_at) {
+                updatedAt.textContent = new Date(data.generated_at)
                     .toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
             }
             renderKpis(data);
@@ -681,19 +746,22 @@
             renderCustomers(data.customers);
             renderStock(data.stock);
             renderRecentOrders(data.recent_orders);
-            $('#chartTitle').textContent = PERIOD_LABELS[chartState.period];
+            if (chartTitle) chartTitle.textContent = PERIOD_LABELS[chartState.period];
             renderSalesChart();
             initChartFilters();
             initChannelFilter();
             initReports(data);
-            status.hidden = true;
+            publicarDados(data);
+            if (status) status.hidden = true;
         } catch (err) {
             console.error(err);
-            status.textContent = err && err.code === 'auth-cancelled'
-                ? 'Entre para ver o painel.'
-                : err.status === 401
-                    ? 'Sua sessão expirou. Entre novamente.'
-                    : 'Não foi possível carregar o painel. Recarregue a página.';
+            if (status) {
+                status.textContent = err && err.code === 'auth-cancelled'
+                    ? 'Entre para ver o painel.'
+                    : err.status === 401
+                        ? 'Sua sessão expirou. Entre novamente.'
+                        : 'Não foi possível carregar o painel. Recarregue a página.';
+            }
         }
     }
 

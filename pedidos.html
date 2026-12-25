@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Painel administrativo da Amo Cosméticos.">
+    <title>Pedidos | Amo Cosméticos</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="/css/dashboard.css">
+    <link rel="stylesheet" href="/css/auth.css">
+    <link rel="stylesheet" href="/css/auth-dashboard.css">
+    <link rel="shortcut icon" href="/favicon/favicon.ico" type="image/x-icon">
+</head>
+
+<body>
+    <!-- ░░░ NAVBAR (compartilhada pelo painel) ░░░ -->
+    <nav class="topnav" id="topnav" aria-label="Navegação do painel">
+        <a class="topnav-brand" href="/dashboard.html" aria-label="Amo Cosméticos — início do painel">
+            <span class="topnav-logo" role="img" aria-label="Amo Cosméticos"></span>
+            <span class="topnav-tag">Painel</span>
+        </a>
+
+        <ul class="topnav-menu" id="navMenu">
+            <li><a href="/dashboard.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z"/></svg>
+                Visão geral</a></li>
+            <li><a href="/vendas.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 4 7-9M19 6h-4M19 6v4"/></svg>
+                Vendas</a></li>
+            <li><a href="/estoque.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7"/></svg>
+                Estoque</a></li>
+            <li><a href="/clientes.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.4"/><path d="M3.5 20c0-3.3 2.5-5 5.5-5s5.5 1.7 5.5 5"/><path d="M16 5.2a3.2 3.2 0 0 1 0 6M20.5 20c0-2.6-1.4-4.2-3.5-4.8"/></svg>
+                Clientes</a></li>
+            <li><a href="/pedidos.html" class="is-active">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 10V6a3 3 0 0 1 6 0v4"/></svg>
+                Pedidos <span class="nav-pill" data-menu-pill="pending" hidden>0</span></a></li>
+            <li><a href="/relatorios.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6zM14 3v4h4"/><path d="M9 13h6M9 17h6"/></svg>
+                Relatórios</a></li>
+        </ul>
+
+        <div class="topnav-right">
+            <a class="nav-store" href="/index.html" title="Abrir a loja">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9l1-5h14l1 5M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M4 9h16M9 13h6"/></svg>
+                Ver loja
+            </a>
+
+            <div class="nav-user" id="navUser">
+                <button class="nav-user-btn" id="navUserBtn" type="button" aria-haspopup="true" aria-expanded="false">
+                    <span class="avatar avatar--brand">AC</span>
+                    <span class="nav-user-name"><strong>Equipe Amo</strong><span>Administrador</span></span>
+                    <svg class="nav-user-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                </button>
+                <div class="nav-user-menu" role="menu" aria-label="Opções da conta">
+                    <p>Conta</p>
+                    <a href="/index.html" role="menuitem">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+                        Configurações</a>
+                    <a href="/index.html" role="menuitem" class="is-logout">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 12H4M9 7l-5 5 5 5M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4"/></svg>
+                        Sair do painel</a>
+                </div>
+            </div>
+
+            <button class="nav-toggle" id="navToggle" type="button" aria-controls="navMenu" aria-label="Abrir ou fechar o menu" aria-expanded="false">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ░░░ CONTEÚDO ░░░ -->
+    <main class="main">
+        <div class="page-head">
+            <div>
+                <h1>Pedidos</h1>
+                <p class="page-sub">Pedidos dos dois canais, do recebimento à conclusão</p>
+            </div>
+            <p class="page-updated">Atualizado<br><strong id="updatedAt">—</strong></p>
+        </div>
+        <p class="status" id="status" role="status">Carregando o painel…</p>
+        <section id="pedidos" aria-label="Pedidos">
+            <div class="order-tiles">
+                <div class="stock-tile"><span>Total</span><strong data-ped="total">—</strong></div>
+                <div class="stock-tile"><span>Aguardando pagamento</span><strong data-ped="pending">—</strong></div>
+                <div class="stock-tile"><span>Pagos</span><strong data-ped="paid">—</strong></div>
+                <div class="stock-tile"><span>Enviados</span><strong data-ped="shipped">—</strong></div>
+                <div class="stock-tile"><span>Concluídos</span><strong data-ped="delivered">—</strong></div>
+                <div class="stock-tile"><span>Cancelados</span><strong data-ped="canceled">—</strong></div>
+            </div>
+            <div class="order-tiles order-tiles--4">
+                <div class="stock-tile"><span>Loja física</span><strong data-ped="physical">—</strong></div>
+                <div class="stock-tile"><span>Loja online</span><strong data-ped="online">—</strong></div>
+                <div class="stock-tile"><span>Pagamento pendente</span><strong data-ped="awaiting">—</strong></div>
+                <div class="stock-tile"><span>Valor total</span><strong data-ped="value">—</strong></div>
+            </div>
+        </section>
+        <div class="section-head">
+            <h2>Todos os pedidos</h2>
+            <span class="section-rule"></span>
+            <span class="section-tag">Loja física e online no mesmo lugar</span>
+        </div>
+
+        <div class="grid grid--main">
+            <article class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h2>Pedidos</h2>
+                        <span class="panel-subtitle">Clique em um pedido para ver o fluxo</span>
+                    </div>
+                    <div class="chip-group" id="pedCanal" role="tablist" aria-label="Filtrar por canal">
+                        <button type="button" class="chip is-active" data-order-channel="all" role="tab" aria-selected="true">Todos</button>
+                        <button type="button" class="chip" data-order-channel="physical" role="tab" aria-selected="false">Física</button>
+                        <button type="button" class="chip" data-order-channel="online" role="tab" aria-selected="false">Online</button>
+                    </div>
+                </div>
+
+                <div class="tbl-toolbar">
+                    <label class="tbl-search">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                        <input type="search" id="pedBusca" placeholder="Buscar por número ou cliente" aria-label="Buscar pedido">
+                    </label>
+                    <div class="chip-group" id="pedStatus" role="tablist" aria-label="Filtrar por status">
+                        <button type="button" class="chip is-active" data-order-status="all" role="tab" aria-selected="true">Todos</button>
+                        <button type="button" class="chip" data-order-status="pending" role="tab" aria-selected="false">Pendentes</button>
+                        <button type="button" class="chip" data-order-status="paid" role="tab" aria-selected="false">Pagos</button>
+                        <button type="button" class="chip" data-order-status="shipped" role="tab" aria-selected="false">Enviados</button>
+                        <button type="button" class="chip" data-order-status="delivered" role="tab" aria-selected="false">Concluídos</button>
+                        <button type="button" class="chip" data-order-status="canceled" role="tab" aria-selected="false">Cancelados</button>
+                    </div>
+                    <span class="tbl-count" id="pedCount"></span>
+                </div>
+
+                <div class="table-wrap">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Pedido</th>
+                                <th scope="col">Data</th>
+                                <th scope="col">Cliente</th>
+                                <th scope="col">Origem</th>
+                                <th scope="col" class="num">Valor</th>
+                                <th scope="col">Pagamento</th>
+                                <th scope="col">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tblPedidosBody"></tbody>
+                    </table>
+                </div>
+            </article>
+
+            <article class="panel">
+                <div class="panel-head">
+                    <div>
+                        <h2>Detalhe do pedido</h2>
+                        <span class="panel-subtitle">Fluxo e pagamento</span>
+                    </div>
+                </div>
+                <div id="pedDetalhe">
+                    <p class="detail-empty">Selecione um pedido na tabela para acompanhar o fluxo.</p>
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <!-- Dados de demonstração (usados só quando o backend não responde). -->
+    <script src="/js/dashboard-demo.js"></script>
+    <!-- <script src="/js/api.js"></script>
+    <script src="/js/auth-dashboard.js"></script> -->
+    <script src="/js/painel-pedidos.js"></script>
+    <script src="/js/dashboard.js"></script>
+</body>
+
+</html>
