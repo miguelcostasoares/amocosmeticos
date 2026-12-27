@@ -1,352 +1,808 @@
 /* ══════════════════════════════════════════════
-   AMO COSMÉTICOS — PÁGINA DE PRODUTO
-   Uma página só (produto.html) serve todos os produtos:
-     produto.html?id=kit-newhair
-     produto.html?id=perfume-encanto  ...
-   Produto e relacionados vêm 100% do backend, via js/produtos.js
-   (Amo.fetchRemoteProduct). Sem dados mockados neste arquivo.
+   AMO COSMÉTICOS — BASE ÚNICA DE PRODUTOS
+   Este arquivo é a fonte de tudo que mostra produto:
+   landing (vitrines), catálogo, página de produto e busca.
+
+   ►► EDITE OS PRODUTOS SÓ AQUI, no array PRODUCTS. ◄◄
+
+   Campos de cada produto:
+     id        identificador único (vira o endereço: produto.html?id=...)
+     name      nome           brand   marca
+     line      linha (id em LINES: capilar | corporal | acessorios | combos)
+     cat       subcategoria (um dos nomes em LINES[].subs)
+     needs     necessidades atendidas (ids em NEEDS)
+     price     preço atual    old     preço antigo (0 = sem oferta)
+     img       foto principal imgs    [opcional] fotos extras da galeria
+     desc      frase curta do card
+     about     descrição completa (página do produto)
+     benefits  lista de benefícios
+     howTo     modo de uso    size    conteúdo (ex: 300 ml)
+     rating    nota (0–5)     pop     popularidade (ordena "Mais vendidos")
+     stock     estoque (0 = esgotado, bloqueia a compra)
+     variants  [opcional] { label: 'Tamanho', options: [{ name, price, old, stock }] }
+     items     [só combos] ids dos produtos que compõem o combo.
+               A presença de `items` é o que define um combo: o card passa a
+               mostrar a tira com a foto de cada item e o selo de economia.
+
+   Deve ser carregado ANTES de cart.js, search.js e catalogo.js.
    ══════════════════════════════════════════════ */
 (function () {
   'use strict';
 
-  const A = window.Amo;
-  if (!A) return;
-  const { BRL, esc } = A;
+  /* ►► TAXONOMIA DO CATÁLOGO ◄◄
+     LINES e NEEDS agora vêm do backend (GET /api/lines e GET /api/needs
+     — ver fetchRemoteLines/fetchRemoteNeeds, mais abaixo) e são
+     preenchidas em loadTaxonomy(), chamada no boot deste arquivo.
+     Começam vazias; ficam como `let` porque são reatribuídas depois
+     do fetch, e o resto do arquivo (renderLines, filterList etc.)
+     continua lendo LINES/NEEDS normalmente, sem saber que a origem
+     mudou de estático para API. */
+  let LINES = [];
+  let NEEDS = [];
 
-  const PIX_OFF = 0.05;          // igual ao cart.js (CONFIG.pixDiscount)
-  const MAX_PARC = 12;           // igual ao cart.js (CONFIG.maxInstallments)
-  const MIN_PARC = 20;           // igual ao cart.js (CONFIG.minInstallment)
-  const REVIEWS_KEY = 'amo_reviews_v1';
+  /* ►► REDE DE SEGURANÇA — só entra em uso se a API estiver fora do ar
+     ou devolver vazio em /api/lines (ver loadTaxonomy). Mantém a home
+     funcional (menu de linhas, filtros do catálogo) mesmo sem backend,
+     ainda que sem a lista completa de necessidades. NÃO é a fonte de
+     verdade: é só o mínimo para a página não quebrar. */
+  const LINES_FALLBACK = [
+    { id: 'capilar', name: 'Linha capilar', blurb: 'Do banho à finalização',
+      subs: ['Kits', 'Shampoos', 'Máscaras', 'Óleos', 'Protetores térmicos', 'Perfumes capilares'] },
+    { id: 'corporal', name: 'Linha corporal', blurb: 'Pele macia e perfumada',
+      subs: ['Hidratantes', 'Esfoliantes', 'Body splashes'] },
+    { id: 'acessorios', name: 'Acessórios', blurb: 'Cuidado que continua fora do banho',
+      subs: ['Itens de cetim', 'Escovas', 'Toucas'] },
+    { id: 'combos', name: 'Combos', blurb: 'Produtos que se completam, por um preço melhor',
+      subs: [] }
+  ];
+  const NEEDS_FALLBACK = [];  // sem API, é preferível não mostrar necessidades erradas a inventar uma lista
 
-  const $ = (s, c) => (c || document).querySelector(s);
-  const slug = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-  const read = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
-  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* sem espaço */ } };
+  /* ►► CATÁLOGO REAL (preenchido só pela API) ◄◄
+     Nada mais fica hardcoded aqui: CATALOGO começa vazio e é preenchido
+     em loadTaxonomy(), chamada no boot, com o retorno de
+     fetchRemoteProducts() (GET /api/products — que já devolve só
+     produtos ativos, ver Config/ProductListQuery no backend).
+     find(), lists e renderVitrines passam a ler CATALOGO em vez do
+     array estático que existia aqui antes. */
+  let CATALOGO = [];
 
-  const id = new URLSearchParams(location.search).get('id');
-
-  /* `p` vem do banco via API (GET /api/products/<slug>), resolvido de
-     forma assíncrona em start() — só então a página monta. */
-  let p = null;
-  let opts = null;   // p.variants.options, quando houver variantes
-  let variant = null;
-  let qty = 1;
-
-  /* ──────────────── não encontrado ──────────────── */
-  function showMissing() {
-    document.querySelectorAll('.pdp > :not(#pdpMissing)').forEach((el) => { el.hidden = true; });
-    $('#pdpMissing').hidden = false;
-    const bar = $('#pdpBar');
-    if (bar) bar.remove();
-    document.title = 'Produto não encontrado — Amo Cosméticos';
+  /* linha a que uma subcategoria pertence (útil para produtos da API,
+     que só trazem a categoria) */
+  function lineOfCat(cat) {
+    const line = LINES.find((l) => l.subs.includes(cat) || l.name === cat);
+    return line ? line.id : '';
   }
 
-  /* define o estado inicial da compra a partir do produto resolvido */
-  function setupPurchaseState() {
-    opts = p.variants ? p.variants.options : null;
-    variant = opts
-      ? (opts.find((o) => o.price === p.price && (o.stock || 0) > 0) || opts.find((o) => (o.stock || 0) > 0) || opts[0])
-      : null;
-    qty = 1;
+  /* ══════════════════════════════════════════════
+     INTEGRAÇÃO COM A API (backend Flask)
+     Busca produtos reais do banco de dados.
+     Não depende de PRODUCTS (estáticos) em nenhum
+     momento — são funções isoladas de propósito,
+     para que os estáticos possam ser apagados no
+     futuro sem exigir nenhuma mudança aqui.
+
+     O transporte (onde fica a URL, como a requisição é feita) está
+     todo em js/api.js (window.AmoAPI). Aqui só traduzimos o JSON cru
+     da API para o shape que as telas já usam (id/cat/img/desc/...).
+     ══════════════════════════════════════════════ */
+
+  /**
+   * Converte um produto da LISTAGEM (GET /api/products) para o formato
+   * que o frontend já usa em todo lugar (cardHTML, filtros do catálogo
+   * etc.). A API usa `slug`/`category`/`main_image_url`/`short_description`;
+   * o frontend usa `id`/`cat`/`img`/`desc`.
+   */
+  function adaptApiProduct(apiProduct) {
+    return {
+      id: apiProduct.slug,
+      // ►► id NUMÉRICO real do banco (products.id). Usado só para favoritar
+      // (POST/DELETE /api/account/favorites/<dbId>, ver cardHTML/pcard-fav
+      // em script.js) — tudo mais do frontend (URLs, find(), combos)
+      // continua usando `id` (o slug), sem mudança.
+      dbId: apiProduct.id,
+      name: apiProduct.name,
+      brand: apiProduct.brand,
+      cat: apiProduct.category,
+      // a API agora devolve a linha pronta (slug de product_lines); lineOfCat()
+      // vira só um fallback para o raro caso de vir vazio/desconhecido.
+      line: apiProduct.line || lineOfCat(apiProduct.category),
+      needs: Array.isArray(apiProduct.needs) ? apiProduct.needs : [],
+      price: Number(apiProduct.price),
+      old: apiProduct.old_price != null ? Number(apiProduct.old_price) : 0,
+      img: apiProduct.main_image_url,
+      desc: apiProduct.short_description,
+      rating: Number(apiProduct.rating),
+      pop: apiProduct.popularity,
+      stock: apiProduct.stock_quantity,
+      // o catálogo público nunca recebe inativo do backend (filtro já cuida disso),
+      // mas o admin (produtos-dashboard.js) reaproveita esta mesma função e precisa do campo
+      active: apiProduct.is_active !== false
+    };
   }
 
-  const cur = () => ({
-    price: variant ? variant.price : p.price,
-    old: variant ? (variant.old || 0) : p.old,
-    stock: variant ? (variant.stock || 0) : A.stockOf(p)
+  /**
+   * Converte o DETALHE (GET /api/products/<slug>) para o shape completo
+   * que a página de produto espera — inclui galeria, benefícios, modo de
+   * uso, conteúdo e variantes (achatando o formato da API).
+   */
+  function adaptApiProductDetail(d) {
+    const variants = Array.isArray(d.variants) && d.variants.length
+      ? {
+          label: d.variants[0].variant_group_label,
+          options: d.variants.map((v) => ({
+            name: v.name,
+            price: Number(v.price),
+            old: v.old_price != null ? Number(v.old_price) : 0,
+            stock: v.stock_quantity
+          }))
+        }
+      : undefined;
+
+    // Combo: a API devolve os produtos componentes já resolvidos (slug,
+    // nome, preço, imagem). O resto do frontend (isCombo/comboItems em
+    // Amo) só entende `items` como uma lista de ids — então aqui a gente
+    // reduz ao id (slug) de cada componente, do jeito que o front espera.
+    const items = Array.isArray(d.items) && d.items.length
+      ? d.items.map((i) => i.slug)
+      : undefined;
+
+    return {
+      id: d.slug,
+      // ►► id numérico real do banco — ver nota em adaptApiProduct acima.
+      dbId: d.id,
+      name: d.name,
+      brand: d.brand,
+      cat: d.category,
+      line: d.line || lineOfCat(d.category),
+      needs: Array.isArray(d.needs) ? d.needs : [],
+      price: Number(d.price),
+      old: d.old_price != null ? Number(d.old_price) : 0,
+      img: d.main_image_url,
+      imgs: Array.isArray(d.gallery) ? d.gallery : [],
+      desc: d.short_description,
+      about: d.full_description || d.short_description,
+      benefits: Array.isArray(d.benefits) ? d.benefits : [],
+      howTo: d.how_to_use || '',
+      size: d.content_size || '',
+      rating: Number(d.rating),
+      pop: d.popularity,
+      stock: d.stock_quantity,
+      variants,
+      items
+    };
+  }
+
+  /**
+   * Busca a listagem de produtos direto do backend (GET /api/products).
+   * Aceita os mesmos filtros do catálogo (cat, q, price_max, sale_only,
+   * sort); ignora `page`/`page_size` em `params` porque esta função
+   * sempre busca TODAS as páginas e devolve a lista inteira já
+   * concatenada — quem decide como paginar na tela (ex.: catalogo.js,
+   * que pagina no client com "Mostrar mais") faz isso em cima do
+   * array completo, não da paginação da API.
+   * Devolve SEMPRE um array (vazio em caso de erro), já adaptado para o
+   * shape usado pelo restante do frontend.
+   */
+  async function fetchRemoteProducts(params, token) {
+    if (!window.AmoAPI) { console.error('[Amo] api.js não carregou antes de produtos.js'); return []; }
+    const MAX_PAGE_SIZE = 60; // mesmo teto de Config.MAX_PAGE_SIZE no backend (ProductListQuery)
+    try {
+      const baseParams = Object.assign({}, params, { page_size: MAX_PAGE_SIZE });
+      let page = 1;
+      let totalPages = 1;
+      const all = [];
+      do {
+        const data = await window.AmoAPI.listProducts(
+          Object.assign({}, baseParams, { page }),
+          token
+        );
+        const items = data && Array.isArray(data.items) ? data.items : [];
+        all.push(...items);
+        totalPages = (data && data.pagination && data.pagination.total_pages) || 1;
+        page += 1;
+      } while (page <= totalPages);
+      return all.map(adaptApiProduct);
+    } catch (err) {
+      console.error('[Amo] Falha ao buscar produtos da API:', err);
+      return [];
+    }
+  }
+
+  /**
+   * Busca o detalhe de UM produto no backend (GET /api/products/<slug>).
+   * Devolve o produto adaptado, ou null se não existir / der erro —
+   * assim a página de produto pode cair no estático ou no "não encontrado".
+   */
+  async function fetchRemoteProduct(slug) {
+    if (!window.AmoAPI) { console.error('[Amo] api.js não carregou antes de produtos.js'); return null; }
+    try {
+      const detail = await window.AmoAPI.getProduct(slug);
+      return detail ? adaptApiProductDetail(detail) : null;
+    } catch (err) {
+      if (err.status !== 404) console.error('[Amo] Falha ao buscar produto da API:', err);
+      return null;
+    }
+  }
+
+  /**
+   * Converte uma linha da API (GET /api/lines) para o shape que o
+   * frontend já usa em LINES: { id, name, blurb, subs: [nomes] }.
+   */
+  function adaptApiLine(apiLine) {
+    return {
+      id: apiLine.slug,
+      name: apiLine.name,
+      blurb: apiLine.blurb || '',
+      subs: Array.isArray(apiLine.categories) ? apiLine.categories.map((c) => c.name) : []
+    };
+  }
+
+  /**
+   * Converte uma necessidade da API (GET /api/needs) para o shape que
+   * o frontend já usa em NEEDS: { id, name, tone, hint }.
+   */
+  function adaptApiNeed(apiNeed) {
+    return {
+      id: apiNeed.slug,
+      name: apiNeed.name,
+      tone: apiNeed.tone,
+      hint: apiNeed.hint || ''
+    };
+  }
+
+  /**
+   * Busca as linhas de produto direto do backend (GET /api/lines).
+   * Devolve SEMPRE um array (vazio em caso de erro), já no shape de LINES.
+   */
+  async function fetchRemoteLines() {
+    if (!window.AmoAPI) { console.error('[Amo] api.js não carregou antes de produtos.js'); return []; }
+    try {
+      const data = await window.AmoAPI.listLines();
+      return Array.isArray(data) ? data.map(adaptApiLine) : [];
+    } catch (err) {
+      console.error('[Amo] Falha ao buscar linhas da API:', err);
+      return [];
+    }
+  }
+
+  /**
+   * Busca as necessidades em uso direto do backend (GET /api/needs).
+   * Devolve SEMPRE um array (vazio em caso de erro), já no shape de NEEDS.
+   */
+  async function fetchRemoteNeeds() {
+    if (!window.AmoAPI) { console.error('[Amo] api.js não carregou antes de produtos.js'); return []; }
+    try {
+      const data = await window.AmoAPI.listNeeds();
+      return Array.isArray(data) ? data.map(adaptApiNeed) : [];
+    } catch (err) {
+      console.error('[Amo] Falha ao buscar necessidades da API:', err);
+      return [];
+    }
+  }
+
+  /* ──────────────── helpers ──────────────── */
+  const BRL = (n) => 'R$' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+  const LOW_STOCK = 5;                         // "últimas unidades" a partir daqui
+  const WHATSAPP = '5599999999999';            // ►► TROQUE pelo número real (o mesmo do cart.js)
+
+  const find = (id) => CATALOGO.find((p) => p.id === id) || null;
+  const url = (p) => 'produto.html?id=' + encodeURIComponent(p.id);
+  const onSale = (p) => !!(p.old && p.old > p.price);
+  const off = (p) => (onSale(p) ? Math.round((1 - p.price / p.old) * 100) : 0);
+  const stockOf = (p) => (p.variants ? p.variants.options.reduce((s, o) => s + (o.stock || 0), 0) : (p.stock == null ? 99 : p.stock));
+
+  /* ──────────────── combos ────────────────
+     Um produto é combo quando tem `items`. O preço cheio de referência é
+     `old` (informado) ou, na falta dele, a soma dos itens avulsos. */
+  const isCombo = (p) => Array.isArray(p.items) && p.items.length > 0;
+  const comboItems = (p) => (isCombo(p) ? p.items.map(find).filter(Boolean) : []);
+  const comboFull = (p) => (p.old > 0 ? p.old : comboItems(p).reduce((s, i) => s + i.price, 0));
+  const comboSave = (p) => Math.max(0, comboFull(p) - p.price);
+
+  /* produto atende a uma necessidade (ids em NEEDS) */
+  const matchesNeed = (p, need) => !need || (Array.isArray(p.needs) && p.needs.includes(need));
+
+  /* ──────────────── O CARD (moldura simples) ────────────────
+     Mantém as classes .pcard-* porque cart.js e account.js
+     leem nome, marca, preço e foto por elas. */
+  /* tira com a foto e o nome de cada item do combo (só para combos) */
+  function comboStripHTML(p) {
+    const items = comboItems(p);
+    if (!items.length) return '';
+    return `
+      <ul class="pcard-combo" aria-label="Itens deste combo">
+        ${items.map((i) => `
+          <li class="pcard-combo-item">
+            <span class="pcard-combo-thumb"><img src="${esc(i.img)}" alt="" loading="lazy" draggable="false"></span>
+            <span class="pcard-combo-name">${esc(i.name)}</span>
+          </li>`).join('')}
+      </ul>`;
+  }
+
+  function cardHTML(p, opts) {
+    opts = opts || {};
+    const sale = onSale(p);
+    const out = stockOf(p) <= 0;
+    const combo = isCombo(p);
+    // ►► favoritos agora vêm da API (ver opts.favoriteIds, calculado uma vez
+    // por renderInto a partir de GET /api/account/favorites). Sem sessão
+    // logada ou sem o id numérico (p.dbId), o card nasce sem marcação —
+    // quem persiste o clique de verdade é script.js (toggleProductFav).
+    const fav = !!(opts.favoriteIds && p.dbId != null && opts.favoriteIds.has(p.dbId));
+    const favIdAttr = p.dbId != null ? ` data-fav-id="${esc(p.dbId)}"` : '';
+    /* Selos empilhados no canto. Posição no ranking e desconto podem
+       aparecer juntos — antes um escondia o outro e a numeração do
+       "mais vendidos" saía furada (Nº 2, Nº 4…). */
+    const selos = [];
+    if (out) {
+      selos.push('<span class="pcard-tag pcard-tag--out">Esgotado</span>');
+    } else {
+      if (opts.rank) selos.push(`<span class="pcard-tag">Nº ${opts.rank}</span>`);
+      if (combo && comboSave(p) > 0) selos.push(`<span class="pcard-tag pcard-tag--combo">Economize ${BRL(comboSave(p))}</span>`);
+      else if (sale) selos.push(`<span class="pcard-tag pcard-tag--sale">-${off(p)}%</span>`);
+    }
+    const tag = selos.length ? `<div class="pcard-tags">${selos.join('')}</div>` : '';
+
+    /* no combo, a tira de itens ocupa o lugar da descrição: diz mais com o
+       mesmo espaço e mantém a altura do card igual à das outras vitrines */
+    const middle = combo
+      ? comboStripHTML(p)
+      : (opts.noDesc ? '' : `<p class="pcard-desc">${esc(p.desc)}</p>`);
+
+    return `
+      <article class="pcard${sale ? ' pcard--sale' : ''}${out ? ' pcard--out' : ''}${combo ? ' pcard--combo' : ''}" data-id="${esc(p.id)}" data-cat="${esc(p.cat)}">
+        <div class="pcard-media">
+          <img src="${esc(p.img)}" alt="${esc(p.name)}" loading="lazy" draggable="false">
+          ${tag}
+          <button class="pcard-fav${fav ? ' is-fav' : ''}" type="button"${favIdAttr} aria-label="Favoritar ${esc(p.name)}" aria-pressed="${fav}"><svg class="ico" viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></button>
+        </div>
+        <div class="pcard-body">
+          <span class="pcard-brand">${esc(p.brand)}</span>
+          <h3 class="pcard-name"><a class="pcard-link" href="${url(p)}">${esc(p.name)}</a></h3>
+          ${middle}
+          <div class="pcard-foot">
+            <span class="pcard-price"><span class="now">${BRL(p.price)}</span>${sale ? `<span class="old">${BRL(p.old)}</span>` : ''}</span>
+            <button class="pcard-add" type="button" aria-label="Adicionar ${esc(p.name)} à sacola"${out ? ' disabled' : ''}><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  /* ══════════════════════════════════════════════
+     PRATELEIRA DE COMBOS (landing)
+     Marcação própria, diferente do card comum. Cada combo tem:
+       · uma bandeja com os produtos lado a lado, em molduras simples;
+       · entre eles, o botão "+" de comparação;
+       · o nome, os itens e o bloco de preço, que tem DOIS estados
+         empilhados na mesma célula do grid (a altura do card não muda):
+           - combo:     preço do combo, preço cheio riscado e a economia;
+           - separados: a notinha com o preço de cada produto e a soma,
+                        sem desconto nenhum — é o que o "+" mostra.
+     Estilos em css/combos.css; o clique do "+" é tratado em
+     alternarComparacao(), mais abaixo.
+     ══════════════════════════════════════════════ */
+
+  /* um produto do combo dentro da bandeja */
+  function comboProdHTML(i) {
+    return `
+            <figure class="combo-prod">
+              <img src="${esc(i.img)}" alt="${esc(i.name)}" loading="lazy" decoding="async" draggable="false">
+            </figure>`;
+  }
+
+  /* a linha que interliga os dois produtos — vive atrás do botão central.
+     São duas metades: ao comparar, cada uma recua para o seu produto e o
+     traço vertical "corta" a ligação no meio. Só entra quando há comparação. */
+  function comboWireHTML() {
+    return `
+            <span class="combo-wire" aria-hidden="true">
+              <i class="combo-wire-half combo-wire-half--left"></i>
+              <i class="combo-wire-half combo-wire-half--right"></i>
+              <i class="combo-cut"></i>
+            </span>`;
+  }
+
+  /* o nó central sobre a linha: botão de comparação quando há o que comparar,
+     senão só o sinal "+", decorativo. A tesoura convida a "cortar" a ligação;
+     ao comparar vira o elo de "voltar a juntar". */
+  function comboPlusHTML(p, comparavel) {
+    if (!comparavel) return '<span class="combo-plus" aria-hidden="true">+</span>';
+    return `
+            <button class="combo-plus" type="button" data-combo-compare aria-pressed="false"
+                    aria-controls="combo-precos-${esc(p.id)}"
+                    aria-label="Comparar com o preço dos produtos separados">
+              <span class="combo-plus-ico" aria-hidden="true">
+                <svg class="combo-plus-glyph combo-plus-glyph--cut" viewBox="0 0 24 24">
+                  <circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/>
+                  <path d="M20 4 8.4 15.6M14.6 14.4 20 20M8.4 8.4 12 12"/>
+                </svg>
+                <svg class="combo-plus-glyph combo-plus-glyph--join" viewBox="0 0 24 24">
+                  <path d="M9.5 13.5a4 4 0 0 0 6 .4l2.6-2.6a4 4 0 0 0-5.6-5.6l-1.3 1.2"/>
+                  <path d="M14.5 10.5a4 4 0 0 0-6-.4L5.9 12.7a4 4 0 0 0 5.6 5.6l1.3-1.2"/>
+                </svg>
+              </span>
+              <span class="combo-plus-txt" aria-hidden="true">comparar</span>
+            </button>`;
+  }
+
+  /* avaliação compacta (estrela + nota) ao lado do nome do combo */
+  function comboRatingHTML(p) {
+    if (!p.rating) return '';
+    const nota = p.rating.toFixed(1).replace('.', ',');
+    return `
+          <span class="combo-rating" aria-label="Avaliação ${nota} de 5">
+            <svg class="ico ico-fill" aria-hidden="true"><use href="#i-star"/></svg>${nota}
+          </span>`;
+  }
+
+  /* "o que vem no combo": marca, nome e tamanho de cada item. A coluna de
+     preço fica reservada e só é revelada (fade) quando a cliente compara,
+     então o layout não salta. */
+  function comboContentsHTML(itens) {
+    const linhas = itens.map((i) => `
+            <li class="combo-content">
+              <span class="combo-content-txt">
+                <span class="combo-content-name">${esc(i.name)}</span>
+                <span class="combo-content-meta">${esc(i.brand)}${i.size ? ' · ' + esc(i.size) : ''}</span>
+              </span>
+              <span class="combo-content-price">${BRL(i.price)}</span>
+            </li>`).join('');
+    return `
+          <ul class="combo-contents" aria-label="Produtos do combo">${linhas}
+          </ul>`;
+  }
+
+  function comboShelfHTML(p) {
+    const itens = comboItems(p);
+    const out = stockOf(p) <= 0;
+    const save = comboSave(p);
+    const cheio = comboFull(p);
+    /* a soma usa os mesmos preços que a lista mostra, para a conta fechar
+       aos olhos da cliente; só compara quando todos os itens foram achados */
+    const soma = itens.reduce((s, i) => s + i.price, 0);
+    const comparavel = save > 0 && itens.length > 1 && itens.length === p.items.length;
+    const pct = cheio > 0 ? Math.round((save / cheio) * 100) : 0;
+
+    const wire = comparavel ? comboWireHTML() : '';
+    const bandeja = itens.map((i, n) => (n ? comboPlusHTML(p, comparavel) : '') + comboProdHTML(i)).join('');
+
+    return `
+      <article class="combo-item${out ? ' is-out' : ''}${comparavel ? ' is-comparable' : ''}" data-id="${esc(p.id)}">
+        <div class="combo-tray">
+          <div class="combo-stage">${wire}${bandeja}</div>
+        </div>
+
+        <div class="combo-info">
+          <div class="combo-head">
+            <h3 class="combo-name"><a class="combo-link" href="${url(p)}">${esc(p.name)}</a></h3>
+            ${comboRatingHTML(p)}
+          </div>
+          ${p.desc ? `<p class="combo-desc">${esc(p.desc)}</p>` : ''}
+
+          ${comboContentsHTML(itens)}
+
+          <div class="combo-prices" id="combo-precos-${esc(p.id)}" aria-live="polite">
+            <div class="combo-state combo-state--pack">
+              <p class="combo-price">
+                <span class="combo-price-label">No combo</span>
+                <span class="now">${BRL(p.price)}</span>
+                ${save > 0 ? `<s class="old">${BRL(cheio)} separados</s>` : ''}
+              </p>
+              ${save > 0 ? `<span class="combo-save">Economize ${BRL(save)}${pct ? ` <b>· ${pct}%</b>` : ''}</span>` : ''}
+            </div>
+            ${comparavel ? `
+            <div class="combo-state combo-state--split">
+              <p class="combo-price">
+                <span class="combo-price-label">Comprando separado</span>
+                <span class="now">${BRL(soma)}</span>
+              </p>
+              <span class="combo-split-hint">Preço de cada produto acima</span>
+            </div>` : ''}
+          </div>
+
+          <button class="combo-add" type="button"${out ? ' disabled' : ''}
+                  data-cart-add data-id="${esc(p.id)}" data-name="${esc(p.name)}"
+                  data-brand="${esc(p.brand)}" data-price="${BRL(p.price)}"
+                  data-old="${save > 0 ? BRL(cheio) : ''}" data-img="${esc(p.img)}">
+            <span class="combo-add-txt">${out ? 'Esgotado' : 'Levar o combo'}</span>
+            ${out ? '' : '<svg class="ico"><use href="#i-arrow"/></svg>'}
+          </button>
+        </div>
+      </article>`;
+  }
+
+  /* desenha a prateleira em [data-combos] e devolve quantos combos entraram */
+  function renderCombos() {
+    const alvo = document.querySelector('[data-combos]');
+    if (!alvo) return 0;
+    const lista = lists.combos();
+    alvo.innerHTML = lista.map(comboShelfHTML).join('');
+    alvo.dataset.total = String(lista.length);
+    if (window.AmoCart && window.AmoCart.wire) window.AmoCart.wire();
+    return lista.length;
+  }
+
+  /**
+   * Ids numéricos (products.id) favoritados pela pessoa logada, vindos
+   * de GET /api/account/favorites. Cacheado em memória por sessão de
+   * página (invalidado no login/logout) para não refazer o GET a cada
+   * renderInto — várias vitrines da mesma página reaproveitam o resultado.
+   */
+  let favoriteIdsCache = null;   // Set<number> | null (null = ainda não carregado)
+  let favoriteIdsLoading = null; // Promise em andamento, se houver
+
+  function loadFavoriteIds() {
+    if (favoriteIdsCache) return Promise.resolve(favoriteIdsCache);
+    if (favoriteIdsLoading) return favoriteIdsLoading;
+    if (!window.AmoAuth || !window.AmoAuth.isAuthed() || !window.AmoAPI) {
+      favoriteIdsCache = new Set();
+      return Promise.resolve(favoriteIdsCache);
+    }
+    const token = window.AmoAuth.getToken();
+    if (!token) { favoriteIdsCache = new Set(); return Promise.resolve(favoriteIdsCache); }
+
+    favoriteIdsLoading = window.AmoAPI.listFavorites(token)
+      .then((list) => {
+        const ids = (Array.isArray(list) ? list : [])
+          .map((f) => f && f.product && f.product.id)
+          .filter((id) => id != null);
+        favoriteIdsCache = new Set(ids);
+        return favoriteIdsCache;
+      })
+      .catch((err) => {
+        console.error('[Amo] Falha ao buscar favoritos da API:', err);
+        favoriteIdsCache = new Set();
+        return favoriteIdsCache;
+      })
+      .finally(() => { favoriteIdsLoading = null; });
+    return favoriteIdsLoading;
+  }
+
+  // login/logout muda quem está logado: o cache de favoritos some e
+  // recarrega na próxima renderInto, sem vazar favoritos de outra conta
+  if (window.AmoAuth && typeof window.AmoAuth.onChange === 'function') {
+    window.AmoAuth.onChange(() => { favoriteIdsCache = null; });
+  }
+
+  function renderInto(el, list, opts) {
+    if (!el) return;
+    loadFavoriteIds().then((favoriteIds) => {
+      el.innerHTML = list.map((p, i) => cardHTML(p, Object.assign({ favoriteIds }, opts, opts && opts.ranked ? { rank: i + 1 } : {}))).join('');
+      if (window.AmoCart && window.AmoCart.wire) window.AmoCart.wire();
+    });
+  }
+
+  /* listas prontas.
+     Combos ficam de fora de "mais vendidos" e "em oferta": eles têm vitrine
+     própria, e repetir o mesmo item em duas faixas seguidas só polui a home. */
+  const avulso = (p) => !isCombo(p) && stockOf(p) > 0;
+  const lists = {
+    'mais-vendidos': () => CATALOGO.filter(avulso).sort((a, b) => b.pop - a.pop),
+    'ofertas': () => CATALOGO.filter((p) => avulso(p) && onSale(p)).sort((a, b) => off(b) - off(a)),
+    'combos': () => CATALOGO.filter((p) => isCombo(p) && stockOf(p) > 0).sort((a, b) => b.pop - a.pop),
+    'lancamentos': () => CATALOGO.slice().reverse()
+  };
+
+  /* <div class="prod-grid" data-vitrine="mais-vendidos" data-limit="15"></div>
+     em qualquer página vira uma vitrine automática.
+
+     `need` (opcional) é o id de uma necessidade em NEEDS: passando um valor,
+     todas as vitrines da página são refiltradas. Cada vitrine guarda em
+     data-total quantos produtos sobraram, para o vitrines.js decidir se
+     mostra o card "ver mais" e se esconde a faixa vazia. */
+  function renderVitrines(need) {
+    document.querySelectorAll('[data-vitrine]').forEach((el) => {
+      const kind = el.dataset.vitrine;
+      if (!lists[kind]) return;
+      const limit = parseInt(el.dataset.limit, 10) || 4;
+      const list = lists[kind]().filter((p) => matchesNeed(p, need));
+      /* a numeração "Nº 1, Nº 2…" só faz sentido no ranking completo */
+      renderInto(el, list.slice(0, limit), { ranked: kind === 'mais-vendidos' && !need });
+      el.dataset.rendered = '1';
+      el.dataset.total = String(list.length);
+    });
+  }
+
+  /* coração: quem persiste o clique de verdade (POST/DELETE
+     /api/account/favorites/<id>) é script.js (toggleProductFav,
+     delegado em document, cobre qualquer .pcard-fav da página,
+     venha ele daqui ou de qualquer outro lugar). Nada a fazer aqui. */
+
+  /* Botão "+" da prateleira de combos: liga e desliga a comparação.
+     Ligado, o combo troca o preço com desconto pela notinha dos produtos
+     separados (preço cheio, sem economia); desligado, volta ao combo.
+     Os dois estados já estão no HTML — aqui só se marca qual aparece. */
+  const CORTE_MS = 560;
+
+  /* dispara o "corte" uma única vez, em qualquer sentido: reinicia a animação
+     forçando reflow e tira a classe quando ela termina */
+  function dispararCorte(item) {
+    item.classList.remove('is-cutting');
+    void item.offsetWidth;
+    item.classList.add('is-cutting');
+    clearTimeout(item._corteTimer);
+    item._corteTimer = setTimeout(() => item.classList.remove('is-cutting'), CORTE_MS);
+  }
+
+  function alternarComparacao(btn) {
+    const item = btn.closest('.combo-item');
+    if (!item) return;
+    const comparando = item.classList.toggle('is-comparing');
+    btn.setAttribute('aria-pressed', String(comparando));
+    btn.setAttribute('aria-label', comparando
+      ? 'Voltar ao preço do combo'
+      : 'Comparar com o preço dos produtos separados');
+    const txt = btn.querySelector('.combo-plus-txt');
+    if (txt) txt.textContent = comparando ? 'voltar' : 'comparar';
+    dispararCorte(item);
+  }
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-combo-compare]');
+    if (btn) alternarComparacao(btn);
   });
 
-  /* ──────────────── textos fixos ──────────────── */
-  function fillStatic() {
-    const catUrl = '/catalogo.html?cat=' + encodeURIComponent(p.cat);
-    $('#pdpCrumbCat').textContent = p.cat;
-    $('#pdpCrumbCat').href = catUrl;
-    $('#pdpCrumbName').textContent = p.name;
+  /* ══════════════════════════════════════════════
+     JANELA DE DESTAQUE DA FOTO (LIGHTBOX)
+     Clicar numa foto de produto da prateleira abre uma janela central com a
+     imagem em destaque e as fotos do combo num carrossel de miniaturas.
+     Estilos em css/combos.css.
+     ══════════════════════════════════════════════ */
 
-    $('#pdpBrand').textContent = p.brand;
-    $('#pdpBrand').href = '/catalogo.html?q=' + encodeURIComponent(p.brand);
-    $('#pdpName').textContent = p.name;
-    $('#pdpLead').textContent = p.desc;
-    $('#pdpBarName').textContent = p.name;
+  let lbEl = null;        // o elemento da janela (criado uma vez, sob demanda)
+  let lbItens = [];       // os produtos do combo aberto, na ordem da bandeja
+  let lbRetorno = null;   // para quem devolver o foco ao fechar
 
-    const full = Math.round(p.rating || 0);
-    $('#pdpRating').innerHTML =
-      `<span class="pdp-stars" aria-hidden="true">${'★'.repeat(full)}<i>${'★'.repeat(5 - full)}</i></span>` +
-      `<span><b>${String(p.rating.toFixed(1)).replace('.', ',')}</b> de 5</span>`;
-    $('#pdpRating').setAttribute('aria-label', `Nota ${String(p.rating).replace('.', ',')} de 5. Ver avaliações`);
+  /* cria a janela uma única vez e devolve o elemento */
+  function garantirLightbox() {
+    if (lbEl) return lbEl;
+    lbEl = document.createElement('div');
+    lbEl.className = 'combo-lightbox';
+    lbEl.setAttribute('aria-hidden', 'true');
+    lbEl.innerHTML = `
+      <div class="combo-lb-backdrop" data-lb-close></div>
+      <div class="combo-lb-dialog" role="dialog" aria-modal="true" aria-label="Fotos do combo">
+        <button class="combo-lb-close" type="button" data-lb-close aria-label="Fechar janela">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        </button>
+        <figure class="combo-lb-stage">
+          <img class="combo-lb-img" alt="" draggable="false">
+          <figcaption class="combo-lb-caption"></figcaption>
+        </figure>
+        <div class="combo-lb-thumbs" role="group" aria-label="Imagens do combo"></div>
+      </div>`;
+    document.body.appendChild(lbEl);
 
-    $('#pdpAbout').textContent = p.about || p.desc;
-    $('#pdpBenefits').innerHTML = (p.benefits || []).map((b) =>
-      `<li><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${esc(b)}</li>`).join('');
-    $('#pdpHowTo').textContent = p.howTo || 'Siga as instruções da embalagem.';
-
-    const spec = [['Marca', p.brand], ['Categoria', p.cat], ['Conteúdo', p.size], ['Código', p.id]].filter((r) => r[1]);
-    $('#pdpSpec').innerHTML = spec.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
-
-    $('#pdpRelLink').href = catUrl;
-
-    // WhatsApp com o produto já na mensagem
-    const msg = encodeURIComponent(`Olá! Tenho uma dúvida sobre o produto ${p.name}: ${location.href}`);
-    $('#pdpWa').href = `https://wa.me/${A.WHATSAPP}?text=${msg}`;
-    $('#pdpNotify').href = `https://wa.me/${A.WHATSAPP}?text=${encodeURIComponent(`Olá! Quero ser avisada quando o ${p.name} voltar ao estoque.`)}`;
-
-    // favoritos (mesma lista do account.js)
-    const fav = $('#pdpFav');
-    if (A.likedNames().includes(p.name)) { fav.classList.add('is-fav'); fav.setAttribute('aria-pressed', 'true'); }
-    fav.setAttribute('aria-label', 'Favoritar ' + p.name);
-    fav.addEventListener('click', () => setTimeout(() => {
-      const key = 'amo_likes_v1';
-      const rest = read(key, []).filter((x) => x.name !== p.name);
-      write(key, fav.classList.contains('is-fav')
-        ? [{ name: p.name, brand: p.brand, img: p.img, price: BRL(p.price) }].concat(rest).slice(0, 20)
-        : rest);
-    }, 0));
+    lbEl.addEventListener('click', (e) => {
+      if (e.target.closest('[data-lb-close]')) { fecharLightbox(); return; }
+      const t = e.target.closest('[data-lb-idx]');
+      if (t) selecionarFoto(parseInt(t.dataset.lbIdx, 10));
+    });
+    return lbEl;
   }
 
-  /* ──────────────── galeria ──────────────── */
-  function gallery() {
-    const imgs = [p.img].concat(p.imgs || []);
-    const main = $('#pdpImg');
-    main.src = imgs[0];
-    main.alt = p.name;
-    const box = $('#pdpThumbs');
-    if (imgs.length < 2) { box.hidden = true; return; }
-    box.innerHTML = imgs.map((src, i) =>
-      `<button type="button" class="pdp-thumb${i === 0 ? ' is-active' : ''}" aria-label="Foto ${i + 1} de ${imgs.length}" aria-pressed="${i === 0}">
-         <img src="${esc(src)}" alt="" loading="lazy" draggable="false"></button>`).join('');
-    box.addEventListener('click', (e) => {
-      const b = e.target.closest('.pdp-thumb');
-      if (!b) return;
-      box.querySelectorAll('.pdp-thumb').forEach((t) => { t.classList.remove('is-active'); t.setAttribute('aria-pressed', 'false'); });
-      b.classList.add('is-active');
-      b.setAttribute('aria-pressed', 'true');
-      main.src = b.querySelector('img').getAttribute('src');
+  /* troca a foto em destaque e marca a miniatura ativa */
+  function selecionarFoto(idx) {
+    const item = lbItens[idx];
+    if (!lbEl || !item) return;
+    const img = lbEl.querySelector('.combo-lb-img');
+    img.src = item.img;
+    img.alt = item.name;
+    lbEl.querySelector('.combo-lb-caption').textContent = item.name;
+    lbEl.querySelectorAll('.combo-lb-thumb').forEach((b, n) => {
+      const ativo = n === idx;
+      b.classList.toggle('is-active', ativo);
+      b.setAttribute('aria-current', ativo ? 'true' : 'false');
     });
   }
 
-  /* ──────────────── variações ──────────────── */
-  function variants() {
-    if (!opts) return;
-    $('#pdpVariants').hidden = false;
-    const chips = $('#pdpChips');
-    chips.setAttribute('aria-label', p.variants.label);
-    const paint = () => {
-      $('#pdpVariantsLabel').innerHTML = `${esc(p.variants.label)}: <b>${esc(variant.name)}</b>`;
-      chips.innerHTML = opts.map((o, i) => {
-        const out = (o.stock || 0) <= 0;
-        const on = o === variant;
-        return `<button type="button" role="radio" class="pdp-chip${on ? ' is-on' : ''}${out ? ' is-out' : ''}" data-i="${i}" aria-checked="${on}"${out ? ' aria-disabled="true"' : ''}>${esc(o.name)}</button>`;
-      }).join('');
-    };
-    paint();
-    chips.addEventListener('click', (e) => {
-      const b = e.target.closest('.pdp-chip');
-      if (!b || b.classList.contains('is-out')) return;
-      variant = opts[+b.dataset.i];
-      qty = 1;
-      paint();
-      update();
-    });
+  function abrirLightbox(itens, idx) {
+    if (!itens || !itens.length) return;
+    lbItens = itens;
+    lbRetorno = document.activeElement;
+    const el = garantirLightbox();
+    el.querySelector('.combo-lb-thumbs').innerHTML = itens.map((i, n) => `
+      <button class="combo-lb-thumb" type="button" data-lb-idx="${n}" aria-label="Ver ${esc(i.name)}">
+        <img src="${esc(i.img)}" alt="" loading="lazy" draggable="false">
+      </button>`).join('');
+    selecionarFoto(idx || 0);
+    el.classList.add('is-open');
+    el.setAttribute('aria-hidden', 'false');
+    document.documentElement.classList.add('lb-lock');
+    el.querySelector('.combo-lb-close').focus();
   }
 
-  /* ──────────────── preço / estoque / botões ──────────────── */
-  function update() {
-    const c = cur();
-    const sale = c.old && c.old > c.price;
-    $('#pdpNow').textContent = BRL(c.price);
-    $('#pdpBarNow').textContent = BRL(c.price);
-    $('#pdpOld').textContent = sale ? BRL(c.old) : '';
-    $('#pdpOff').textContent = sale ? `-${Math.round((1 - c.price / c.old) * 100)}%` : '';
-    $('#pdpOff').hidden = !sale;
-    $('#pdpPix').innerHTML = `<b>${BRL(c.price * (1 - PIX_OFF))}</b> no Pix (${Math.round(PIX_OFF * 100)}% de desconto)`;
-    const n = Math.max(1, Math.min(MAX_PARC, Math.floor(c.price / MIN_PARC)));
-    $('#pdpParc').textContent = n > 1 ? `ou em até ${n}x de ${BRL(c.price / n)} no cartão` : 'no cartão de crédito';
-
-    const badge = $('#pdpBadge');
-    if (c.stock <= 0) { badge.hidden = false; badge.textContent = 'Esgotado'; badge.className = 'pdp-badge is-out'; }
-    else if (sale) { badge.hidden = false; badge.textContent = `-${Math.round((1 - c.price / c.old) * 100)}%`; badge.className = 'pdp-badge is-sale'; }
-    else badge.hidden = true;
-
-    const st = $('#pdpStock');
-    const out = c.stock <= 0;
-    if (out) { st.textContent = 'Esgotado no momento'; st.className = 'pdp-stock is-out'; }
-    else if (c.stock <= A.LOW_STOCK) { st.textContent = c.stock === 1 ? 'Última unidade' : `Últimas ${c.stock} unidades`; st.className = 'pdp-stock is-low'; }
-    else { st.textContent = 'Em estoque, pronto para envio'; st.className = 'pdp-stock is-ok'; }
-
-    const max = Math.max(1, Math.min(10, c.stock));
-    qty = Math.min(qty, max);
-    $('#pdpQty').value = qty;
-    $('#pdpQty').max = max;
-    $('#pdpMinus').disabled = out || qty <= 1;
-    $('#pdpPlus').disabled = out || qty >= max;
-    $('#pdpQty').disabled = out;
-
-    ['#pdpAdd', '#pdpBarAdd'].forEach((s) => { $(s).disabled = out; });
-    $('#pdpAdd').textContent = out ? 'Produto esgotado' : 'Adicionar à sacola';
-    $('#pdpBuyNow').hidden = out;
-    $('#pdpNotify').hidden = !out;
+  function fecharLightbox() {
+    if (!lbEl) return;
+    lbEl.classList.remove('is-open');
+    lbEl.setAttribute('aria-hidden', 'true');
+    document.documentElement.classList.remove('lb-lock');
+    if (lbRetorno && lbRetorno.focus) lbRetorno.focus();
   }
 
-  /* ──────────────── sacola ──────────────── */
-  function addToBag(fromEl) {
-    const c = cur();
-    if (c.stock <= 0 || !window.AmoCart) return false;
-    const name = variant ? `${p.name} (${variant.name})` : p.name;
-    const item = {
-      id: slug(name),                        // mesmo id que os cards geram
-      name, brand: p.brand,
-      price: BRL(c.price), old: c.old ? BRL(c.old) : '',
-      img: p.img
-    };
-    for (let i = 0; i < qty; i++) window.AmoCart.add(item, i === 0 ? fromEl : null);
-    return true;
+  /* abre a janela ao clicar numa foto da prateleira de combos */
+  document.addEventListener('click', (e) => {
+    const fig = e.target.closest('.combo-stage .combo-prod');
+    if (!fig) return;
+    const item = fig.closest('.combo-item');
+    const p = item && find(item.dataset.id);
+    const itens = p ? comboItems(p) : [];
+    if (!itens.length) return;
+    e.preventDefault();
+    /* a posição da foto clicada define qual abre em destaque */
+    const figs = Array.from(item.querySelectorAll('.combo-stage .combo-prod'));
+    abrirLightbox(itens, Math.max(0, figs.indexOf(fig)));
+  });
+
+  /* Esc fecha a janela */
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && lbEl && lbEl.classList.contains('is-open')) fecharLightbox();
+  });
+
+  /* ──────────────── API PÚBLICA ──────────────── */
+  Object.defineProperty(window, 'AMO_PRODUCTS', { get: () => CATALOGO }); // agora é o catálogo real vindo da API (ver loadTaxonomy)
+  window.Amo = {
+    BRL, esc, find, url, onSale, off, stockOf, LOW_STOCK, WHATSAPP, cardHTML, renderInto, lists,
+    get LINES() { return LINES; }, // getters: LINES/NEEDS são reatribuídas após o fetch (ver loadTaxonomy)
+    get NEEDS() { return NEEDS; }, // um objeto espalhado congelaria o array vazio inicial
+    lineOfCat,
+    isCombo, comboItems, comboFull, comboSave,        // combos
+    comboShelfHTML, renderCombos,                     // prateleira de combos
+    matchesNeed,                                      // usado por renderVitrines
+    renderVitrines,
+    // ►► Queridinhos da semana saiu daqui: agora é montado em script.js
+    // direto da API (GET /api/weekly-picks), sem curadoria fixa neste arquivo.
+    fetchRemoteProducts, // ►► catalogo.js: puxa a lista real do banco (GET /api/products)
+    fetchRemoteProduct,  // ►► produto.js: puxa o detalhe real do banco (GET /api/products/<slug>)
+    fetchRemoteLines,    // ►► puxa as linhas do banco (GET /api/lines)
+    fetchRemoteNeeds,    // ►► puxa as necessidades do banco (GET /api/needs)
+    whenReady: () => boot()   // ►► aguarda LINES/NEEDS estarem prontas (reais ou fallback), sem duplicar fetch
+  };
+
+  /**
+   * Busca LINES e NEEDS no backend antes do primeiro desenho da página.
+   * Precisa rodar antes de qualquer render que dependa delas (lineOfCat,
+   * renderLines, renderNeeds em catalogo.js etc.).
+   *
+   * Se a API falhar ou devolver lista vazia, cai no fallback estático
+   * mínimo (LINES_FALLBACK/NEEDS_FALLBACK) em vez de deixar a home sem
+   * nenhuma linha/categoria para navegar.
+   */
+  async function loadTaxonomy() {
+    const [lines, needs, produtos] = await Promise.all([fetchRemoteLines(), fetchRemoteNeeds(), fetchRemoteProducts({})]);
+    LINES = lines.length ? lines : LINES_FALLBACK;
+    NEEDS = needs.length ? needs : NEEDS_FALLBACK;
+    CATALOGO = produtos; // só produtos reais e ativos (API já filtra); vazio se a API falhar
+    if (!lines.length) console.warn('[Amo] /api/lines indisponível ou vazio — usando fallback estático de linhas.');
+    if (!produtos.length) console.warn('[Amo] /api/products indisponível ou vazio — nenhuma vitrine terá produtos.');
   }
 
-  function bind() {
-    $('#pdpMinus').addEventListener('click', () => { qty = Math.max(1, qty - 1); update(); });
-    $('#pdpPlus').addEventListener('click', () => { qty += 1; update(); });
-    $('#pdpQty').addEventListener('change', (e) => { qty = Math.max(1, parseInt(e.target.value, 10) || 1); update(); });
-
-    $('#pdpAdd').addEventListener('click', (e) => addToBag(e.currentTarget));
-    $('#pdpBarAdd').addEventListener('click', (e) => addToBag(e.currentTarget));
-    $('#pdpBuyNow').addEventListener('click', (e) => { if (addToBag(null)) window.AmoCart.open(); });
-
-    // barra fixa no celular: aparece quando o botão principal sai da tela
-    const bar = $('#pdpBar');
-    if ('IntersectionObserver' in window) {
-      new IntersectionObserver(([en]) => {
-        const show = !en.isIntersecting && en.boundingClientRect.top < 0;
-        bar.classList.toggle('is-on', show);
-        bar.setAttribute('aria-hidden', String(!show));
-        $('#pdpBarAdd').tabIndex = show ? 0 : -1;
-      }).observe($('#pdpBuy'));
-    }
+  // vitrines já presentes no HTML acima deste <script> renderizam na hora,
+  // antes do script.js/account.js, para que eles enxerguem os cards.
+  function desenharTudo() {
+    renderVitrines();
+    renderCombos();
+    /* Queridinhos da semana agora é montado por script.js (initFavorites),
+       direto de GET /api/weekly-picks — independente deste boot. */
+    /* avisa o vitrines.js que os cards já estão no DOM: ele reavalia quais
+       faixas esconder (as realmente vazias) e remede a rolagem. Sem este
+       aviso, como o desenho é assíncrono, as faixas eram escondidas antes
+       de os produtos chegarem e nunca voltavam. */
+    document.dispatchEvent(new CustomEvent('amo:vitrines'));
   }
 
-  /* ──────────────── avaliações (salvas neste navegador) ────────────────
-     Quando houver backend, troque read/write por chamadas à API. */
-  function reviews() {
-    const all = read(REVIEWS_KEY, {});
-    const list = all[p.id] || [];
-    $('#pdpRevScore').innerHTML =
-      `<b>${String(p.rating.toFixed(1)).replace('.', ',')}</b><span class="pdp-stars" aria-hidden="true">${'★'.repeat(Math.round(p.rating))}<i>${'★'.repeat(5 - Math.round(p.rating))}</i></span><span>nota média</span>`;
-    $('#pdpRevList').innerHTML = list.length
-      ? list.map((r) => `
-          <article class="pdp-rev">
-            <header><b>${esc(r.nome)}</b><span class="pdp-stars" aria-label="${r.nota} de 5">${'★'.repeat(r.nota)}<i>${'★'.repeat(5 - r.nota)}</i></span></header>
-            <p>${esc(r.texto)}</p>
-            <time datetime="${esc(r.data)}">${new Date(r.data).toLocaleDateString('pt-BR')}</time>
-          </article>`).join('')
-      : '<p class="pdp-rev-empty">Ainda não há comentários sobre este produto. Comprou? Deixe o seu abaixo.</p>';
+  /* Promise única do boot: qualquer arquivo que precise que LINES/NEEDS
+     já estejam resolvidas (reais ou fallback) pode usar Amo.whenReady()
+     em vez de repetir fetchRemoteLines/fetchRemoteNeeds por conta própria. */
+  let bootPromise = null;
+
+  function boot() {
+    if (bootPromise) return bootPromise;   // evita rodar o boot duas vezes
+    bootPromise = loadTaxonomy().then(desenharTudo);
+    return bootPromise;
   }
 
-  function bindReviews() {
-    const form = $('#pdpRevForm');
-    form.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const fd = new FormData(form);
-      const nome = String(fd.get('nome') || '').trim();
-      const texto = String(fd.get('texto') || '').trim();
-      if (!nome || !texto) { $('#pdpRevHint').textContent = 'Preencha seu nome e o comentário para publicar.'; return; }
-      const all = read(REVIEWS_KEY, {});
-      (all[p.id] = all[p.id] || []).unshift({ nome, texto, nota: +fd.get('nota') || 5, data: new Date().toISOString() });
-      write(REVIEWS_KEY, all);
-      form.reset();
-      $('#pdpRevHint').textContent = 'Avaliação publicada. Obrigada!';
-      reviews();
-    });
-  }
-
-  /* ──────────────── relacionados ────────────────
-     Busca produtos direto na API: primeiro da mesma categoria (já
-     ordenados por popularidade no backend); se não fechar 4 cards,
-     completa com produtos de outras categorias, também da API.
-     ►► Mockados removidos: nunca mistura com window.AMO_PRODUCTS. */
-  async function related() {
-    if (!window.AmoAPI) { A.renderInto($('#pdpRelated'), []); return; }
-
-    const adapt = (item) => ({
-      ...item, id: item.slug, cat: item.category, img: item.main_image_url, pop: item.popularity
-    });
-
-    let sameCategory = [];
-    let rest = [];
-    try {
-      const sameCatData = await window.AmoAPI.listProducts({ cat: p.cat, sort: 'relevance', page_size: 8 });
-      sameCategory = (sameCatData.items || [])
-        .filter((item) => item.slug !== p.id)
-        .map(adapt);
-
-      if (sameCategory.length < 4) {
-        const restData = await window.AmoAPI.listProducts({ sort: 'relevance', page_size: 8 });
-        rest = (restData.items || [])
-          .filter((item) => item.slug !== p.id && item.category !== p.cat)
-          .map(adapt);
-      }
-    } catch (err) {
-      console.error('[Amo] Falha ao buscar relacionados da API:', err);
-    }
-
-    const combined = sameCategory.concat(rest);
-    const seen = new Set();
-    const unique = combined.filter((item) => (seen.has(item.id) ? false : (seen.add(item.id), true)));
-
-    A.renderInto($('#pdpRelated'), unique.slice(0, 4));
-  }
-
-  /* ──────────────── SEO ──────────────── */
-  function seo() {
-    document.title = `${p.name} — ${p.brand} | Amo Cosméticos`;
-    const md = document.querySelector('meta[name="description"]');
-    if (md) md.setAttribute('content', `${p.name}: ${p.desc} Compre na Amo Cosméticos.`);
-    const c = cur();
-    $('#pdpLd').textContent = JSON.stringify({
-      '@context': 'https://schema.org',
-      '@type': 'Product',
-      name: p.name,
-      image: [new URL(p.img, location.href).href],
-      description: p.about || p.desc,
-      sku: p.id,
-      brand: { '@type': 'Brand', name: p.brand },
-      offers: {
-        '@type': 'Offer',
-        url: location.href,
-        priceCurrency: 'BRL',
-        price: c.price.toFixed(2),
-        availability: c.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'
-      }
-    });
-  }
-
-  /* registra "visto recentemente" (mesma lista do account.js) */
-  function trackView() {
-    const key = 'amo_recent_products_v1';
-    const item = { name: p.name, brand: p.brand, img: p.img, price: BRL(p.price) };
-    write(key, [item].concat(read(key, []).filter((x) => x.name !== p.name)).slice(0, 8));
-  }
-
-  async function init() {
-    setupPurchaseState();
-    fillStatic();
-    gallery();
-    variants();
-    update();
-    bind();
-    reviews();
-    bindReviews();
-    await related();
-    seo();
-    trackView();
-  }
-
-  /* resolve o produto 100% via API. ►► Mockados removidos: nunca
-     cai mais em A.find(id) (array estático de produtos.js). */
-  async function start() {
-    p = A.fetchRemoteProduct ? await A.fetchRemoteProduct(id) : null;
-    if (!p) { showMissing(); return; }
-    await init();
-  }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-  else start();
+  boot();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 })();
