@@ -203,6 +203,67 @@
         el.classList.add('is-visible');
     }
 
+    /* Tooltip da rosca de estoque. Cada fatia mostra contagem + % do catálogo;
+       a fatia vermelha (esgotado) ainda lista os produtos sem estoque.
+       Fábrica: captura o total e a lista de esgotados do render atual. */
+    function stockTooltipHandler(total, esgotados) {
+        const DOT = ['dot--ok', 'dot--low', 'dot--out'];
+        const LEGENDA = [
+            'Acima do estoque mínimo',
+            'Abaixo do mínimo — repor em breve',
+            'Sem unidades — reposição urgente'
+        ];
+        return function (context) {
+            const { chart, tooltip } = context;
+            const parent = chart.canvas.closest('.panel--stock') || chart.canvas.parentNode;
+            let el = parent.querySelector('.stock-tooltip');
+            if (!el) {
+                el = document.createElement('div');
+                el.className = 'chart-tooltip stock-tooltip';
+                parent.appendChild(el);
+            }
+            if (tooltip.opacity === 0) { el.classList.remove('is-visible'); return; }
+
+            const point = tooltip.dataPoints[0];
+            const idx = point.dataIndex;
+            const value = point.parsed;
+            const pct = total ? Math.round((value / total) * 100) : 0;
+
+            let html =
+                '<span class="chart-tooltip__date"><span class="dot ' + DOT[idx] + '"></span>' +
+                    esc(point.label) + '</span>' +
+                '<div class="chart-tooltip__row"><span>Produtos</span><strong>' + int.format(value) + '</strong></div>' +
+                '<div class="chart-tooltip__row"><span>Do catálogo</span><strong>' + pct + '%</strong></div>';
+
+            if (idx === 2 && value > 0) {
+                // Lista os esgotados (máx. 6); sinaliza quando há mais sem detalhe na fila.
+                const nomes = esgotados.slice(0, 6).map((n) => '<li>' + esc(n) + '</li>').join('');
+                const restante = value - esgotados.length;
+                const extra = restante > 0
+                    ? '<li class="is-more">+ ' + int.format(restante) + ' sem detalhe na fila</li>' : '';
+                html += '<div class="stock-tooltip__title">Produtos esgotados</div>' +
+                    '<ul class="stock-tooltip__list">' + (nomes || '<li>—</li>') + extra + '</ul>';
+            } else {
+                html += '<div class="chart-tooltip__foot"><span>' + LEGENDA[idx] + '</span></div>';
+            }
+            el.innerHTML = html;
+
+            // Posiciona dentro do painel: abre abaixo do ponto quando a fatia
+            // está na metade superior (evita cortar no topo) e trava na horizontal.
+            const alturaCanvas = chart.canvas.clientHeight || 180;
+            const abaixo = tooltip.caretY < alturaCanvas * 0.55;
+            el.classList.toggle('is-below', abaixo);
+
+            const cx = chart.canvas.offsetLeft + tooltip.caretX;
+            const cy = chart.canvas.offsetTop + tooltip.caretY;
+            const meiaLargura = el.offsetWidth / 2;
+            const limite = (chart.canvas.closest('.panel--stock') || chart.canvas.parentNode).clientWidth;
+            el.style.left = Math.max(meiaLargura + 6, Math.min(cx, limite - meiaLargura - 6)) + 'px';
+            el.style.top = (abaixo ? cy + 16 : cy - 10) + 'px';
+            el.classList.add('is-visible');
+        };
+    }
+
     /* Devolve a série ativa (diária ou mensal) conforme o período escolhido. */
     function currentSeries() {
         const d = chartState.data;
@@ -504,11 +565,16 @@
         const total = s.total_products || (s.healthy + s.low + s.out) || 0;
         const attention = s.low + s.out;
         const score = total ? Math.round((s.healthy / total) * 100) : 0;
+        // Percentual arredondado de uma faixa sobre o total de produtos.
+        const pctCatalogo = (n) => (total ? Math.round((n / total) * 100) : 0) + '%';
 
         $('[data-stock="score"]').innerHTML = score + '<small>%</small>';
         $('[data-stock="healthy"]').textContent = int.format(s.healthy);
         $('[data-stock="low"]').textContent = int.format(s.low);
         $('[data-stock="out"]').textContent = int.format(s.out);
+        $('[data-stock="healthyPct"]').textContent = pctCatalogo(s.healthy);
+        $('[data-stock="lowPct"]').textContent = pctCatalogo(s.low);
+        $('[data-stock="outPct"]').textContent = pctCatalogo(s.out);
         $('[data-stock="total"]').textContent = int.format(total);
         $('[data-stock="attention"]').textContent = int.format(attention);
         $('[data-stock="units"]').textContent = int.format(s.units) + ' unidades em estoque';
@@ -522,29 +588,40 @@
         $('[data-stock="available"]').textContent = int.format(available) + ' un.';
         $('[data-stock="reserved"]').textContent = reserved !== null ? int.format(reserved) + ' un.' : '—';
 
-        // Barra segmentada: participação de cada faixa no total de produtos.
-        const pct = (n) => (total ? (n / total) * 100 : 0) + '%';
-        $('[data-stock="segHealthy"]').style.width = pct(s.healthy);
-        $('[data-stock="segLow"]').style.width = pct(s.low);
-        $('[data-stock="segOut"]').style.width = pct(s.out);
+        // Nomes dos produtos sem estoque — alimentam o tooltip da fatia vermelha.
+        const esgotados = (s.reposicao || [])
+            .filter((p) => p.stock === 0)
+            .map((p) => p.name);
 
-        // Medidor circular (percentual saudável).
+        // Gráfico de rosca: saudável / baixo / esgotado (verde / amarelo / vermelho).
         if (window.Chart) {
             const canvas = $('#stockGauge');
             if (chartState.gaugeChart) chartState.gaugeChart.destroy();
+
+            // Respeita quem pediu menos movimento e usa a cor do card como anel separador.
+            const semMovimento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            const corAnel = getComputedStyle(document.documentElement)
+                .getPropertyValue('--card').trim() || '#fff';
+
             chartState.gaugeChart = new window.Chart(canvas, {
                 type: 'doughnut',
                 data: {
-                    labels: ['Saudável', 'Atenção'],
+                    labels: ['Saudável', 'Baixo', 'Esgotado'],
                     datasets: [{
-                        data: [score, 100 - score],
-                        backgroundColor: [COR.lilasDeep, COR.lilasGhost],
-                        borderWidth: 0, borderRadius: 6
+                        data: [s.healthy, s.low, s.out],
+                        backgroundColor: [COR.ok, COR.warn, COR.danger],
+                        borderColor: corAnel, borderWidth: 2,
+                        hoverOffset: 6, hoverBorderColor: corAnel
                     }]
                 },
                 options: {
-                    maintainAspectRatio: false, cutout: '78%', rotation: -90, circumference: 360,
-                    plugins: { legend: { display: false }, tooltip: { enabled: false } }
+                    maintainAspectRatio: false, cutout: '68%',
+                    layout: { padding: 6 },
+                    animation: semMovimento ? false : { duration: 700, easing: 'easeOutQuart' },
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { enabled: false, external: stockTooltipHandler(total, esgotados) }
+                    }
                 }
             });
         }

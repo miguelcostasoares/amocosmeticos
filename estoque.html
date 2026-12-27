@@ -191,33 +191,70 @@
                     </div>
 
                     <div class="stock-grid">
+                        <!-- Gráfico de rosca: saudável / baixo / esgotado.
+                             Passe o cursor em cada fatia para ver o detalhe. -->
                         <div class="stock-gauge">
-                            <canvas id="stockGauge" aria-label="Percentual de produtos saudáveis"></canvas>
+                            <canvas id="stockGauge" role="img"
+                                aria-label="Distribuição do catálogo: produtos saudáveis, com estoque baixo e esgotados"></canvas>
                             <div class="stock-gauge__center">
                                 <strong data-stock="score">—<small>%</small></strong>
                                 <span>saudável</span>
                             </div>
                         </div>
 
-                        <div class="stock-bar-wrap">
-                            <div class="stock-bar" aria-hidden="true">
-                                <i class="seg--ok" data-stock="segHealthy" style="width:0"></i>
-                                <i class="seg--low" data-stock="segLow" style="width:0"></i>
-                                <i class="seg--out" data-stock="segOut" style="width:0"></i>
-                            </div>
-                            <ul class="stock-legend">
-                                <li><span class="lg-top"><span class="dot dot--ok"></span>Saudável</span><b data-stock="healthy">—</b></li>
-                                <li><span class="lg-top"><span class="dot dot--low"></span>Baixo</span><b data-stock="low">—</b></li>
-                                <li><span class="lg-top"><span class="dot dot--out"></span>Esgotado</span><b data-stock="out">—</b></li>
-                            </ul>
-                        </div>
+                        <!-- Legenda = identidade do gráfico (nunca só a cor) -->
+                        <ul class="stock-legend">
+                            <li class="lg--ok">
+                                <span class="lg-top"><span class="dot dot--ok"></span>Saudável</span>
+                                <b data-stock="healthy">—</b>
+                                <small><span data-stock="healthyPct">—</span> do catálogo</small>
+                            </li>
+                            <li class="lg--low">
+                                <span class="lg-top"><span class="dot dot--low"></span>Baixo</span>
+                                <b data-stock="low">—</b>
+                                <small><span data-stock="lowPct">—</span> do catálogo</small>
+                            </li>
+                            <li class="lg--out">
+                                <span class="lg-top"><span class="dot dot--out"></span>Esgotado</span>
+                                <b data-stock="out">—</b>
+                                <small><span data-stock="outPct">—</span> do catálogo</small>
+                            </li>
+                        </ul>
                     </div>
 
                     <div class="stock-tiles">
-                        <div class="stock-tile"><span>Produtos ativos</span><strong data-stock="total">—</strong></div>
-                        <div class="stock-tile"><span>Estoque disponível</span><strong data-stock="available">—</strong></div>
-                        <div class="stock-tile"><span>Reservado (pedidos)</span><strong data-stock="reserved">—</strong></div>
-                        <div class="stock-tile"><span>Precisam de atenção</span><strong data-stock="attention">—</strong></div>
+                        <div class="stock-tile">
+                            <span class="stock-tile__icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg>
+                            </span>
+                            <span class="stock-tile__label">Produtos ativos</span>
+                            <strong data-stock="total">—</strong>
+                            <small class="stock-tile__hint">no catálogo</small>
+                        </div>
+                        <div class="stock-tile">
+                            <span class="stock-tile__icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5l2.5 2.5 4.5-5"/></svg>
+                            </span>
+                            <span class="stock-tile__label">Estoque disponível</span>
+                            <strong data-stock="available">—</strong>
+                            <small class="stock-tile__hint">livre para venda</small>
+                        </div>
+                        <div class="stock-tile">
+                            <span class="stock-tile__icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>
+                            </span>
+                            <span class="stock-tile__label">Reservado (pedidos)</span>
+                            <strong data-stock="reserved">—</strong>
+                            <small class="stock-tile__hint">em pedidos abertos</small>
+                        </div>
+                        <div class="stock-tile stock-tile--attention">
+                            <span class="stock-tile__icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4"/><path d="M12 17h.01"/></svg>
+                            </span>
+                            <span class="stock-tile__label">Precisam de atenção</span>
+                            <strong data-stock="attention">—</strong>
+                            <small class="stock-tile__hint">baixo + esgotado</small>
+                        </div>
                     </div>
                 </article>
 

@@ -579,16 +579,16 @@ section[id], .panel[id] { scroll-margin-top: var(--nav-space); }
 /* ══════════════════════════════════════════════
    SAÚDE DO ESTOQUE (bloco reforçado)
    ══════════════════════════════════════════════ */
-.panel--stock { display: flex; flex-direction: column; }
+.panel--stock { display: flex; flex-direction: column; position: relative; }
 .stock-grid {
     display: grid;
     grid-template-columns: 200px 1fr;
     gap: 26px;
     align-items: center;
 }
-/* Medidor circular (percentual saudável) */
+/* Rosca saudável / baixo / esgotado — o centro guarda o % saudável */
 .stock-gauge { position: relative; width: 100%; aspect-ratio: 1; max-width: 200px; margin: 0 auto; }
-.stock-gauge canvas { position: relative; z-index: 1; }
+.stock-gauge canvas { position: relative; z-index: 1; cursor: pointer; }
 .stock-gauge__center {
     position: absolute; inset: 0;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -601,26 +601,24 @@ section[id], .panel[id] { scroll-margin-top: var(--nav-space); }
 .stock-gauge__center strong small { font-size: 1.1rem; font-weight: 600; color: var(--muted); }
 .stock-gauge__center span { font-size: .74rem; color: var(--muted); margin-top: 4px; }
 
-/* Barra segmentada saudável / baixo / esgotado */
-.stock-bar-wrap { display: flex; flex-direction: column; gap: 14px; }
-.stock-bar {
-    display: flex; height: 14px; border-radius: var(--r-full); overflow: hidden;
-    background: var(--bg-deep);
+/* Legenda da rosca: faixa, contagem e participação no catálogo */
+.stock-legend { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.stock-legend li {
+    display: flex; flex-direction: column; gap: 3px;
+    padding: 10px 12px;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--r-md);
+    background: var(--lilas-whisper);
 }
-.stock-bar i { display: block; height: 100%; transition: width var(--ease-slow); }
-.stock-bar .seg--ok { background: var(--ok-dot); }
-.stock-bar .seg--low { background: var(--warn-dot); }
-.stock-bar .seg--out { background: var(--danger-dot); }
-.stock-legend { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.stock-legend li { display: flex; flex-direction: column; gap: 2px; }
 .stock-legend .lg-top { display: inline-flex; align-items: center; gap: 7px; font-size: .78rem; color: var(--muted); }
-.stock-legend b { font-size: 1.3rem; font-weight: 700; color: var(--plum); font-variant-numeric: tabular-nums; }
+.stock-legend b { font-size: 1.35rem; font-weight: 700; color: var(--plum); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stock-legend small { font-size: .7rem; color: var(--muted-soft); font-variant-numeric: tabular-nums; }
 .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .dot--ok { background: var(--ok-dot); }
 .dot--low { background: var(--warn-dot); }
 .dot--out { background: var(--danger-dot); }
 
-/* Tiles resumo do estoque */
+/* Tiles resumo do estoque (base — reutilizada em outras páginas do painel) */
 .stock-tiles {
     display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
     margin-top: 20px;
@@ -633,6 +631,50 @@ section[id], .panel[id] { scroll-margin-top: var(--nav-space); }
 }
 .stock-tile span { display: block; font-size: .74rem; color: var(--muted); }
 .stock-tile strong { font-size: 1.25rem; font-weight: 700; color: var(--plum); font-variant-numeric: tabular-nums; }
+
+/* Tiles reforçados do Diagnóstico geral: ícone + rótulo + dica de contexto */
+.panel--stock .stock-tiles .stock-tile {
+    display: grid;
+    grid-template-columns: 38px 1fr;
+    column-gap: 12px; row-gap: 1px;
+    align-content: center;
+    padding: 14px;
+    transition: border-color var(--ease), background var(--ease);
+}
+.panel--stock .stock-tile__icon {
+    grid-column: 1; grid-row: 1 / span 3; align-self: center;
+    width: 38px; height: 38px; border-radius: var(--r-md);
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--card); color: var(--plum-soft);
+    border: 1px solid var(--border-soft);
+}
+.panel--stock .stock-tile__icon svg {
+    width: 19px; height: 19px; fill: none; stroke: currentColor;
+    stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.panel--stock .stock-tile__label { grid-column: 2; align-self: end; font-size: .74rem; color: var(--muted); }
+.panel--stock .stock-tiles .stock-tile strong { grid-column: 2; font-size: 1.35rem; line-height: 1.15; }
+.panel--stock .stock-tile__hint { grid-column: 2; font-size: .68rem; color: var(--muted-soft); }
+/* Acento quente quando há itens pedindo reposição */
+.panel--stock .stock-tile--attention { background: var(--warn-soft); border-color: var(--warn-dot); }
+.panel--stock .stock-tile--attention .stock-tile__icon { color: var(--warn); border-color: var(--warn-dot); }
+.panel--stock .stock-tile--attention strong { color: var(--warn); }
+
+/* Tooltip da rosca (herda o balão escuro de .chart-tooltip) */
+.stock-tooltip { min-width: 150px; max-width: 232px; }
+/* Quando a fatia está no topo, o balão abre para baixo do ponto */
+.stock-tooltip.is-below { transform: translate(-50%, 0); }
+.stock-tooltip .chart-tooltip__date { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 8px; }
+.stock-tooltip .chart-tooltip__date .dot { width: 9px; height: 9px; }
+.stock-tooltip__title {
+    margin-top: 9px; padding-top: 8px; font-size: .72rem; font-weight: 700;
+    color: rgba(255, 255, 255, .92); border-top: 1px solid rgba(255, 255, 255, .12);
+}
+.stock-tooltip__list { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.stock-tooltip__list li { font-size: .76rem; color: rgba(255, 255, 255, .82); display: flex; gap: 7px; }
+.stock-tooltip__list li::before { content: "•"; color: var(--danger-dot); }
+.stock-tooltip__list .is-more { color: rgba(255, 255, 255, .55); font-style: italic; }
+.stock-tooltip__list .is-more::before { content: ""; }
 
 /* Tiles de resumo de pedidos (página de Pedidos) */
 .order-tiles {
