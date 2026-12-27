@@ -497,6 +497,33 @@ body {
   box-shadow: 0 10px 26px rgba(150, 111, 154, 0.42);
 }
 
+/* botão "Área administrativa" — só aparece para quem logou como admin
+   (visibilidade controlada por auth.js, via o atributo hidden) */
+.nav-admin {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--white);
+  background: linear-gradient(120deg, var(--gold), var(--gold-deep));
+  border: none;
+  padding: 11px 22px;
+  border-radius: 44px;
+  cursor: pointer;
+  letter-spacing: 0.3px;
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(201, 169, 110, 0.35);
+  transition: background 0.3s, transform 0.2s, box-shadow 0.3s;
+}
+
+.nav-admin:hover {
+  background: linear-gradient(120deg, var(--gold-deep), var(--gold-deep));
+  transform: translateY(-2px);
+  box-shadow: 0 10px 26px rgba(184, 146, 86, 0.42);
+}
+
 /* botão de menu mobile (hambúrguer animado) */
 .nav-toggle {
   display: none;

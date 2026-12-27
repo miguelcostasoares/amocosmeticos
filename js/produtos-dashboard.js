@@ -1318,31 +1318,49 @@
         return escapeHtml(str).replace(/"/g, '&quot;');
     }
 
-    /* ════════════════════ Sidebar (igual ao dashboard, duplicado aqui pois
-       produtos.html é página separada e não compartilha runtime com dashboard.js) ════════════════════ */
-    function initSidebar() {
-        const mobile = window.matchMedia('(max-width: 900px)');
-        const body = document.body;
-        const toggle = $('#toggle');
-        const arrow = $('#arrow');
-        const sync = () => {
-            toggle.setAttribute('aria-expanded', String(body.classList.contains('menu-open')));
-            arrow.setAttribute('aria-expanded', String(!body.classList.contains('collapsed')));
-        };
-        const close = () => { body.classList.remove('menu-open'); sync(); };
+    /* ════════════════════ Navbar superior (topnav compartilhado do painel, mesmo
+       comportamento de dashboard.js; duplicado aqui pois produtos.html não
+       compartilha runtime com dashboard.js) ════════════════════ */
+    function initTopnav() {
+        const nav = $('#topnav');
+        if (!nav) return;
 
-        try { body.classList.toggle('collapsed', localStorage.getItem('amo_admin_collapsed') === '1'); } catch (e) { }
+        // Encolhe/ganha contraste ao rolar.
+        const onScroll = () => nav.classList.toggle('is-scrolled', window.scrollY > 20);
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
 
-        toggle.addEventListener('click', () => { body.classList.toggle('menu-open'); sync(); });
-        arrow.addEventListener('click', () => {
-            const collapsed = body.classList.toggle('collapsed');
-            try { localStorage.setItem('amo_admin_collapsed', collapsed ? '1' : '0'); } catch (e) { }
-            sync();
+        // Menu mobile (abre dentro da própria pílula).
+        const toggle = $('#navToggle');
+        toggle.addEventListener('click', () => {
+            const open = nav.classList.toggle('is-open');
+            toggle.setAttribute('aria-expanded', String(open));
         });
-        $('#overlay').addEventListener('click', close);
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
-        mobile.addEventListener('change', close);
-        sync();
+        // Fecha o menu mobile ao clicar em um link.
+        $('#navMenu').addEventListener('click', (e) => {
+            if (e.target.closest('a')) {
+                nav.classList.remove('is-open');
+                toggle.setAttribute('aria-expanded', 'false');
+            }
+        });
+
+        // Menu do usuário (dropdown).
+        const user = $('#navUser');
+        const userBtn = $('#navUserBtn');
+        userBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const open = user.classList.toggle('is-open');
+            userBtn.setAttribute('aria-expanded', String(open));
+        });
+        document.addEventListener('click', (e) => {
+            if (!user.contains(e.target)) { user.classList.remove('is-open'); userBtn.setAttribute('aria-expanded', 'false'); }
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                user.classList.remove('is-open'); userBtn.setAttribute('aria-expanded', 'false');
+                nav.classList.remove('is-open'); toggle.setAttribute('aria-expanded', 'false');
+            }
+        });
     }
 
     /* ════════════════════ Listeners ════════════════════ */
@@ -1480,7 +1498,7 @@
     }
 
     async function init() {
-        initSidebar();
+        initTopnav();
         initEvents();
         await loadFilterData();
         await Promise.all([loadSummary(), loadProducts()]);

@@ -45,9 +45,9 @@
             <li><a href="/pedidos.html">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1 12H6zM9 10V6a3 3 0 0 1 6 0v4"/></svg>
                 Pedidos <span class="nav-pill" data-menu-pill="pending" hidden>0</span></a></li>
-            <li><a href="/relatorios.html">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6zM14 3v4h4"/><path d="M9 13h6M9 17h6"/></svg>
-                Relatórios</a></li>
+            <li><a href="/produtos.html">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v4H9zM7 7h10v14H7z"/></svg>
+                Produtos</a></li>
         </ul>
 
         <div class="topnav-right">
@@ -390,110 +390,6 @@
             </article>
         </div>
 
-        <!-- ───── Relatórios ───── -->
-        <section id="relatorios" aria-label="Relatórios">
-            <div class="section-head">
-                <h2>Relatórios</h2>
-                <span class="section-rule"></span>
-                <span class="section-tag">Exportação dos dados do painel</span>
-            </div>
-
-            <!-- Filtros do relatório: escopo do que será exportado -->
-            <div class="report-filters" id="reportFilters">
-                <div class="filter-field">
-                    <label for="filterPeriod">Período</label>
-                    <select id="filterPeriod" data-filter="period">
-                        <option value="30d">Últimos 30 dias</option>
-                        <option value="7d">Últimos 7 dias</option>
-                        <option value="12m">Últimos 12 meses</option>
-                    </select>
-                </div>
-                <div class="filter-field">
-                    <label for="filterChannel">Canal</label>
-                    <select id="filterChannel" data-filter="channel">
-                        <option value="all">Todos os canais</option>
-                        <option value="physical">Loja física</option>
-                        <option value="online">Loja online</option>
-                    </select>
-                </div>
-                <div class="filter-field">
-                    <label for="filterCategory">Categoria</label>
-                    <select id="filterCategory" data-filter="category">
-                        <option value="all">Todas as categorias</option>
-                    </select>
-                </div>
-                <div class="filter-field">
-                    <label for="filterStatus">Status do pedido</label>
-                    <select id="filterStatus" data-filter="status">
-                        <option value="all">Todos</option>
-                        <option value="pending">Pendente</option>
-                        <option value="paid">Pago</option>
-                        <option value="shipped">Enviado</option>
-                        <option value="delivered">Entregue</option>
-                        <option value="canceled">Cancelado</option>
-                    </select>
-                </div>
-                <span class="filter-note">Os filtros definem o escopo das exportações abaixo.</span>
-            </div>
-
-            <div class="reports">
-                <article class="report-card">
-                    <span class="report-icon report-icon--sales" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 4 7-9M19 6h-4M19 6v4"/></svg>
-                    </span>
-                    <h3>Vendas por dia</h3>
-                    <p>Faturamento e número de pedidos dos últimos 30 dias, pronto para abrir no Excel.</p>
-                    <div class="report-actions">
-                        <button type="button" class="btn btn--primary" data-report="sales">
-                            <svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M5 21h14"/></svg>
-                            Exportar Excel
-                        </button>
-                    </div>
-                </article>
-
-                <article class="report-card">
-                    <span class="report-icon report-icon--products" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="M9 3h6v4H9zM7 7h10v14H7z"/></svg>
-                    </span>
-                    <h3>Mais vendidos</h3>
-                    <p>Ranking de produtos do mês com unidades vendidas e receita gerada.</p>
-                    <div class="report-actions">
-                        <button type="button" class="btn btn--primary" data-report="products">
-                            <svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M5 21h14"/></svg>
-                            Exportar Excel
-                        </button>
-                    </div>
-                </article>
-
-                <article class="report-card">
-                    <span class="report-icon report-icon--stock" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7"/></svg>
-                    </span>
-                    <h3>Estoque e reposição</h3>
-                    <p>Situação de cada produto na fila de reposição, com estoque atual e limite mínimo.</p>
-                    <div class="report-actions">
-                        <button type="button" class="btn btn--primary" data-report="stock">
-                            <svg viewBox="0 0 24 24"><path d="M12 3v12M8 11l4 4 4-4M5 21h14"/></svg>
-                            Exportar Excel
-                        </button>
-                    </div>
-                </article>
-
-                <article class="report-card">
-                    <span class="report-icon report-icon--full" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="M6 3h9l3 3v15H6zM14 3v4h4"/><path d="M9 13h6M9 17h6"/></svg>
-                    </span>
-                    <h3>Relatório completo</h3>
-                    <p>Visão consolidada do painel em PDF — use a impressão do navegador para salvar ou imprimir.</p>
-                    <div class="report-actions">
-                        <button type="button" class="btn" data-report="print">
-                            <svg viewBox="0 0 24 24"><path d="M6 9V3h12v6M6 18H4v-6h16v6h-2M8 14h8v7H8z"/></svg>
-                            Imprimir / PDF
-                        </button>
-                    </div>
-                </article>
-            </div>
-        </section>
     </main>
 
     <!-- Dados de demonstração (usados só quando o backend não responde). -->

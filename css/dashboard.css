@@ -796,39 +796,6 @@ section[id], .panel[id] { scroll-margin-top: var(--nav-space); }
 .status-badge--delivered { background: #e4eef7; color: #3a6ea5; }
 .status-badge--canceled { background: #f0ecef; color: var(--muted); }
 
-/* ══════════════════════════════════════════════
-   RELATÓRIOS
-   ══════════════════════════════════════════════ */
-.reports {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 18px;
-}
-.report-card {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    background: var(--card);
-    border: 1px solid var(--border);
-    border-radius: var(--r-xl);
-    padding: 22px;
-    box-shadow: var(--shadow-sm);
-    transition: transform var(--ease), box-shadow var(--ease);
-}
-.report-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
-.report-icon {
-    display: grid; place-items: center;
-    width: 46px; height: 46px; border-radius: var(--r-md);
-    background: var(--lilas-ghost); color: var(--lilas-deep);
-}
-.report-icon svg { width: 23px; height: 23px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
-.report-icon--sales { background: var(--ok-soft); color: var(--ok); }
-.report-icon--products { background: #f6efe0; color: var(--gold); }
-.report-icon--stock { background: var(--warn-soft); color: var(--warn); }
-.report-icon--full { background: var(--lilas-ghost); color: var(--lilas-deep); }
-.report-card h3 { font-family: var(--serif); font-weight: 600; font-size: 1.25rem; color: var(--plum); }
-.report-card p { font-size: .84rem; color: var(--muted); line-height: 1.5; flex: 1; }
-.report-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .btn {
     display: inline-flex; align-items: center; gap: 7px;
     font-family: inherit; font-size: .82rem; font-weight: 600;
@@ -873,6 +840,28 @@ section[id], .panel[id] { scroll-margin-top: var(--nav-space); }
    COMPARATIVO DE CANAIS (física × online)
    ══════════════════════════════════════════════ */
 .channels { display: flex; flex-direction: column; gap: 14px; }
+
+/* Resumo do comparativo: total faturado, pedidos e canal líder. */
+.channels-summary {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    padding: 14px; margin-bottom: 2px;
+    border: 1px solid var(--border-soft); border-radius: var(--r-md);
+    background: var(--lilas-whisper);
+}
+.chs-stat { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.chs-stat span { font-size: .72rem; color: var(--muted); }
+.chs-stat strong {
+    font-size: .98rem; font-weight: 700; color: var(--plum);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+/* Chip de participação ao lado do nome do canal. */
+.ch-share {
+    font-size: .66rem; font-weight: 600; color: var(--lilas-deep);
+    background: var(--lilas-ghost); padding: 2px 8px; border-radius: var(--r-full);
+}
+
 .channel-row {
     display: grid; grid-template-columns: 40px 1fr auto; align-items: center; gap: 14px;
     padding: 14px; border: 1px solid var(--border-soft); border-radius: var(--r-md);
@@ -883,7 +872,7 @@ section[id], .panel[id] { scroll-margin-top: var(--nav-space); }
 .channel-row--fisica .ch-ico { background: var(--lilas-ghost); color: var(--lilas-deep); }
 .channel-row--online .ch-ico { background: var(--ok-soft); color: var(--ok); }
 .ch-body { min-width: 0; }
-.ch-name { font-size: .9rem; font-weight: 600; color: var(--plum); }
+.ch-name { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 8px; font-size: .9rem; font-weight: 600; color: var(--plum); }
 .ch-body small { display: block; font-size: .76rem; color: var(--muted); margin: 2px 0 6px; }
 .ch-bar { height: 7px; border-radius: var(--r-full); background: #fff; overflow: hidden; }
 .ch-bar i { display: block; height: 100%; border-radius: inherit; transition: width var(--ease-slow); }
@@ -896,38 +885,34 @@ section[id], .panel[id] { scroll-margin-top: var(--nav-space); }
 /* ══════════════════════════════════════════════
    DESEMPENHO POR CATEGORIA
    ══════════════════════════════════════════════ */
+/* Resumo das categorias: quantidade, unidades e maior margem. */
+.cats-summary {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+    padding: 14px; margin-bottom: 18px;
+    border: 1px solid var(--border-soft); border-radius: var(--r-md);
+    background: var(--lilas-whisper);
+}
+.cats-stat { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cats-stat span { font-size: .72rem; color: var(--muted); }
+.cats-stat strong {
+    font-size: .98rem; font-weight: 700; color: var(--plum);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
 .cats { list-style: none; display: flex; flex-direction: column; gap: 16px; }
 .cats .empty { padding: 20px; text-align: center; color: var(--muted); font-size: .88rem; }
 .cat-item { display: flex; flex-direction: column; gap: 7px; }
 .cat-top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.cat-name { font-size: .9rem; font-weight: 600; color: var(--plum); }
+.cat-name { display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 600; color: var(--plum); }
+/* Marcador colorido que espelha a cor da barra da categoria. */
+.cat-dot { width: 9px; height: 9px; border-radius: var(--r-full); background: var(--cat-color, var(--lilas)); flex: none; }
 .cat-top strong { font-size: .9rem; font-weight: 700; color: var(--plum); font-variant-numeric: tabular-nums; }
 .cat-bar { height: 9px; border-radius: var(--r-full); background: var(--bg-deep); overflow: hidden; }
-.cat-bar i { display: block; height: 100%; border-radius: inherit; transition: width var(--ease-slow); }
-.cat-item:nth-child(1) .cat-bar i { background: var(--lilas-deep); }
-.cat-item:nth-child(2) .cat-bar i { background: var(--lilas); }
-.cat-item:nth-child(3) .cat-bar i { background: var(--gold); }
-.cat-item:nth-child(4) .cat-bar i { background: var(--rose); }
-.cat-foot { display: flex; justify-content: space-between; font-size: .74rem; color: var(--muted); }
-
-/* ══════════════════════════════════════════════
-   FILTROS DOS RELATÓRIOS
-   ══════════════════════════════════════════════ */
-.report-filters {
-    display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px;
-    background: var(--card); border: 1px solid var(--border); border-radius: var(--r-lg);
-    padding: 16px 20px; margin-bottom: 18px; box-shadow: var(--shadow-xs);
-}
-.filter-field { display: flex; flex-direction: column; gap: 5px; }
-.filter-field label { font-size: .72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
-.filter-field select {
-    font-family: inherit; font-size: .86rem; color: var(--plum);
-    padding: 9px 32px 9px 12px; border: 1px solid var(--border); border-radius: var(--r-sm);
-    background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b6a80' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center / 15px;
-    appearance: none; -webkit-appearance: none; cursor: pointer; min-width: 150px;
-}
-.filter-field select:hover { border-color: var(--lilas-light); }
-.report-filters .filter-note { margin-left: auto; font-size: .78rem; color: var(--muted-soft); align-self: center; }
+/* Cor da barra definida por categoria (via --cat-color no JS); suporta N categorias. */
+.cat-bar i { display: block; height: 100%; border-radius: inherit; background: var(--cat-color, var(--lilas)); transition: width var(--ease-slow); }
+.cat-foot { display: flex; justify-content: space-between; gap: 12px; font-size: .74rem; color: var(--muted); }
+.cat-meta { color: var(--plum-soft); font-weight: 500; font-variant-numeric: tabular-nums; }
 
 /* ══════════════════════════════════════════════
    RESPONSIVO
@@ -977,9 +962,6 @@ section[id], .panel[id] { scroll-margin-top: var(--nav-space); }
     .channel-filter { display: flex; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
     .channel-filter::-webkit-scrollbar { display: none; }
     .channel-filter button { flex: none; }
-    .report-filters .filter-note { margin-left: 0; }
-    .filter-field select { min-width: 0; width: 100%; }
-    .filter-field { flex: 1 1 140px; }
     .panel { padding: 18px 16px; }
     .section-head h2 { font-size: 1.45rem; }
 }
@@ -989,14 +971,14 @@ section[id], .panel[id] { scroll-margin-top: var(--nav-space); }
 }
 
 /* ══════════════════════════════════════════════
-   IMPRESSÃO (relatório em PDF via navegador)
+   IMPRESSÃO (versão para papel / PDF via navegador)
    ══════════════════════════════════════════════ */
 @media print {
     body { background: #fff; }
-    .topnav, .nav-toggle, .status, .panel-actions, .report-actions,
-    .reports, #relatorios, .whatsapp-btn { display: none !important; }
+    .topnav, .nav-toggle, .status, .panel-actions,
+    .whatsapp-btn { display: none !important; }
     .main { padding: 0; max-width: none; }
-    .panel, .kpi-card, .report-card { box-shadow: none; border-color: #ddd; break-inside: avoid; }
+    .panel, .kpi-card { box-shadow: none; border-color: #ddd; break-inside: avoid; }
     .grid--main, .grid--trio { grid-template-columns: 1fr 1fr; }
     .chart { height: 240px; }
 }

@@ -509,17 +509,34 @@
             { key: 'online', cls: 'online', name: 'Loja online',
               ico: '<path d="M3 5h18v11H3zM8 20h8M12 16v4"/>' }
         ];
+
+        // Totais do mês (soma dos dois canais) e canal líder por faturamento.
+        const totalRev = defs.reduce((s, d) => s + ((c[d.key] && c[d.key].revenue) || 0), 0);
+        const totalOrd = defs.reduce((s, d) => s + ((c[d.key] && c[d.key].orders) || 0), 0);
+        const lider = defs
+            .map((d) => ({ name: d.name, rev: (c[d.key] && c[d.key].revenue) || 0 }))
+            .sort((a, b) => b.rev - a.rev)[0];
+        const liderPct = totalRev ? Math.round((lider.rev / totalRev) * 100) : 0;
+
         const max = Math.max(1, ...defs.map((d) => (c[d.key] && c[d.key].revenue) || 0));
-        wrap.innerHTML = '';
+        wrap.innerHTML =
+            '<div class="channels-summary">' +
+                '<div class="chs-stat"><span>Faturamento no mês</span><strong>' + money.format(totalRev) + '</strong></div>' +
+                '<div class="chs-stat"><span>Pedidos</span><strong>' + int.format(totalOrd) + '</strong></div>' +
+                '<div class="chs-stat"><span>Canal líder</span><strong>' + esc(lider.name) + ' · ' + liderPct + '%</strong></div>' +
+            '</div>';
+
         defs.forEach((d) => {
             const item = c[d.key] || { revenue: 0, orders: 0 };
-            const pct = Math.round((item.revenue / max) * 100);
+            const pct = Math.round((item.revenue / max) * 100);          // largura da barra (relativa ao maior canal)
+            const share = totalRev ? Math.round((item.revenue / totalRev) * 100) : 0; // participação no total
             const ticket = item.orders ? item.revenue / item.orders : 0;
             const row = document.createElement('div');
             row.className = 'channel-row channel-row--' + d.cls;
             row.innerHTML =
                 '<span class="ch-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">' + d.ico + '</svg></span>' +
-                '<div class="ch-body"><span class="ch-name">' + d.name + '</span>' +
+                '<div class="ch-body"><span class="ch-name">' + d.name +
+                    '<span class="ch-share">' + share + '% do faturamento</span></span>' +
                 '<small>' + int.format(item.orders) + ' pedidos · ticket ' + money.format(ticket) + '</small>' +
                 '<div class="ch-bar"><i style="width:' + pct + '%"></i></div></div>' +
                 '<span class="ch-value"><strong>' + money.format(item.revenue) + '</strong><span>faturamento</span></span>';
@@ -540,20 +557,52 @@
         }
         if (section) section.hidden = false;
 
+        // Paleta por categoria via variáveis CSS (sem cor hardcoded). Cicla se houver
+        // mais categorias que cores, então funciona para qualquer quantidade.
+        const PALETA = ['var(--lilas-deep)', 'var(--lilas)', 'var(--gold)', 'var(--rose)', 'var(--lilas-light)'];
+
         const totalRev = cats.reduce((s, c) => s + (c.revenue || 0), 0) || 1;
+        const totalSold = cats.reduce((s, c) => s + (c.sold || 0), 0);
         const max = Math.max(1, ...cats.map((c) => c.revenue || 0));
+
+        // Categoria com maior margem (campo opcional) — destaque do resumo.
+        const comMargem = cats.filter((c) => c.margin_pct != null);
+        const topMargem = comMargem.length
+            ? comMargem.reduce((a, b) => (b.margin_pct > a.margin_pct ? b : a))
+            : null;
+
+        // Resumo do bloco, inserido uma única vez antes da lista.
+        let summary = section.querySelector('.cats-summary');
+        if (!summary) {
+            summary = document.createElement('div');
+            summary.className = 'cats-summary';
+            list.parentNode.insertBefore(summary, list);
+        }
+        summary.innerHTML =
+            '<div class="cats-stat"><span>Categorias</span><strong>' + int.format(cats.length) + '</strong></div>' +
+            '<div class="cats-stat"><span>Unidades vendidas</span><strong>' + int.format(totalSold) + '</strong></div>' +
+            (topMargem
+                ? '<div class="cats-stat"><span>Maior margem</span><strong>' + esc(topMargem.name) + ' · ' + Math.round(topMargem.margin_pct) + '%</strong></div>'
+                : '');
+
         list.innerHTML = '';
-        cats.forEach((c) => {
+        cats.forEach((c, i) => {
             const share = Math.round((c.revenue / totalRev) * 100);
             const w = Math.round((c.revenue / max) * 100);
+            const cor = PALETA[i % PALETA.length];
             const li = document.createElement('li');
             li.className = 'cat-item';
+            li.style.setProperty('--cat-color', cor);
+            // Rodapé: unidades e margem (margem só aparece quando o backend envia o campo).
+            const detalhes = [];
+            if (c.sold != null) detalhes.push(int.format(c.sold) + ' un. vendidas');
+            if (c.margin_pct != null) detalhes.push('margem ' + Math.round(c.margin_pct) + '%');
             li.innerHTML =
-                '<div class="cat-top"><span class="cat-name">' + esc(c.name) + '</span>' +
+                '<div class="cat-top"><span class="cat-name"><i class="cat-dot" aria-hidden="true"></i>' + esc(c.name) + '</span>' +
                 '<strong>' + money.format(c.revenue) + '</strong></div>' +
                 '<div class="cat-bar"><i style="width:' + w + '%"></i></div>' +
                 '<div class="cat-foot"><span>' + share + '% do faturamento</span>' +
-                (c.sold != null ? '<span>' + int.format(c.sold) + ' un. vendidas</span>' : '') + '</div>';
+                (detalhes.length ? '<span class="cat-meta">' + detalhes.join(' · ') + '</span>' : '') + '</div>';
             list.append(li);
         });
     }
@@ -682,127 +731,6 @@
         });
     }
 
-    /* ──────────────────────── Relatórios ──────────────────────── */
-
-    /* Converte linhas em CSV (separador ';' e BOM — abre direto no Excel pt-BR). */
-    function toCsv(headers, rows) {
-        const cell = (v) => {
-            const s = String(v == null ? '' : v);
-            return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
-        };
-        return [headers, ...rows].map((r) => r.map(cell).join(';')).join('\r\n');
-    }
-
-    /* Número com vírgula decimal (padrão pt-BR), para planilhas. */
-    const br = (v) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v || 0);
-
-    function downloadCsv(filename, content) {
-        // BOM único no início do arquivo — garante acentuação correta no Excel.
-        const blob = new Blob(['\uFEFF' + content], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url; a.download = filename;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
-
-    /* Lê os filtros do relatório (período, canal, categoria, status). */
-    function readFilters() {
-        const val = (id, def) => { const el = $('#' + id); return el ? el.value : def; };
-        return {
-            period: val('filterPeriod', '30d'),
-            channel: val('filterChannel', 'all'),
-            category: val('filterCategory', 'all'),
-            status: val('filterStatus', 'all')
-        };
-    }
-
-    /* Cabeçalho de metadados: deixa a exportação autoexplicativa e rastreável. */
-    function metaBlock(titulo, f) {
-        const nome = (k, map) => map[k] || k;
-        return toCsv(['Relatório', titulo], [
-            ['Gerado em', new Date().toLocaleString('pt-BR')],
-            ['Período', nome(f.period, { '7d': 'Últimos 7 dias', '30d': 'Últimos 30 dias', '12m': 'Últimos 12 meses' })],
-            ['Canal', CANAIS[f.channel] || f.channel],
-            ['Categoria', f.category === 'all' ? 'Todas' : f.category],
-            ['Status', f.status === 'all' ? 'Todos' : (STATUS[f.status] || f.status)]
-        ]) + '\r\n\r\n';
-    }
-
-    /* Série de vendas conforme o período escolhido no filtro. */
-    function salesByPeriod(d, period) {
-        if (period === '12m') return (d.sales_monthly || []).map((r) => [r.label || r.date, br(r.total), r.count]);
-        const slice = period === '7d' ? (d.sales_daily || []).slice(-7) : (d.sales_daily || []);
-        return slice.map((r) => [r.date, br(r.total), r.count]);
-    }
-
-    function buildReport(kind) {
-        const d = chartState.data;
-        if (!d) return;
-        const f = readFilters();
-        const hoje = new Date().toISOString().slice(0, 10);
-
-        if (kind === 'sales') {
-            const rows = salesByPeriod(d, f.period);
-            const header = f.period === '12m' ? ['Mês', 'Faturamento (R$)', 'Pedidos'] : ['Data', 'Faturamento (R$)', 'Pedidos'];
-            downloadCsv('amo-vendas-' + hoje + '.csv', metaBlock('Vendas por período', f) + toCsv(header, rows));
-        } else if (kind === 'products') {
-            const rows = (d.top_products || []).map((p) => [p.name, p.brand || '', p.sold, br(p.revenue)]);
-            downloadCsv('amo-mais-vendidos-' + hoje + '.csv', metaBlock('Mais vendidos no mês', f) + toCsv(['Produto', 'Marca', 'Unidades', 'Receita (R$)'], rows));
-        } else if (kind === 'stock') {
-            const rows = (d.stock && d.stock.reposicao || []).map((p) => [
-                p.name, p.variant || '', p.stock, p.threshold, p.stock === 0 ? 'Esgotado' : 'Baixo'
-            ]);
-            downloadCsv('amo-reposicao-' + hoje + '.csv', metaBlock('Estoque e reposição', f) + toCsv(['Produto', 'Variação', 'Estoque', 'Mínimo', 'Situação'], rows));
-        } else if (kind === 'customers') {
-            const base = (d.customers && d.customers.list) || [];
-            const rows = base.length
-                ? base.map((c) => [c.name, (c.city || '') + (c.state ? '/' + c.state : ''), c.orders, br(c.spent),
-                    c.last_order ? new Date(c.last_order).toLocaleDateString('pt-BR') : '', c.segment || ''])
-                : ((d.customers && d.customers.top) || []).map((c) => [c.name, '', c.orders, br(c.spent), '', '']);
-            downloadCsv('amo-clientes-' + hoje + '.csv', metaBlock('Clientes', f) +
-                toCsv(['Cliente', 'Cidade/UF', 'Pedidos', 'Total gasto (R$)', 'Última compra', 'Segmento'], rows));
-        } else if (kind === 'categories') {
-            const cats = d.category_performance || [];
-            const totalRev = cats.reduce((s, c) => s + (c.revenue || 0), 0) || 1;
-            const rows = cats.map((c) => [c.name, br(c.revenue), c.sold != null ? c.sold : '',
-                c.margin_pct != null ? c.margin_pct + '%' : '', Math.round((c.revenue / totalRev) * 100) + '%']);
-            downloadCsv('amo-categorias-' + hoje + '.csv', metaBlock('Desempenho por categoria', f) +
-                toCsv(['Categoria', 'Faturamento (R$)', 'Unidades', 'Margem', 'Participação'], rows));
-        } else if (kind === 'financial') {
-            // Deixa explícito o que entra em cada linha: faturamento ≠ recebido ≠ lucro.
-            const resumo = d.sales_summary || {};
-            const k = d.kpis || {};
-            const linha = (nome, valor, obs) => [nome, valor == null ? 'não informado' : br(valor), obs || ''];
-            const rows = [
-                linha('Faturamento bruto', k.month_revenue ? k.month_revenue.value : null, 'vendas do mês, exceto canceladas'),
-                linha('Descontos concedidos', resumo.discounts, 'abatimentos aplicados nas vendas'),
-                linha('Recebido', resumo.received, 'pagamentos já compensados'),
-                linha('Lucro estimado', d.profit ? d.profit.value : null,
-                    d.profit && d.profit.margin_pct != null ? 'margem de ' + d.profit.margin_pct + '%' : 'exige custo cadastrado'),
-                linha('Valor investido em estoque', d.stock ? d.stock.invested_value : null, 'custo × quantidade em estoque')
-            ];
-            downloadCsv('amo-financeiro-' + hoje + '.csv', metaBlock('Resumo financeiro', f) +
-                toCsv(['Indicador', 'Valor (R$)', 'O que entra'], rows));
-        } else if (kind === 'print') {
-            window.print();
-        }
-    }
-
-    function initReports(data) {
-        // Preenche o filtro de categorias com os dados reais, quando houver.
-        const sel = $('#filterCategory');
-        if (sel && data.category_performance && data.category_performance.length) {
-            data.category_performance.forEach((c) => {
-                const opt = document.createElement('option');
-                opt.value = c.name; opt.textContent = c.name;
-                sel.append(opt);
-            });
-        }
-        $$('[data-report]').forEach((btn) => {
-            btn.addEventListener('click', () => buildReport(btn.dataset.report));
-        });
-    }
 
     /* ═══════════════════════════════════════════════════════════════
        POP-UPS (produto · cliente · pedido)
@@ -1092,7 +1020,6 @@
             renderSalesChart();
             initChartFilters();
             initChannelFilter();
-            initReports(data);
             publicarDados(data);
             if (status) status.hidden = true;
         } catch (err) {
