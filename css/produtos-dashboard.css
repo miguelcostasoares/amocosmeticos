@@ -310,14 +310,43 @@
 .modal-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(45, 33, 48, .45);
-    display: grid;
-    place-items: center;
+    background: rgba(45, 33, 48, .5);
+    -webkit-backdrop-filter: blur(3px);
+    backdrop-filter: blur(3px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     padding: 24px;
-    z-index: 50;
+    /* acima da navbar flutuante (.topnav usa z-index:1000) */
+    z-index: 1100;
+    overflow-y: auto;
+    animation: overlayFade .2s ease both;
+}
+
+@keyframes overlayFade {
+    from { opacity: 0; }
+    to   { opacity: 1; }
 }
 
 .modal {
+    animation: modalRise .28s cubic-bezier(.22, .8, .3, 1) both;
+}
+
+@keyframes modalRise {
+    from { opacity: 0; transform: translateY(14px) scale(.985); }
+    to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .modal-overlay, .modal { animation: none; }
+}
+
+.modal {
+    /* reset: dashboard.css define .modal como container fixo de pop-up;
+       aqui .modal é a CAIXA interna do overlay, então volta ao fluxo. */
+    position: relative;
+    inset: auto;
+    z-index: 1;
     background: var(--white);
     border-radius: 18px;
     width: min(760px, 100%);
@@ -1336,4 +1365,200 @@ progress {
         flex: 1 1 140px;
         min-width: 0;
     }
+}
+
+/* ══════════════════════════════════════════════════════════
+   REDESIGN DA PÁGINA DE PRODUTOS — acréscimos (dez/2026)
+   Só visual. Reaproveita variáveis e componentes do dashboard.
+   ══════════════════════════════════════════════════════════ */
+
+/* ───────── Cabeçalho da página: grupo de ações ───────── */
+.page-head-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: flex-end;
+}
+
+/* ───────── Ritmo vertical entre as seções ───────── */
+.main > .status {
+    margin-bottom: 20px;
+}
+
+.main > #summaryCards {
+    margin-bottom: 28px;
+}
+
+.main > .panel--filters {
+    margin-bottom: 20px;
+}
+
+/* ───────── KPIs: 4 colunas equilibradas e centralizadas ───────── */
+#summaryCards {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+}
+
+#summaryCards .kpi-card {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 20px 22px;
+}
+
+#summaryCards .kpi-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+#summaryCards .kpi-card dt {
+    font-size: .82rem;
+    font-weight: 600;
+    color: var(--muted);
+    line-height: 1.25;
+}
+
+#summaryCards .kpi-card dd {
+    font-family: 'Lexend', 'Inter', sans-serif;
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: var(--plum);
+    letter-spacing: -.02em;
+    line-height: 1;
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+}
+
+#summaryCards .kpi-note {
+    margin-top: 8px;
+    font-size: .76rem;
+    color: var(--muted-soft);
+}
+
+#summaryCards .kpi-note [data-summary] {
+    font-weight: 700;
+    color: var(--muted);
+}
+
+/* Faixa colorida à esquerda por tipo de KPI */
+.kpi-card--total::before    { background: var(--lilas-deep); }
+.kpi-card--active::before   { background: var(--ok); }
+.kpi-card--inactive::before { background: var(--muted-soft); }
+.kpi-card--alert::before    { background: var(--danger); }
+
+/* Tiles de ícone por tipo */
+.kpi-icon--total    { background: var(--lilas-ghost); color: var(--lilas-deep); }
+.kpi-icon--active   { background: var(--ok-soft);     color: var(--ok); }
+.kpi-icon--inactive { background: var(--bg-deep);     color: var(--muted); }
+.kpi-icon--alert    { background: var(--danger-soft); color: var(--danger); }
+
+.kpi-card--alert dd { color: var(--danger); }
+
+@media (max-width: 1080px) {
+    #summaryCards { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 540px) {
+    #summaryCards { grid-template-columns: 1fr; }
+
+    .page-head-actions {
+        width: 100%;
+        justify-content: stretch;
+    }
+
+    .page-head-actions .btn {
+        flex: 1 1 auto;
+        justify-content: center;
+    }
+}
+
+/* ───────── Polimento do modal (cabeçalho, stepper e rodapé) ───────── */
+.modal-head {
+    flex: none;
+}
+
+.modal--wizard .modal-head {
+    padding-bottom: 18px;
+}
+
+/* Barra de progresso sutil sob o stepper */
+.stepper {
+    gap: 4px;
+    padding: 22px 28px 16px;
+}
+
+.stepper li:not(:last-child)::after {
+    top: 15px;
+    height: 3px;
+    background: var(--lilas-ghost);
+}
+
+.step-num {
+    box-shadow: 0 0 0 4px var(--white);
+}
+
+.stepper li.is-active .step-num {
+    box-shadow: 0 0 0 4px var(--lilas-ghost);
+    transform: scale(1.05);
+}
+
+.step-label {
+    font-size: .7rem;
+}
+
+.form-pane {
+    padding: 26px 28px;
+}
+
+.modal-foot {
+    flex: none;
+    padding: 18px 28px;
+    background: var(--bg);
+    border-bottom-left-radius: 18px;
+    border-bottom-right-radius: 18px;
+}
+
+.modal--wizard .pane-section:first-child {
+    margin-top: 2px;
+}
+
+/* ───────── Modal de categoria/subcategoria ───────── */
+.modal--category {
+    gap: 18px;
+}
+
+.modal--category .modal-head {
+    padding: 0;
+    border-bottom: none;
+}
+
+.modal--category .modal-head h2 {
+    font-family: 'Lexend', 'Inter', sans-serif;
+    font-size: 1.3rem;
+    color: var(--plum);
+}
+
+.category-form {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.category-form .pane-hint {
+    margin-bottom: 16px;
+}
+
+.category-form .modal-foot {
+    padding: 16px 0 0;
+    margin-top: 6px;
+    background: transparent;
+    border-top: 1px solid var(--lilas-ghost);
+    border-radius: 0;
+}
+
+.category-form select {
+    cursor: pointer;
 }

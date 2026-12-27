@@ -92,7 +92,8 @@
 
     // favoritos (mesma lista do account.js)
     const fav = $('#pdpFav');
-    if (A.likedNames().includes(p.name)) { fav.classList.add('is-fav'); fav.setAttribute('aria-pressed', 'true'); }
+    const likedNames = read('amo_likes_v1', []).map((x) => x.name);
+    if (likedNames.includes(p.name)) { fav.classList.add('is-fav'); fav.setAttribute('aria-pressed', 'true'); }
     fav.setAttribute('aria-label', 'Favoritar ' + p.name);
     fav.addEventListener('click', () => setTimeout(() => {
       const key = 'amo_likes_v1';

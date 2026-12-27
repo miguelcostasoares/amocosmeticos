@@ -10,10 +10,9 @@
         href="https://fonts.googleapis.com/css2?family=Lexend:wght@600;700&family=Inter:wght@400;500;600;700&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="/css/dashboard.css">
-    <link rel="stylesheet" href="/css/produtos-dashboard.css">
     <link rel="stylesheet" href="/css/auth.css">
     <link rel="stylesheet" href="/css/auth-dashboard.css">
-    <link rel="stylesheet" href="/css/auth.css">
+    <link rel="stylesheet" href="/css/produtos-dashboard.css">
     <link rel="shortcut icon" href="/favicon/favicon.ico" type="image/x-icon">
 </head>
 
@@ -82,44 +81,65 @@
                 <h1>Produtos</h1>
                 <p class="page-sub">Cadastro de produtos, categorias e subcategorias</p>
             </div>
-            <button class="btn btn--primary" id="btnNovoProduto" type="button">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                Novo produto
-            </button>
+            <div class="page-head-actions">
+                <button class="btn btn--ghost" id="btnNovaCategoria" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg>
+                    Nova categoria
+                </button>
+                <button class="btn btn--ghost" id="btnNovaSubcategoria" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h6M4 10h10"/><path d="M8 10v7a2 2 0 0 0 2 2h4"/><path d="M17 15v6M14 18h6"/></svg>
+                    Nova subcategoria
+                </button>
+                <button class="btn btn--primary" id="btnNovoProduto" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    Novo produto
+                </button>
+            </div>
         </div>
 
         <p class="status" id="status" role="status">Carregando…</p>
 
         <!-- Cards de resumo -->
         <dl class="kpis" id="summaryCards">
-            <div class="kpi-card">
-                <span class="kpi-icon kpi-icon--sales" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M9 3h6v4H9zM7 7h10v14H7z" /></svg>
-                </span>
-                <dt>Total de produtos</dt>
+            <div class="kpi-card kpi-card--total">
+                <div class="kpi-top">
+                    <span class="kpi-icon kpi-icon--total" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M9 3h6v4H9zM7 7h10v14H7z" /></svg>
+                    </span>
+                    <dt>Total de produtos</dt>
+                </div>
                 <dd data-summary="total_products">—</dd>
+                <p class="kpi-note">Itens no catálogo</p>
             </div>
-            <div class="kpi-card">
-                <span class="kpi-icon kpi-icon--revenue" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4" /><circle cx="12" cy="12" r="9" /></svg>
-                </span>
-                <dt>Produtos ativos</dt>
+            <div class="kpi-card kpi-card--active">
+                <div class="kpi-top">
+                    <span class="kpi-icon kpi-icon--active" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4" /><circle cx="12" cy="12" r="9" /></svg>
+                    </span>
+                    <dt>Produtos ativos</dt>
+                </div>
                 <dd data-summary="active_products">—</dd>
+                <p class="kpi-note">Visíveis na loja</p>
             </div>
-            <div class="kpi-card">
-                <span class="kpi-icon kpi-icon--orders" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M15 9l-6 6M9 9l6 6" /></svg>
-                </span>
-                <dt>Produtos inativos</dt>
+            <div class="kpi-card kpi-card--inactive">
+                <div class="kpi-top">
+                    <span class="kpi-icon kpi-icon--inactive" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M15 9l-6 6M9 9l6 6" /></svg>
+                    </span>
+                    <dt>Produtos inativos</dt>
+                </div>
                 <dd data-summary="inactive_products">—</dd>
+                <p class="kpi-note">Ocultos da loja</p>
             </div>
-            <div class="kpi-card kpi-alert">
-                <span class="kpi-icon kpi-icon--alert" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z" /><path d="M12 10v4M12 17h.01" /></svg>
-                </span>
-                <dt>Estoque baixo / esgotado</dt>
-                <dd><span data-summary="low_stock_products">—</span> <small>/ <span
-                            data-summary="out_of_stock_products">—</span> esgotados</small></dd>
+            <div class="kpi-card kpi-card--alert">
+                <div class="kpi-top">
+                    <span class="kpi-icon kpi-icon--alert" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z" /><path d="M12 10v4M12 17h.01" /></svg>
+                    </span>
+                    <dt>Estoque baixo</dt>
+                </div>
+                <dd data-summary="low_stock_products">—</dd>
+                <p class="kpi-note"><span data-summary="out_of_stock_products">—</span> esgotados</p>
             </div>
         </dl>
 
@@ -502,6 +522,46 @@
                     <button type="button" class="btn btn--danger" id="btnConfirmDelete">Excluir</button>
                 </div>
             </footer>
+        </div>
+    </div>
+
+    <!-- Criação rápida de categoria / subcategoria (fora do fluxo de produto) -->
+    <div class="modal-overlay" id="categoryModalOverlay" hidden>
+        <div class="modal modal--small modal--category" role="dialog" aria-modal="true"
+            aria-labelledby="categoryModalTitle">
+            <header class="modal-head">
+                <h2 id="categoryModalTitle">Nova categoria</h2>
+                <button class="icon-btn" id="btnCloseCategoryModal" type="button" aria-label="Fechar">
+                    <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+            </header>
+
+            <form id="categoryForm" class="category-form" novalidate>
+                <p class="pane-hint" id="categoryModalHint">Crie uma nova categoria (linha) do catálogo.</p>
+
+                <label class="field-block" id="catmgrLineBlock" hidden>
+                    <span>Categoria *</span>
+                    <select id="catmgrLine">
+                        <option value="">Selecione a categoria…</option>
+                    </select>
+                    <small>A subcategoria será criada dentro desta categoria.</small>
+                </label>
+
+                <label class="field-block">
+                    <span id="catmgrNameLabel">Nome da categoria *</span>
+                    <input type="text" id="catmgrName" maxlength="80" autocomplete="off"
+                        placeholder="Ex: Capilares">
+                </label>
+
+                <p class="form-error" id="catmgrError" hidden></p>
+
+                <footer class="modal-foot">
+                    <div class="modal-foot-actions">
+                        <button type="button" class="btn btn--ghost" id="btnCancelCategory">Cancelar</button>
+                        <button type="submit" class="btn btn--primary" id="btnCatmgrSave">Criar categoria</button>
+                    </div>
+                </footer>
+            </form>
         </div>
     </div>
 

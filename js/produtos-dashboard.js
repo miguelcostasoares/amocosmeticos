@@ -1363,9 +1363,131 @@
         });
     }
 
+    /* ════════════════════ Criação de categoria/subcategoria pela página ════════════════════
+       Botões próprios na página (fora do fluxo de produto). Reaproveitam os mesmos
+       endpoints do seletor do modal: createLine (categoria/linha) e createCategory
+       (subcategoria). Nada de backend novo. */
+    const catManager = { mode: 'line' }; // 'line' = categoria · 'sub' = subcategoria
+
+    function openCategoryModal(mode) {
+        catManager.mode = mode;
+        const isSub = mode === 'sub';
+        $('#categoryModalTitle').textContent = isSub ? 'Nova subcategoria' : 'Nova categoria';
+        $('#categoryModalHint').textContent = isSub
+            ? 'Crie uma subcategoria dentro de uma categoria existente.'
+            : 'Crie uma nova categoria (linha) do catálogo.';
+        $('#catmgrNameLabel').textContent = isSub ? 'Nome da subcategoria *' : 'Nome da categoria *';
+        $('#catmgrName').placeholder = isSub ? 'Ex: Shampoo' : 'Ex: Capilares';
+        $('#catmgrName').value = '';
+        $('#catmgrLineBlock').hidden = !isSub;
+        $('#btnCatmgrSave').textContent = isSub ? 'Criar subcategoria' : 'Criar categoria';
+        hideCatmgrError();
+        if (isSub) populateCatmgrLineSelect();
+        $('#categoryModalOverlay').hidden = false;
+        setTimeout(() => { (isSub ? $('#catmgrLine') : $('#catmgrName')).focus(); }, 60);
+    }
+
+    function closeCategoryModal() {
+        $('#categoryModalOverlay').hidden = true;
+    }
+
+    /** Preenche o select de categoria-pai do modal de subcategoria. */
+    function populateCatmgrLineSelect() {
+        const select = $('#catmgrLine');
+        select.innerHTML = '<option value="">Selecione a categoria…</option>';
+        state.lines.forEach((line) => {
+            const opt = document.createElement('option');
+            opt.value = line.slug;
+            opt.textContent = line.name;
+            select.append(opt);
+        });
+    }
+
+    function showCatmgrError(message) {
+        const el = $('#catmgrError');
+        el.textContent = message;
+        el.hidden = false;
+    }
+
+    function hideCatmgrError() {
+        $('#catmgrError').hidden = true;
+    }
+
+    /** Recria o select de linhas (filtro) — loadFilterData só popula uma vez. */
+    function rebuildLineFilterOptions() {
+        const lineSelect = $('#filterLine');
+        const current = lineSelect.value;
+        lineSelect.innerHTML = '<option value="">Todas as linhas</option>';
+        state.lines.forEach((line) => {
+            const opt = document.createElement('option');
+            opt.value = line.slug;
+            opt.textContent = line.name;
+            lineSelect.append(opt);
+        });
+        lineSelect.value = current;
+        renderCategoryFilterOptions(current);
+        $('#filterCategory').value = state.filters.cat || '';
+        renderCategorySelectInForm();
+    }
+
+    async function handleCreateCategoryFromPage(e) {
+        if (e) e.preventDefault();
+        const isSub = catManager.mode === 'sub';
+        const name = $('#catmgrName').value.trim();
+        hideCatmgrError();
+        if (!name) {
+            showCatmgrError('Informe o nome.');
+            $('#catmgrName').focus();
+            return;
+        }
+        let lineSlug = '';
+        if (isSub) {
+            lineSlug = $('#catmgrLine').value;
+            if (!lineSlug) {
+                showCatmgrError('Escolha a categoria onde a subcategoria vai entrar.');
+                $('#catmgrLine').focus();
+                return;
+            }
+        }
+        const btn = $('#btnCatmgrSave');
+        btn.disabled = true;
+        try {
+            const token = await getToken(isSub ? 'Entre para criar uma subcategoria.' : 'Entre para criar uma categoria.');
+            if (!token) { btn.disabled = false; return; }
+            if (isSub) {
+                await window.AmoAPI.createCategory({ name, line_slug: lineSlug }, token);
+            } else {
+                await window.AmoAPI.createLine({ name }, token);
+            }
+            await refreshCategoryData();
+            rebuildLineFilterOptions();
+            closeCategoryModal();
+        } catch (err) {
+            console.error(err);
+            showCatmgrError(err.status === 409
+                ? 'Já existe um item com esse nome.'
+                : 'Não foi possível criar agora. Tente novamente.');
+        } finally {
+            btn.disabled = false;
+        }
+    }
+
+    function initCategoryManager() {
+        $('#btnNovaCategoria').addEventListener('click', () => openCategoryModal('line'));
+        $('#btnNovaSubcategoria').addEventListener('click', () => openCategoryModal('sub'));
+        $('#btnCloseCategoryModal').addEventListener('click', closeCategoryModal);
+        $('#btnCancelCategory').addEventListener('click', closeCategoryModal);
+        $('#categoryModalOverlay').addEventListener('click', (e) => {
+            if (e.target.id === 'categoryModalOverlay') closeCategoryModal();
+        });
+        $('#categoryForm').addEventListener('submit', handleCreateCategoryFromPage);
+        $('#catmgrName').addEventListener('input', hideCatmgrError);
+    }
+
     /* ════════════════════ Listeners ════════════════════ */
     function initEvents() {
         initCategoryPicker();
+        initCategoryManager();
         $('#btnNovoProduto').addEventListener('click', openCreateModal);
         $('#btnCloseModal').addEventListener('click', closeModal);
         $('#btnCancelModal').addEventListener('click', closeModal);
@@ -1493,6 +1615,7 @@
             if (e.key === 'Escape') {
                 if (!$('#productModalOverlay').hidden) closeModal();
                 if (!$('#confirmDeleteOverlay').hidden) closeDeleteConfirm();
+                if (!$('#categoryModalOverlay').hidden) closeCategoryModal();
             }
         });
     }
