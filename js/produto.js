@@ -189,17 +189,19 @@
   }
 
   /* ──────────────── sacola ──────────────── */
-  function addToBag(fromEl) {
+    function addToBag(fromEl) {
     const c = cur();
-    if (c.stock <= 0 || !window.AmoCart) return false;
+    if (c.stock <= 0 || !window.AmoCart || p.dbId == null) return false;
     const name = variant ? `${p.name} (${variant.name})` : p.name;
     const item = {
-      id: slug(name),                        // mesmo id que os cards geram
+      productId: p.dbId,                      // id numérico real do produto
+      variantId: variant ? variant.id : null,  // id numérico da variante, se houver
+      quantity: qty,                           // uma única chamada, já com a quantidade escolhida
       name, brand: p.brand,
       price: BRL(c.price), old: c.old ? BRL(c.old) : '',
       img: p.img
     };
-    for (let i = 0; i < qty; i++) window.AmoCart.add(item, i === 0 ? fromEl : null);
+    window.AmoCart.add(item, fromEl);
     return true;
   }
 

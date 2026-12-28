@@ -233,7 +233,8 @@
     }
 
     const token = getAuthToken();
-    window.AmoAPI.addCartItem({ product_id: prod.productId, variant_id: prod.variantId || null, quantity: 1 }, token)
+    const quantity = Math.max(1, Math.min(99, parseInt(prod.quantity, 10) || 1));
+    window.AmoAPI.addCartItem({ product_id: prod.productId, variant_id: prod.variantId || null, quantity }, token)
       .then(() => fetchCart())
       .then(() => {
         bumpBag();

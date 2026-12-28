@@ -28,12 +28,19 @@
         categories: [],
         needs: [],
         lastListResult: null,
-        searchDebounce: null
+        searchDebounce: null,
+        // Queridinhos da semana (weekly_picks): ids em curadoria no momento.
+        // Carregado sob demanda ao abrir o modal (GET /api/weekly-picks, público).
+        weeklyPickIds: null   // null = ainda não carregado; Set<number> depois
     };
+
+    const WEEKLY_PICKS_MAX = 8; // mesmo limite do backend (WeeklyPickSetIn)
 
     /* ── Estado do formulário em edição (produto atual do modal) ── */
     const formState = {
         editingSlug: null,   // null = criando; string = editando esse slug
+        comboMode: false,    // true = formulário está criando/editando um combo
+        wasWeeklyPick: false, // true = o produto em edição já estava nos queridinhos
         mainImageUrl: '',
         gallery: [],          // [{ url }]
         variants: [],         // [{ id?, variant_group_label, name, price, old_price, stock_quantity, display_order }]
@@ -510,9 +517,48 @@
     }
 
     /* ════════════════════ Modal: abrir / fechar / abas ════════════════════ */
+    /* Carrega (uma vez) os ids que estão nos Queridinhos da semana, para o
+       checkbox saber se o produto já faz parte da curadoria. Rota pública. */
+    async function ensureWeeklyPickIds(force) {
+        if (state.weeklyPickIds && !force) return state.weeklyPickIds;
+        try {
+            const picks = await window.AmoAPI.listWeeklyPicks();
+            state.weeklyPickIds = new Set(
+                (picks || []).map((p) => p.product && p.product.id).filter(Boolean)
+            );
+        } catch (err) {
+            console.error('Falha ao carregar queridinhos da semana', err);
+            state.weeklyPickIds = new Set();
+        }
+        return state.weeklyPickIds;
+    }
+
+    /* Liga/desliga o modo combo: revela a composição do combo, esconde a seção
+       de variantes e ajusta o rótulo. Um combo continua sendo um produto normal
+       no backend — só carrega os itens que o compõem (combo_item_slugs). */
+    function setComboMode(on) {
+        formState.comboMode = on;
+        $('#productForm').classList.toggle('is-combo', on);
+    }
+
     function openCreateModal() {
         resetForm();
         $('#productModalTitle').textContent = 'Novo produto';
+        ensureWeeklyPickIds();
+        $('#productModalOverlay').hidden = false;
+        showStep(1, true);
+    }
+
+    function openCreateComboModal() {
+        resetForm();
+        setComboMode(true);
+        $('#productModalTitle').textContent = 'Novo combo';
+        ensureWeeklyPickIds();
+        // Já começa na categoria da linha "Combos" quando ela existir, para o
+        // combo cair na vitrine certa do catálogo. (A home lista combos por
+        // isCombo de qualquer jeito, mas manter a linha correta é mais limpo.)
+        const comboCat = state.categories.find((c) => c.line_slug === 'combos');
+        if (comboCat) setCategory(comboCat.id);
         $('#productModalOverlay').hidden = false;
         showStep(1, true);
     }
@@ -523,9 +569,16 @@
         $('#productModalOverlay').hidden = false;
         showStep(1, true);
 
+        const picks = await ensureWeeklyPickIds();
         try {
             const product = await window.AmoAPI.getProduct(slug);
             fillFormWithProduct(product);
+            const isCombo = Array.isArray(product.items) && product.items.length > 0;
+            setComboMode(isCombo);
+            $('#productModalTitle').textContent = isCombo ? 'Editar combo' : 'Editar produto';
+            // marca o checkbox se o produto já está nos queridinhos da semana
+            formState.wasWeeklyPick = picks.has(product.id);
+            $('#fIsWeeklyPick').checked = formState.wasWeeklyPick;
         } catch (err) {
             console.error(err);
             showFormError('Não foi possível carregar os dados do produto.');
@@ -830,6 +883,7 @@
     /* ════════════════════ Form: reset e preenchimento ════════════════════ */
     function resetForm() {
         formState.editingSlug = null;
+        formState.wasWeeklyPick = false;
         formState.mainImageUrl = '';
         formState.gallery = [];
         formState.variants = [];
@@ -838,6 +892,7 @@
         formState.pendingNeeds = [];
 
         $('#productForm').reset();
+        setComboMode(false);
         $('#fProductId').value = '';
         $('#fOriginalSlug').value = '';
         $('#fMainImageUrl').value = '';
@@ -845,6 +900,11 @@
         $('#fOldPrice').dataset.rawValue = '';
         $('#fIsActive').checked = true;
         $('#fIsFeatured').checked = false;
+        $('#fIsWeeklyPick').checked = false;
+        const weeklyNote = $('#weeklyPickNote');
+        if (weeklyNote) { weeklyNote.hidden = true; weeklyNote.textContent = ''; }
+        const comboSug = $('#comboSuggestions');
+        if (comboSug) { comboSug.hidden = true; comboSug.innerHTML = ''; }
         setCategory('');
         toggleCatPanel(false);
         clearFormError();
@@ -1178,6 +1238,35 @@
         });
     }
 
+    /* Sincroniza o produto com a curadoria "Queridinhos da semana" (weekly_picks).
+       - marcado e fora da lista: adiciona (respeitando o teto de 8);
+       - desmarcado e dentro da lista: remove.
+       Devolve uma mensagem de aviso quando não dá para adicionar (limite atingido
+       ou erro), ou null quando correu tudo bem. Não desfaz o save do produto. */
+    async function syncWeeklyPick(productId, wantPick, token) {
+        if (!productId) return null;
+        try {
+            const picks = await window.AmoAPI.listWeeklyPicks();
+            const ids = (picks || []).map((p) => p.product && p.product.id).filter(Boolean);
+            const already = ids.includes(productId);
+
+            if (wantPick && !already) {
+                if (ids.length >= WEEKLY_PICKS_MAX) {
+                    return 'Produto salvo. Os Queridinhos da semana já têm ' + WEEKLY_PICKS_MAX +
+                        ' produtos — remova um antes de incluir este.';
+                }
+                await window.AmoAPI.setWeeklyPicks(ids.concat(productId), token);
+            } else if (!wantPick && already) {
+                await window.AmoAPI.removeWeeklyPick(productId, token);
+            }
+            state.weeklyPickIds = null; // invalida o cache; o próximo modal relê do servidor
+            return null;
+        } catch (err) {
+            console.error('Falha ao sincronizar queridinhos da semana', err);
+            return 'Produto salvo, mas não foi possível atualizar os Queridinhos da semana agora.';
+        }
+    }
+
     /* ════════════════════ Submit do formulário ════════════════════ */
     async function handleSubmit(e) {
         e.preventDefault();
@@ -1191,6 +1280,13 @@
 
         // na última etapa revalida tudo; se algo estiver errado, volta para a etapa com problema
         if (!validateAllSteps()) return;
+
+        // Um combo só faz sentido com pelo menos 2 produtos compondo-o.
+        if (formState.comboMode && formState.comboItems.length < 2) {
+            showStep(6);
+            showFormError('Um combo precisa de pelo menos 2 produtos. Adicione os itens do combo.');
+            return;
+        }
 
         // garante o token uma única vez para toda a submissão (needs pendentes
         // + salvar o produto), em vez de um popup por chamada se expirar no meio
@@ -1279,14 +1375,19 @@
         saveBtn.textContent = 'Salvando…';
 
         try {
-            if (formState.editingSlug) {
-                await window.AmoAPI.updateProduct(formState.editingSlug, payload, authToken);
-            } else {
-                await window.AmoAPI.createProduct(payload, authToken);
-            }
+            const saved = formState.editingSlug
+                ? await window.AmoAPI.updateProduct(formState.editingSlug, payload, authToken)
+                : await window.AmoAPI.createProduct(payload, authToken);
+
+            // Sincroniza "Queridinho da semana" (weekly_picks). O produto já foi
+            // salvo; se a sincronização falhar, avisamos mas não desfazemos o save.
+            const savedId = (saved && saved.id) || Number($('#fProductId').value) || null;
+            const weeklyWarn = await syncWeeklyPick(savedId, $('#fIsWeeklyPick').checked, authToken);
+
             closeModal();
             loadProducts();
             loadSummary();
+            if (weeklyWarn) $('#status').textContent = weeklyWarn;
         } catch (err) {
             console.error(err);
             const details = err.message || 'Não foi possível salvar o produto.';
@@ -1363,54 +1464,112 @@
         });
     }
 
-    /* ════════════════════ Criação de categoria/subcategoria pela página ════════════════════
-       Botões próprios na página (fora do fluxo de produto). Reaproveitam os mesmos
-       endpoints do seletor do modal: createLine (categoria/linha) e createCategory
-       (subcategoria). Nada de backend novo. */
-    const catManager = { mode: 'line' }; // 'line' = categoria · 'sub' = subcategoria
+    /* ════════════════════ Gerenciador de categorias/subcategorias (popover) ════════════════════
+       Menu único na toolbar que unifica os antigos "Nova categoria" + "Nova subcategoria".
+       Navega as categorias (linhas) e subcategorias existentes e cria as duas no mesmo
+       lugar, com o visual do seletor de categoria do formulário de produto. Reaproveita os
+       endpoints createLine (categoria/linha) e createCategory (subcategoria). Nada de backend novo. */
+    const catMgr = { open: false, creating: null }; // creating: null | 'nova-linha' | slug da linha
 
-    function openCategoryModal(mode) {
-        catManager.mode = mode;
-        const isSub = mode === 'sub';
-        $('#categoryModalTitle').textContent = isSub ? 'Nova subcategoria' : 'Nova categoria';
-        $('#categoryModalHint').textContent = isSub
-            ? 'Crie uma subcategoria dentro de uma categoria existente.'
-            : 'Crie uma nova categoria (linha) do catálogo.';
-        $('#catmgrNameLabel').textContent = isSub ? 'Nome da subcategoria *' : 'Nome da categoria *';
-        $('#catmgrName').placeholder = isSub ? 'Ex: Shampoo' : 'Ex: Capilares';
-        $('#catmgrName').value = '';
-        $('#catmgrLineBlock').hidden = !isSub;
-        $('#btnCatmgrSave').textContent = isSub ? 'Criar subcategoria' : 'Criar categoria';
-        hideCatmgrError();
-        if (isSub) populateCatmgrLineSelect();
-        $('#categoryModalOverlay').hidden = false;
-        setTimeout(() => { (isSub ? $('#catmgrLine') : $('#catmgrName')).focus(); }, 60);
+    function openCatManager(open) {
+        catMgr.open = open;
+        catMgr.creating = null;
+        $('#catManagerPanel').hidden = !open;
+        $('#btnGerenciarCategorias').setAttribute('aria-expanded', String(open));
+        $('#catManager').classList.toggle('is-open', open);
+        hideCatMgrError();
+        if (open) {
+            $('#catMgrSearch').value = '';
+            renderCatManagerPanel();
+            setTimeout(() => $('#catMgrSearch').focus(), 60);
+        }
     }
 
-    function closeCategoryModal() {
-        $('#categoryModalOverlay').hidden = true;
-    }
-
-    /** Preenche o select de categoria-pai do modal de subcategoria. */
-    function populateCatmgrLineSelect() {
-        const select = $('#catmgrLine');
-        select.innerHTML = '<option value="">Selecione a categoria…</option>';
-        state.lines.forEach((line) => {
-            const opt = document.createElement('option');
-            opt.value = line.slug;
-            opt.textContent = line.name;
-            select.append(opt);
-        });
-    }
-
-    function showCatmgrError(message) {
-        const el = $('#catmgrError');
+    function showCatMgrError(message) {
+        const el = $('#catMgrError');
         el.textContent = message;
         el.hidden = false;
     }
 
-    function hideCatmgrError() {
-        $('#catmgrError').hidden = true;
+    function hideCatMgrError() {
+        const el = $('#catMgrError');
+        if (el) el.hidden = true;
+    }
+
+    /** Conta de produtos de uma linha = soma das suas subcategorias. */
+    function lineProductCount(lineSlug) {
+        return state.categories
+            .filter((c) => c.line_slug === lineSlug)
+            .reduce((total, c) => total + (c.product_count || 0), 0);
+    }
+
+    /** Linha "+ nova ...": vira campo de texto quando é a que está sendo criada. */
+    function catMgrRowHtml(target, label, placeholder) {
+        if (catMgr.creating === target) {
+            return '<input type="text" class="cat-new" maxlength="80" placeholder="' + placeholder + '">';
+        }
+        return '<button type="button" class="cat-add" data-target="' + escapeAttr(target) + '">' + label + '</button>';
+    }
+
+    /** Desenha a lista agrupada (categoria › subcategorias) com contagem + criação inline. */
+    function renderCatManagerPanel() {
+        const term = $('#catMgrSearch').value.trim().toLowerCase();
+        const box = $('#catMgrList');
+        box.innerHTML = '';
+        state.lines.forEach((line) => {
+            const subs = state.categories.filter((c) =>
+                c.line_slug === line.slug && (!term || c.name.toLowerCase().includes(term)));
+            const lineMatches = !term || line.name.toLowerCase().includes(term);
+            if (term && !subs.length && !lineMatches) return;
+            box.insertAdjacentHTML('beforeend',
+                '<div class="cat-group">' + escapeHtml(line.name) +
+                '<small>' + lineProductCount(line.slug) + '</small></div>');
+            subs.forEach((c) => {
+                box.insertAdjacentHTML('beforeend',
+                    '<div class="cat-opt cat-opt--static" role="listitem">' +
+                    escapeHtml(c.name) + '<small>' + (c.product_count || 0) + '</small></div>');
+            });
+            box.insertAdjacentHTML('beforeend',
+                catMgrRowHtml(line.slug, '+ Nova subcategoria', 'Nome da subcategoria + Enter'));
+        });
+        if (term && !box.children.length) {
+            box.innerHTML = '<p class="cat-empty">Nenhuma categoria ou subcategoria encontrada.</p>';
+        }
+        $('#catMgrFooter').innerHTML = catMgrRowHtml('nova-linha', '+ Nova categoria', 'Nome da categoria + Enter');
+        const input = $('#catManagerPanel .cat-new');
+        if (input) input.focus();
+    }
+
+    /** Enter no campo "+ nova ...": cria a categoria (linha) ou a subcategoria na hora. */
+    async function submitCatManager(input) {
+        const name = input.value.trim();
+        if (!name) return;
+        input.disabled = true;
+        hideCatMgrError();
+        try {
+            const isLine = catMgr.creating === 'nova-linha';
+            const token = await getToken(isLine
+                ? 'Entre para criar uma categoria.'
+                : 'Entre para criar uma subcategoria.');
+            if (!token) { input.disabled = false; return; }
+            if (isLine) {
+                const line = await window.AmoAPI.createLine({ name }, token);
+                await refreshCategoryData();
+                catMgr.creating = line.slug; // segue pedindo a subcategoria dentro da nova categoria
+            } else {
+                await window.AmoAPI.createCategory({ name, line_slug: catMgr.creating }, token);
+                await refreshCategoryData();
+                catMgr.creating = null;
+            }
+            rebuildLineFilterOptions();
+            renderCatManagerPanel();
+        } catch (err) {
+            console.error(err);
+            input.disabled = false;
+            showCatMgrError(err.status === 409
+                ? 'Já existe um item com esse nome.'
+                : 'Não foi possível criar agora. Tente novamente.');
+        }
     }
 
     /** Recria o select de linhas (filtro) — loadFilterData só popula uma vez. */
@@ -1430,58 +1589,42 @@
         renderCategorySelectInForm();
     }
 
-    async function handleCreateCategoryFromPage(e) {
-        if (e) e.preventDefault();
-        const isSub = catManager.mode === 'sub';
-        const name = $('#catmgrName').value.trim();
-        hideCatmgrError();
-        if (!name) {
-            showCatmgrError('Informe o nome.');
-            $('#catmgrName').focus();
-            return;
-        }
-        let lineSlug = '';
-        if (isSub) {
-            lineSlug = $('#catmgrLine').value;
-            if (!lineSlug) {
-                showCatmgrError('Escolha a categoria onde a subcategoria vai entrar.');
-                $('#catmgrLine').focus();
-                return;
-            }
-        }
-        const btn = $('#btnCatmgrSave');
-        btn.disabled = true;
-        try {
-            const token = await getToken(isSub ? 'Entre para criar uma subcategoria.' : 'Entre para criar uma categoria.');
-            if (!token) { btn.disabled = false; return; }
-            if (isSub) {
-                await window.AmoAPI.createCategory({ name, line_slug: lineSlug }, token);
-            } else {
-                await window.AmoAPI.createLine({ name }, token);
-            }
-            await refreshCategoryData();
-            rebuildLineFilterOptions();
-            closeCategoryModal();
-        } catch (err) {
-            console.error(err);
-            showCatmgrError(err.status === 409
-                ? 'Já existe um item com esse nome.'
-                : 'Não foi possível criar agora. Tente novamente.');
-        } finally {
-            btn.disabled = false;
-        }
-    }
-
     function initCategoryManager() {
-        $('#btnNovaCategoria').addEventListener('click', () => openCategoryModal('line'));
-        $('#btnNovaSubcategoria').addEventListener('click', () => openCategoryModal('sub'));
-        $('#btnCloseCategoryModal').addEventListener('click', closeCategoryModal);
-        $('#btnCancelCategory').addEventListener('click', closeCategoryModal);
-        $('#categoryModalOverlay').addEventListener('click', (e) => {
-            if (e.target.id === 'categoryModalOverlay') closeCategoryModal();
+        const manager = $('#catManager');
+        const panel = $('#catManagerPanel');
+
+        $('#btnGerenciarCategorias').addEventListener('click', (e) => {
+            e.stopPropagation();
+            openCatManager(!catMgr.open);
         });
-        $('#categoryForm').addEventListener('submit', handleCreateCategoryFromPage);
-        $('#catmgrName').addEventListener('input', hideCatmgrError);
+
+        $('#catMgrSearch').addEventListener('input', renderCatManagerPanel);
+
+        // Clique no painel: abre o campo de "+ nova ..." (linha ou subcategoria).
+        panel.addEventListener('click', (e) => {
+            const add = e.target.closest('.cat-add');
+            if (add) {
+                catMgr.creating = add.dataset.target;
+                renderCatManagerPanel();
+            }
+        });
+
+        // Enter no campo cria na hora; Esc fecha o popover.
+        panel.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && e.target.classList.contains('cat-new')) {
+                e.preventDefault();
+                submitCatManager(e.target);
+            }
+            if (e.key === 'Escape' && catMgr.open) {
+                e.stopPropagation();
+                openCatManager(false);
+            }
+        });
+
+        // Clique fora fecha (composedPath, pois a lista se re-renderiza).
+        document.addEventListener('click', (e) => {
+            if (catMgr.open && !e.composedPath().includes(manager)) openCatManager(false);
+        });
     }
 
     /* ════════════════════ Listeners ════════════════════ */
@@ -1489,6 +1632,7 @@
         initCategoryPicker();
         initCategoryManager();
         $('#btnNovoProduto').addEventListener('click', openCreateModal);
+        $('#btnNovoCombo').addEventListener('click', openCreateComboModal);
         $('#btnCloseModal').addEventListener('click', closeModal);
         $('#btnCancelModal').addEventListener('click', closeModal);
         $('#productModalOverlay').addEventListener('click', (e) => { if (e.target.id === 'productModalOverlay') closeModal(); });
@@ -1555,6 +1699,12 @@
         $('#btnAddVariant').addEventListener('click', addVariant);
         $('#btnAddBenefit').addEventListener('click', addBenefit);
 
+        // Busca de produtos para compor o combo (modo combo do formulário)
+        const comboSearchInput = $('#comboSearchInput');
+        if (comboSearchInput) {
+            comboSearchInput.addEventListener('input', (e) => handleComboSearch(e.target.value.trim()));
+        }
+
         $('#btnAddNeed').addEventListener('click', () => {
             const row = $('#newNeedRow');
             row.hidden = !row.hidden;
@@ -1615,7 +1765,7 @@
             if (e.key === 'Escape') {
                 if (!$('#productModalOverlay').hidden) closeModal();
                 if (!$('#confirmDeleteOverlay').hidden) closeDeleteConfirm();
-                if (!$('#categoryModalOverlay').hidden) closeCategoryModal();
+                if (catMgr.open) openCatManager(false);
             }
         });
     }

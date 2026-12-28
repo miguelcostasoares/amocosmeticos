@@ -1562,3 +1562,207 @@ progress {
 .category-form select {
     cursor: pointer;
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   PACK DE ATUALIZAÇÕES — página de produtos
+   (1) menu unificado de categorias  (2) criar combo  (3) queridinhos
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ───────── (1) Menu unificado de categorias (popover na toolbar) ───────── */
+.cat-manager {
+    position: relative;
+    display: inline-flex;
+}
+
+/* chevron do botão gira quando o popover abre */
+.cat-manager-chev {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: transform .2s ease;
+}
+
+.cat-manager.is-open .cat-manager-chev {
+    transform: rotate(180deg);
+}
+
+/* o popover herda o visual de .cat-panel; aqui só o posicionamento e a largura */
+.cat-manager-panel {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    z-index: 60;
+    width: min(340px, 86vw);
+    margin-top: 0;
+}
+
+/* campo de busca do popover (fora de .field-block, precisa de estilo próprio) */
+.cat-manager-panel .cat-search input[type="search"] {
+    flex: 1;
+    height: 42px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    font: inherit;
+    font-size: .88rem;
+    color: var(--plum);
+    outline: none;
+}
+
+/* subcategorias no popover são informativas (não selecionáveis) */
+.cat-opt--static {
+    cursor: default;
+}
+
+.cat-opt--static:hover {
+    background: transparent;
+    border-left-color: transparent;
+}
+
+/* campo "+ nova ..." dentro do popover */
+.cat-manager-panel .cat-new {
+    height: 38px;
+    border: 1px solid var(--lilas);
+    border-radius: 999px;
+    padding: 0 14px;
+    font: inherit;
+    font-size: .82rem;
+    color: var(--plum);
+    outline: none;
+}
+
+.cat-manager-panel .cat-new:focus {
+    border-color: var(--lilas-deep);
+    box-shadow: 0 0 0 3px var(--lilas-ghost);
+}
+
+.cat-manager-error {
+    margin: 0;
+    padding: 8px 12px 12px;
+}
+
+@media (max-width: 540px) {
+    .cat-manager {
+        display: flex;
+    }
+    .cat-manager .btn {
+        width: 100%;
+        justify-content: center;
+    }
+    .cat-manager-panel {
+        left: 0;
+        right: 0;
+        width: auto;
+    }
+}
+
+/* ───────── (2) Criar combo ───────── */
+/* botão de combo: fantasma com um toque dourado para diferenciar do resto */
+.btn--combo {
+    border-color: var(--gold);
+    color: var(--gold-deep, #b89256);
+}
+
+.btn--combo:hover {
+    background: var(--lilas-whisper);
+    color: var(--gold-deep, #b89256);
+}
+
+.btn--combo svg {
+    stroke: currentColor;
+}
+
+/* seções que só existem em um dos modos do formulário */
+[data-combo-only] {
+    display: none;
+}
+
+.is-combo [data-combo-only] {
+    display: block;
+}
+
+.is-combo [data-combo-hide] {
+    display: none;
+}
+
+/* busca de produtos do combo + sugestões (posicionadas sob o campo) */
+.combo-search {
+    position: relative;
+}
+
+.pane-section--combo .combo-suggestions {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 5;
+    background: var(--white);
+    box-shadow: 0 10px 28px rgba(45, 33, 48, .12);
+}
+
+/* ───────── (3) Queridinho da semana (checkbox evidenciado) ───────── */
+.field-block--weekly {
+    margin-top: 12px;
+    padding: 14px 16px;
+    /* leve tom rosado, ecoando o palco "Queridinhos da semana" da home */
+    background: color-mix(in srgb, var(--rose) 10%, var(--white));
+    border: 1px solid color-mix(in srgb, var(--rose) 35%, var(--white));
+    border-radius: var(--raio-md, 12px);
+    align-items: center;
+}
+
+.weekly-pick-copy {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.weekly-pick-star {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    padding: 5px;
+    border-radius: 999px;
+    background: var(--white);
+    fill: var(--rose);
+    box-shadow: 0 2px 8px rgba(201, 130, 138, .25);
+}
+
+.weekly-pick-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.weekly-pick-text strong {
+    font-size: .92rem;
+    color: var(--plum);
+}
+
+.weekly-pick-text small {
+    font-size: .76rem;
+    color: var(--muted);
+}
+
+/* o switch do queridinho usa o acento rosa, não o lilás padrão */
+.field-block--weekly input[type="checkbox"] {
+    accent-color: var(--rose);
+}
+
+.weekly-pick-note {
+    margin: 8px 0 0;
+    font-size: .8rem;
+    color: var(--muted);
+}
+
+/* navegadores sem color-mix: cai para tons seguros já existentes */
+@supports not (background: color-mix(in srgb, red, white)) {
+    .field-block--weekly {
+        background: var(--lilas-whisper);
+        border-color: var(--lilas-ghost);
+    }
+}
