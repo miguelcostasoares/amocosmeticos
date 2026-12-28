@@ -1614,36 +1614,211 @@ progress {
     outline: none;
 }
 
-/* subcategorias no popover são informativas (não selecionáveis) */
-.cat-opt--static {
-    cursor: default;
+/* ── Árvore de categorias › subcategorias ── */
+.cat-tree {
+    max-height: 260px;
+    overflow-y: auto;
+    padding: 8px 10px;
 }
 
-.cat-opt--static:hover {
-    background: transparent;
-    border-left-color: transparent;
+.tree-cat + .tree-cat {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid var(--lilas-ghost);
 }
 
-/* campo "+ nova ..." dentro do popover */
-.cat-manager-panel .cat-new {
-    height: 38px;
-    border: 1px solid var(--lilas);
+.tree-node {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: .86rem;
+    color: var(--plum);
+}
+
+.tree-node--cat {
+    padding: 6px 4px;
+    font-weight: 700;
+}
+
+.tree-ico {
+    flex: none;
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: var(--lilas-deep);
+    stroke-width: 2;
+}
+
+.tree-node .tree-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tree-node small {
+    flex: none;
+    padding: 1px 8px;
     border-radius: 999px;
-    padding: 0 14px;
+    background: var(--lilas-ghost);
+    font-size: .72rem;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+/* ramos: subcategorias indentadas com guia vertical */
+.tree-children {
+    list-style: none;
+    margin: 2px 0 4px;
+    padding: 0 0 0 9px;
+    border-left: 1.5px solid var(--lilas-ghost);
+}
+
+.tree-node--sub {
+    padding: 5px 4px 5px 0;
+    font-weight: 500;
+    color: var(--plum-soft, #5c4660);
+}
+
+.tree-node--sub .tree-guide {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    margin-left: -9px;
+    border-left: 1.5px solid var(--lilas-ghost);
+    border-bottom: 1.5px solid var(--lilas-ghost);
+    border-bottom-left-radius: 6px;
+    align-self: flex-start;
+    margin-top: 2px;
+}
+
+.tree-empty {
+    margin: 2px 0 4px 9px;
+    padding: 4px 0;
+    font-size: .76rem;
+    color: var(--muted);
+}
+
+/* botão "Nova categoria ou subcategoria" no rodapé */
+.cat-add--new {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    margin: 0;
+    padding: 11px 12px;
+    border: 1px dashed var(--lilas);
+    border-radius: 10px;
+    background: transparent;
+    font: inherit;
+    font-size: .84rem;
+    font-weight: 700;
+    color: var(--lilas-deep);
+    cursor: pointer;
+}
+
+.cat-add--new svg {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.cat-add--new:hover {
+    background: var(--lilas-ghost);
+}
+
+/* ── Tela de criação (dentro do popover) ── */
+.catmgr-create-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--lilas-ghost);
+    font-size: .9rem;
+    color: var(--plum);
+}
+
+.catmgr-create-head .icon-btn svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.catmgr-create-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 12px;
+}
+
+/* controle segmentado Categoria | Subcategoria */
+.seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    background: var(--bg, #faf7fb);
+    border: 1px solid var(--lilas-ghost);
+    border-radius: 10px;
+}
+
+.seg-btn {
+    padding: 8px 10px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
     font: inherit;
     font-size: .82rem;
+    font-weight: 600;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background .18s ease, color .18s ease;
+}
+
+.seg-btn.is-active {
+    background: var(--white);
+    color: var(--lilas-deep);
+    box-shadow: var(--sombra-sm, 0 2px 8px rgba(45, 33, 48, .08));
+}
+
+.catmgr-create-body .field-block input,
+.catmgr-create-body .field-block select {
+    height: 40px;
+    border: 1px solid var(--lilas-ghost);
+    border-radius: 9px;
+    padding: 0 12px;
+    font: inherit;
+    font-size: .85rem;
     color: var(--plum);
+    background: var(--white);
     outline: none;
 }
 
-.cat-manager-panel .cat-new:focus {
+.catmgr-create-body .field-block input:focus,
+.catmgr-create-body .field-block select:focus {
     border-color: var(--lilas-deep);
     box-shadow: 0 0 0 3px var(--lilas-ghost);
 }
 
+.catmgr-create-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 2px;
+}
+
 .cat-manager-error {
     margin: 0;
-    padding: 8px 12px 12px;
+    padding: 0 2px;
 }
 
 @media (max-width: 540px) {
@@ -1765,4 +1940,14 @@ progress {
         background: var(--lilas-whisper);
         border-color: var(--lilas-ghost);
     }
+}
+
+
+/* ───────── Posição de exibição (vitrine / seção de combos) ───────── */
+.field-block--position {
+    margin-top: 12px;
+}
+
+.field-block--position input[type="number"] {
+    width: 120px;
 }

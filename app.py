@@ -39,7 +39,6 @@ from pydantic import BaseModel, Field, ConfigDict, model_validator
 
 from security import jwt_required, admin_required, jwt_manager, hash_password, verify_password, current_user_claims, is_admin_request
 from flask_jwt_extended import create_access_token
-import json
 
 
 # ══════════════════════════════════════════════════════════════
@@ -272,6 +271,9 @@ class Product(db.Model):
 
     is_active = db.Column(db.Boolean, nullable=False, default=True)
     is_featured = db.Column(db.Boolean, nullable=False, default=False)
+    # Posição de exibição na vitrine/seções da home. Menor aparece primeiro;
+    # 0 = automático (cai no critério natural da prateleira: popularidade etc.).
+    display_order = db.Column(db.SmallInteger, nullable=False, default=0)
     created_at = db.Column(db.DateTime, server_default=func.now())
     updated_at = db.Column(db.DateTime, server_default=func.now(), onupdate=func.now())
 
@@ -463,48 +465,6 @@ class Favorite(db.Model):
 
 
 # ──────────────────────────────────────────────────────────────
-# Tabela: cart_items
-# Sacola persistida por usuário logado. variant_id fica None quando
-# o produto não tem variantes. UNIQUE(user_id, product_id, variant_id)
-# no banco evita duplicar a linha quando variant_id é informado — mas
-# como NULL não colide em UNIQUE KEY (MySQL/InnoDB), a checagem de
-# duplicata para produtos SEM variante é feita manualmente na rota
-# (ver _find_cart_item), nunca só confiando na constraint.
-# ──────────────────────────────────────────────────────────────
-class CartItem(db.Model):
-    __tablename__ = "cart_items"
-
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
-    product_id = db.Column(db.Integer, db.ForeignKey("products.id"), nullable=False)
-    variant_id = db.Column(db.Integer, db.ForeignKey("product_variants.id"), nullable=True)
-    quantity = db.Column(db.Integer, nullable=False, default=1)
-    created_at = db.Column(db.DateTime, server_default=func.now())
-    updated_at = db.Column(db.DateTime, server_default=func.now(), onupdate=func.now())
-
-    user = db.relationship("User")
-    product = db.relationship("Product")
-    variant = db.relationship("ProductVariant")
-
-
-# ──────────────────────────────────────────────────────────────
-# Tabela: store_settings
-# Chave/valor genérico (JSON) para configurações da loja — hoje só
-# o desconto do Pix e as formas de pagamento aceitas, pensado para
-# a futura tela admin de Configurações preencher via PUT/POST. Nasce
-# vazia: sem nenhuma linha cadastrada, os GETs abaixo devolvem null,
-# nunca um valor mockado.
-# ──────────────────────────────────────────────────────────────
-class StoreSetting(db.Model):
-    __tablename__ = "store_settings"
-
-    id = db.Column(db.Integer, primary_key=True)
-    setting_key = db.Column(db.String(60), nullable=False, unique=True)
-    value = db.Column(db.JSON, nullable=False)
-    updated_at = db.Column(db.DateTime, server_default=func.now(), onupdate=func.now())
-
-
-# ──────────────────────────────────────────────────────────────
 # Tabela: weekly_picks
 # Curadoria "Queridinhos da semana" da home. NÃO expira sozinha por
 # data: a seleção vigente é sempre a do `week_start` mais recente
@@ -601,6 +561,7 @@ class ProductCardOut(BaseModel):
     stock_quantity: int  # já é o effective_stock (considera variantes)
     is_active: bool = True  # ►► necessário para a tela admin de Produtos (lista + toggle) e para o catálogo saber filtrar
     is_featured: bool = False
+    display_order: int = 0  # posição na vitrine/seções (menor = primeiro; 0 = automático)
 
 
 class ProductComboItemOut(BaseModel):
@@ -643,6 +604,7 @@ class ProductDetailOut(BaseModel):
     handling_days: int = 1
     is_active: bool = True
     is_featured: bool = False
+    display_order: int = 0  # posição na vitrine/seções (menor = primeiro; 0 = automático)
     main_image_url: str
     gallery: List[str] = Field(default_factory=list)
     benefits: List[str] = Field(default_factory=list)
@@ -797,31 +759,6 @@ class FavoriteOut(BaseModel):
     favorited_at: Optional[datetime] = None
 
 
-class CartItemIn(BaseModel):
-    """Payload de entrada para POST /api/cart (adicionar item) e PUT /api/cart/<id> (atualizar quantidade)."""
-
-    model_config = ConfigDict(str_strip_whitespace=True)
-
-    product_id: int
-    variant_id: Optional[int] = None
-    quantity: int = Field(default=1, ge=1, le=99)
-
-
-class CartItemOut(BaseModel):
-    """
-    Item da sacola devolvido pela API. Carrega o produto no shape de
-    card (ProductCardOut) — o mesmo formato que o front já sabe
-    desenhar — mais os dados específicos da linha do carrinho
-    (variante escolhida, quantidade, id da linha em si para
-    atualizar/remover depois).
-    """
-
-    id: int  # id da linha em cart_items (usado em PUT/DELETE /api/cart/<id>)
-    product: ProductCardOut
-    variant: Optional[ProductVariantOut] = None
-    quantity: int
-
-
 class WeeklyPickOut(BaseModel):
     """
     Item da curadoria "Queridinhos da semana", já no shape de card
@@ -898,6 +835,7 @@ class ProductCreateIn(BaseModel):
     stock_quantity: int = Field(default=0, ge=0)
     is_active: bool = Field(default=True)
     is_featured: bool = Field(default=False)
+    display_order: int = Field(default=0, ge=0)  # posição na vitrine/seções (menor = primeiro; 0 = automático)
 
     # Identificação e logística. Opcionais na API (não quebram produtos antigos);
     # o formulário do painel é que torna peso e medidas obrigatórios.
@@ -1030,31 +968,8 @@ def _product_to_card(product: Product) -> ProductCardOut:
         stock_quantity=product.effective_stock,
         is_active=product.is_active,
         is_featured=product.is_featured,
+        display_order=product.display_order,
     )
-
-
-def _cart_item_to_out(item: "CartItem") -> CartItemOut:
-    """Monta o shape de linha da sacola, reaproveitando o card de produto já existente."""
-    return CartItemOut(
-        id=item.id,
-        product=_product_to_card(item.product),
-        variant=ProductVariantOut.model_validate(item.variant) if item.variant else None,
-        quantity=item.quantity,
-    )
-
-
-def _find_cart_item(user_id: int, product_id: int, variant_id: Optional[int]) -> Optional["CartItem"]:
-    """
-    Procura uma linha existente da sacola para o mesmo produto/variante.
-    Feito manualmente (em vez de confiar só na UNIQUE KEY do banco)
-    porque variant_id pode ser NULL, e no MySQL/InnoDB NULL nunca
-    colide com NULL numa UNIQUE KEY — duas chamadas seguidas para o
-    mesmo produto sem variante criariam duas linhas se dependêssemos
-    só da constraint.
-    """
-    stmt = select(CartItem).where(CartItem.user_id == user_id, CartItem.product_id == product_id)
-    stmt = stmt.where(CartItem.variant_id == variant_id) if variant_id is not None else stmt.where(CartItem.variant_id.is_(None))
-    return db.session.scalar(stmt)
 
 
 def _sync_product_relations(product: Product, payload: "ProductCreateIn"):
@@ -1144,6 +1059,7 @@ def _product_to_detail(product: Product) -> ProductDetailOut:
         handling_days=product.handling_days,
         is_active=product.is_active,
         is_featured=product.is_featured,
+        display_order=product.display_order,
         main_image_url=product.main_image_url,
         gallery=[img.image_url for img in product.images],
         benefits=[b.description for b in product.benefits],
@@ -1163,8 +1079,6 @@ auth_bp = Blueprint("auth", __name__)
 account_bp = Blueprint("account", __name__)
 catalog_bp = Blueprint("catalog", __name__)
 categories_bp = Blueprint("categories", __name__)
-cart_bp = Blueprint("cart", __name__)
-settings_bp = Blueprint("settings", __name__)
 
 
 @auth_bp.post("/register")
@@ -1476,146 +1390,6 @@ def remove_favorite(product_id):
     db.session.commit()
     return "", 204
 
-
-@cart_bp.get("")
-@jwt_required
-def list_cart():
-    """
-    GET /api/cart
-
-    Lista os itens da sacola do usuário logado, já no shape de card
-    (mesmo formato de favoritos/catálogo). Sacola vazia devolve lista
-    vazia (200), nunca 404.
-    """
-    user = _current_user()
-    rows = db.session.scalars(
-        select(CartItem).where(CartItem.user_id == user.id).order_by(CartItem.created_at.asc())
-    ).all()
-    items = [_cart_item_to_out(i) for i in rows if i.product is not None]
-    return jsonify([i.model_dump(mode="json") for i in items])
-
-
-@cart_bp.post("")
-@jwt_required
-def add_cart_item():
-    """
-    POST /api/cart
-    Body: { "product_id": int, "variant_id": int|null, "quantity": int }
-
-    Adiciona um item à sacola. Se já existir uma linha para o mesmo
-    produto/variante, SOMA a quantidade em vez de criar linha
-    duplicada (replica o comportamento antigo do cart.js local, agora
-    persistido no banco).
-    """
-    try:
-        payload = CartItemIn(**(request.get_json(silent=True) or {}))
-    except Exception as exc:
-        return jsonify({"error": "invalid_payload", "details": str(exc)}), 400
-
-    user = _current_user()
-
-    product = db.session.get(Product, payload.product_id)
-    if product is None or not product.is_active:
-        return jsonify({"error": "product_not_found"}), 404
-
-    if payload.variant_id is not None:
-        variant = db.session.get(ProductVariant, payload.variant_id)
-        if variant is None or variant.product_id != product.id:
-            return jsonify({"error": "variant_not_found"}), 404
-
-    existing = _find_cart_item(user.id, payload.product_id, payload.variant_id)
-    if existing is not None:
-        existing.quantity = min(99, existing.quantity + payload.quantity)
-        db.session.commit()
-        return jsonify(_cart_item_to_out(existing).model_dump(mode="json")), 200
-
-    item = CartItem(
-        user_id=user.id,
-        product_id=payload.product_id,
-        variant_id=payload.variant_id,
-        quantity=payload.quantity,
-    )
-    db.session.add(item)
-    db.session.commit()
-
-    return jsonify(_cart_item_to_out(item).model_dump(mode="json")), 201
-
-
-@cart_bp.put("/<int:item_id>")
-@jwt_required
-def update_cart_item(item_id):
-    """
-    PUT /api/cart/<item_id>
-    Body: { "quantity": int }
-
-    Atualiza a quantidade de uma linha da sacola. Usa o id da LINHA
-    (cart_items.id), não o id do produto — evita ambiguidade quando o
-    mesmo produto aparece com variantes diferentes.
-    """
-    user = _current_user()
-    item = db.session.get(CartItem, item_id)
-    if item is None or item.user_id != user.id:
-        return jsonify({"error": "not_found"}), 404
-
-    body = request.get_json(silent=True) or {}
-    quantity = body.get("quantity")
-    if not isinstance(quantity, int) or quantity < 1 or quantity > 99:
-        return jsonify({"error": "invalid_payload", "details": "quantity (1–99) é obrigatório"}), 400
-
-    item.quantity = quantity
-    db.session.commit()
-
-    return jsonify(_cart_item_to_out(item).model_dump(mode="json"))
-
-
-@cart_bp.delete("/<int:item_id>")
-@jwt_required
-def remove_cart_item(item_id):
-    """DELETE /api/cart/<item_id> — remove uma linha da sacola do usuário logado."""
-    user = _current_user()
-    item = db.session.get(CartItem, item_id)
-    if item is None or item.user_id != user.id:
-        return jsonify({"error": "not_found"}), 404
-
-    db.session.delete(item)
-    db.session.commit()
-    return "", 204
-
-
-@cart_bp.delete("")
-@jwt_required
-def clear_cart():
-    """DELETE /api/cart — esvazia a sacola inteira do usuário logado (ex.: após finalizar a compra)."""
-    user = _current_user()
-    db.session.execute(CartItem.__table__.delete().where(CartItem.user_id == user.id))
-    db.session.commit()
-    return "", 204
-
-
-@settings_bp.get("/payment")
-def get_payment_settings():
-    """
-    GET /api/settings/payment
-
-    Devolve as configurações públicas de pagamento (desconto do Pix e
-    formas de pagamento aceitas), lidas de store_settings. Rota
-    PÚBLICA (sem login) — a sacola e o checkout precisam ler isso sem
-    o usuário estar logado.
-
-    ►► Ainda não há rota de escrita: a tela admin de Configurações vai
-    ganhar seu próprio POST/PUT quando for construída. Até lá, sem
-    nenhuma linha cadastrada no banco, os campos vêm null/vazios —
-    nunca um valor mockado no código.
-    """
-    pix_row = db.session.scalar(select(StoreSetting).where(StoreSetting.setting_key == "pix_discount"))
-    methods_row = db.session.scalar(select(StoreSetting).where(StoreSetting.setting_key == "payment_methods"))
-
-    return jsonify({
-        "pix_discount": pix_row.value if pix_row else None,
-        "payment_methods": methods_row.value if methods_row else [],
-    })
-
-
 @catalog_bp.get("")
 def list_products():
     """
@@ -1737,6 +1511,7 @@ def create_product():
         stock_quantity=payload.stock_quantity,
         is_active=payload.is_active,
         is_featured=payload.is_featured,
+        display_order=payload.display_order,
         sku=payload.sku,
         barcode=payload.barcode,
         weight_grams=payload.weight_grams,
@@ -1807,6 +1582,7 @@ def update_product(slug: str):
     product.stock_quantity = payload.stock_quantity
     product.is_active = payload.is_active
     product.is_featured = payload.is_featured
+    product.display_order = payload.display_order
     product.sku = payload.sku
     product.barcode = payload.barcode
     product.weight_grams = payload.weight_grams
@@ -2584,8 +2360,6 @@ def create_app(config_object: type = Config) -> Flask:
     app.register_blueprint(uploads_bp, url_prefix="/api/uploads")
     app.register_blueprint(admin_bp, url_prefix="/api/admin")
     app.register_blueprint(weekly_picks_bp, url_prefix="/api/weekly-picks")
-    app.register_blueprint(cart_bp, url_prefix="/api/cart")
-    app.register_blueprint(settings_bp, url_prefix="/api/settings")
 
     @app.get("/api/health")
     def health_check():

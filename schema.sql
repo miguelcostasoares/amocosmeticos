@@ -165,6 +165,9 @@ CREATE TABLE products (
     stock_quantity  INT UNSIGNED   NOT NULL DEFAULT 0,
 
     is_active       TINYINT(1)     NOT NULL DEFAULT 1,
+    -- Posição de exibição na vitrine/seções da home (menor = primeiro;
+    -- 0 = automático, cai no critério natural da prateleira: popularidade etc.)
+    display_order   SMALLINT       NOT NULL DEFAULT 0,
     created_at      DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at      DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
@@ -173,6 +176,7 @@ CREATE TABLE products (
     KEY idx_products_category (category_id),
     KEY idx_products_price (price),
     KEY idx_products_popularity (popularity),
+    KEY idx_products_display_order (display_order),
     KEY idx_products_active (is_active),
     KEY idx_products_name (name),
     KEY idx_products_brand (brand),

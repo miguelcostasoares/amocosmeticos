@@ -95,13 +95,58 @@
                          Visual inspirado no seletor de categoria do formulário de produto. -->
                     <div class="cat-panel cat-manager-panel" id="catManagerPanel" role="dialog"
                         aria-label="Gerenciar categorias e subcategorias" hidden>
-                        <div class="cat-search">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-                            <input type="search" id="catMgrSearch" placeholder="Buscar categoria ou subcategoria…" autocomplete="off">
+
+                        <!-- Tela 1: árvore de categorias › subcategorias -->
+                        <div class="catmgr-view" data-view="tree">
+                            <div class="cat-search">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                                <input type="search" id="catMgrSearch" placeholder="Buscar categoria ou subcategoria…" autocomplete="off">
+                            </div>
+                            <div class="cat-tree" id="catMgrTree"></div>
+                            <div class="cat-footer">
+                                <button type="button" class="cat-add cat-add--new" id="btnCatMgrNew">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                                    Nova categoria ou subcategoria
+                                </button>
+                            </div>
                         </div>
-                        <div class="cat-list" id="catMgrList"></div>
-                        <div class="cat-footer" id="catMgrFooter"></div>
-                        <p class="form-error cat-manager-error" id="catMgrError" hidden></p>
+
+                        <!-- Tela 2: criação (escolhe tipo e, se subcategoria, a categoria-mãe) -->
+                        <div class="catmgr-view" data-view="create" hidden>
+                            <div class="catmgr-create-head">
+                                <button type="button" class="icon-btn" id="btnCatMgrBack" aria-label="Voltar">
+                                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                                </button>
+                                <strong>Nova categoria ou subcategoria</strong>
+                            </div>
+
+                            <div class="catmgr-create-body">
+                                <div class="seg" role="tablist" aria-label="Tipo de item">
+                                    <button type="button" class="seg-btn is-active" id="segCatLine" data-type="line" role="tab" aria-selected="true">Categoria</button>
+                                    <button type="button" class="seg-btn" id="segCatSub" data-type="sub" role="tab" aria-selected="false">Subcategoria</button>
+                                </div>
+
+                                <label class="field-block" id="catMgrParentBlock" hidden>
+                                    <span>Anexar à categoria *</span>
+                                    <select id="catMgrParent">
+                                        <option value="">Selecione a categoria…</option>
+                                    </select>
+                                    <small>A subcategoria entra dentro desta categoria.</small>
+                                </label>
+
+                                <label class="field-block">
+                                    <span id="catMgrNameLabel">Nome da categoria *</span>
+                                    <input type="text" id="catMgrName" maxlength="80" autocomplete="off" placeholder="Ex: Capilares">
+                                </label>
+
+                                <p class="form-error cat-manager-error" id="catMgrError" hidden></p>
+
+                                <div class="catmgr-create-actions">
+                                    <button type="button" class="btn btn--ghost" id="btnCatMgrCancel">Cancelar</button>
+                                    <button type="button" class="btn btn--primary" id="btnCatMgrCreate">Criar</button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -494,6 +539,15 @@
                         <label class="field-block field-block--switch">
                             <span>Destacar este produto (aparece em vitrine/destaques)</span>
                             <input type="checkbox" id="fIsFeatured" name="is_featured">
+                        </label>
+
+                        <!-- Posição de exibição: controla quem aparece primeiro na seção.
+                             Em combos, define a ordem dos combos na seção de combos da home. -->
+                        <label class="field-block field-block--position">
+                            <span id="fDisplayOrderLabel">Posição na vitrine</span>
+                            <input type="number" id="fDisplayOrder" name="display_order" min="0" max="999"
+                                inputmode="numeric" placeholder="0">
+                            <small>Menor número aparece primeiro (ex.: 1 = primeiro). 0 = automático (por popularidade).</small>
                         </label>
 
                         <!-- Queridinho da semana: curadoria do palco "Queridinhos da semana" da

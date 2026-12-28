@@ -113,6 +113,8 @@
       desc: apiProduct.short_description,
       rating: Number(apiProduct.rating),
       pop: apiProduct.popularity,
+      // posição de exibição na vitrine/seções (menor = primeiro; 0 = automático)
+      pos: apiProduct.display_order || 0,
       stock: apiProduct.stock_quantity,
       // o catálogo público nunca recebe inativo do backend (filtro já cuida disso),
       // mas o admin (produtos-dashboard.js) reaproveita esta mesma função e precisa do campo
@@ -166,6 +168,8 @@
       size: d.content_size || '',
       rating: Number(d.rating),
       pop: d.popularity,
+      // posição de exibição na vitrine/seções (menor = primeiro; 0 = automático)
+      pos: d.display_order || 0,
       stock: d.stock_quantity,
       variants,
       items
@@ -350,8 +354,6 @@
       ? comboStripHTML(p)
       : (opts.noDesc ? '' : `<p class="pcard-desc">${esc(p.desc)}</p>`);
 
-    const cartIdAttr = p.dbId != null ? ` data-cart-id="${esc(p.dbId)}"` : '';
-
     return `
       <article class="pcard${sale ? ' pcard--sale' : ''}${out ? ' pcard--out' : ''}${combo ? ' pcard--combo' : ''}" data-id="${esc(p.id)}" data-cat="${esc(p.cat)}">
         <div class="pcard-media">
@@ -365,7 +367,7 @@
           ${middle}
           <div class="pcard-foot">
             <span class="pcard-price"><span class="now">${BRL(p.price)}</span>${sale ? `<span class="old">${BRL(p.old)}</span>` : ''}</span>
-            <button class="pcard-add" type="button"${cartIdAttr} aria-label="Adicionar ${esc(p.name)} à sacola"${out ? ' disabled' : ''}><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button class="pcard-add" type="button" aria-label="Adicionar ${esc(p.name)} à sacola"${out ? ' disabled' : ''}><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
           </div>
         </div>
       </article>`;
@@ -504,7 +506,7 @@
           </div>
 
           <button class="combo-add" type="button"${out ? ' disabled' : ''}
-                  data-cart-add data-id="${esc(p.id)}" data-cart-id="${esc(p.dbId)}" data-name="${esc(p.name)}"
+                  data-cart-add data-id="${esc(p.id)}" data-name="${esc(p.name)}"
                   data-brand="${esc(p.brand)}" data-price="${BRL(p.price)}"
                   data-old="${save > 0 ? BRL(cheio) : ''}" data-img="${esc(p.img)}">
             <span class="combo-add-txt">${out ? 'Esgotado' : 'Levar o combo'}</span>
@@ -579,11 +581,20 @@
      Combos ficam de fora de "mais vendidos" e "em oferta": eles têm vitrine
      própria, e repetir o mesmo item em duas faixas seguidas só polui a home. */
   const avulso = (p) => !isCombo(p) && stockOf(p) > 0;
+
+  /* Posição de exibição: produto com `pos` > 0 vem primeiro (em ordem crescente);
+     os demais (pos 0 = automático) caem no critério natural da prateleira. Assim o
+     admin fixa quem aparece primeiro na seção de combos — e o mesmo vale para as
+     outras prateleiras de produtos. `byPos(cmp)` combina posição + o critério base. */
+  const posRank = (p) => (p.pos && p.pos > 0 ? p.pos : Infinity);
+  const byPos = (cmp) => (a, b) => (posRank(a) - posRank(b)) || cmp(a, b);
+
   const lists = {
-    'mais-vendidos': () => CATALOGO.filter(avulso).sort((a, b) => b.pop - a.pop),
-    'ofertas': () => CATALOGO.filter((p) => avulso(p) && onSale(p)).sort((a, b) => off(b) - off(a)),
-    'combos': () => CATALOGO.filter((p) => isCombo(p) && stockOf(p) > 0).sort((a, b) => b.pop - a.pop),
-    'lancamentos': () => CATALOGO.slice().reverse()
+    'mais-vendidos': () => CATALOGO.filter(avulso).sort(byPos((a, b) => b.pop - a.pop)),
+    'ofertas': () => CATALOGO.filter((p) => avulso(p) && onSale(p)).sort(byPos((a, b) => off(b) - off(a))),
+    'combos': () => CATALOGO.filter((p) => isCombo(p) && stockOf(p) > 0).sort(byPos((a, b) => b.pop - a.pop)),
+    // lançamentos: mais novos primeiro (ordem reversa), mas a posição fixada ainda manda
+    'lancamentos': () => CATALOGO.slice().reverse().sort(byPos(() => 0))
   };
 
   /* <div class="prod-grid" data-vitrine="mais-vendidos" data-limit="15"></div>
