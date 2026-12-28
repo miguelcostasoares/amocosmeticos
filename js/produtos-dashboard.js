@@ -541,6 +541,63 @@
         $('#productForm').classList.toggle('is-combo', on);
         // em combo, a posição ordena a seção de combos da home
         $('#fDisplayOrderLabel').textContent = on ? 'Posição na seção de combos' : 'Posição na vitrine';
+        renderPositionPreview();
+    }
+
+    /* ── Referência de posição dentro do menu de edição ──
+       Para a "Posição" não ser um número no escuro: busca a lista atual (uma vez
+       por abertura do modal) e mostra a ordem da seção, com este item encaixado
+       na posição digitada. Em combo mostra a seção de combos; em produto mostra
+       os que já têm posição fixada. */
+    async function loadPositionPreview() {
+        if (!state.positionList) {
+            try {
+                const res = await window.AmoAPI.listProducts({ page_size: 100 });
+                state.positionList = res.items || [];
+            } catch (err) {
+                console.error('Falha ao carregar a ordem da seção', err);
+                state.positionList = [];
+            }
+        }
+        renderPositionPreview();
+    }
+
+    function rankByPos(a, b) {
+        const ra = a.pos > 0 ? a.pos : Infinity;
+        const rb = b.pos > 0 ? b.pos : Infinity;
+        return (ra - rb) || (b.popularity - a.popularity || 0);
+    }
+
+    function renderPositionPreview() {
+        const box = $('#positionPreview');
+        if (!box || $('#productModalOverlay').hidden || !state.positionList) return;
+
+        // grupo de referência conforme o modo
+        const group = formState.comboMode
+            ? { label: 'Ordem atual da seção de combos', items: state.positionList.filter((p) => p.line === 'combos') }
+            : { label: 'Produtos com posição fixada', items: state.positionList.filter((p) => (p.display_order || 0) > 0) };
+
+        const typed = Number($('#fDisplayOrder').value) || 0;
+        if (!group.items.length && !typed) { box.hidden = true; box.innerHTML = ''; return; }
+
+        // outros itens + este item (na posição digitada), tudo reordenado por posição
+        const rows = group.items
+            .filter((p) => p.slug !== formState.editingSlug)
+            .map((p) => ({ name: p.name, pos: p.display_order || 0, popularity: p.popularity || 0, self: false }));
+        rows.push({ name: $('#fName').value.trim() || 'Este item', pos: typed, popularity: Infinity, self: true });
+        rows.sort(rankByPos);
+
+        box.hidden = false;
+        box.innerHTML =
+            '<p class="position-preview-title">' + escapeHtml(group.label) + '</p>' +
+            '<ol class="position-preview-list">' +
+            rows.map((it, i) =>
+                '<li class="' + (it.self ? 'is-self' : '') + '">' +
+                '<b>' + (i + 1) + 'º</b>' +
+                '<span>' + escapeHtml(it.name) + '</span>' +
+                '<small>' + (it.pos > 0 ? 'pos ' + it.pos : 'auto') + '</small></li>'
+            ).join('') +
+            '</ol>';
     }
 
     function openCreateModal() {
@@ -548,6 +605,7 @@
         $('#productModalTitle').textContent = 'Novo produto';
         ensureWeeklyPickIds();
         $('#productModalOverlay').hidden = false;
+        loadPositionPreview();
         showStep(1, true);
     }
 
@@ -562,6 +620,7 @@
         const comboCat = state.categories.find((c) => c.line_slug === 'combos');
         if (comboCat) setCategory(comboCat.id);
         $('#productModalOverlay').hidden = false;
+        loadPositionPreview();
         showStep(1, true);
     }
 
@@ -581,6 +640,7 @@
             // marca o checkbox se o produto já está nos queridinhos da semana
             formState.wasWeeklyPick = picks.has(product.id);
             $('#fIsWeeklyPick').checked = formState.wasWeeklyPick;
+            loadPositionPreview();
         } catch (err) {
             console.error(err);
             showFormError('Não foi possível carregar os dados do produto.');
@@ -903,6 +963,9 @@
         $('#fIsActive').checked = true;
         $('#fIsFeatured').checked = false;
         $('#fDisplayOrder').value = '';
+        state.positionList = null; // recarrega a referência de ordem a cada abertura
+        const posPreview = $('#positionPreview');
+        if (posPreview) { posPreview.hidden = true; posPreview.innerHTML = ''; }
         $('#fIsWeeklyPick').checked = false;
         const weeklyNote = $('#weeklyPickNote');
         if (weeklyNote) { weeklyNote.hidden = true; weeklyNote.textContent = ''; }
@@ -1755,7 +1818,11 @@
 
         $('#fName').addEventListener('input', (e) => {
             if (!formState.editingSlug) $('#fSlug').value = slugify(e.target.value);
+            renderPositionPreview();
         });
+
+        // atualiza a referência de ordem ao mudar o número da posição
+        $('#fDisplayOrder').addEventListener('input', renderPositionPreview);
 
         // Imagem principal
         initDropzone($('#mainImageDropzone'), $('#mainImageInput'), handleMainImageFile, false);

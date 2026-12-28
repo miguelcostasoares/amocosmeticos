@@ -543,12 +543,16 @@
 
                         <!-- Posição de exibição: controla quem aparece primeiro na seção.
                              Em combos, define a ordem dos combos na seção de combos da home. -->
-                        <label class="field-block field-block--position">
-                            <span id="fDisplayOrderLabel">Posição na vitrine</span>
-                            <input type="number" id="fDisplayOrder" name="display_order" min="0" max="999"
-                                inputmode="numeric" placeholder="0">
+                        <div class="field-block field-block--position">
+                            <label>
+                                <span id="fDisplayOrderLabel">Posição na vitrine</span>
+                                <input type="number" id="fDisplayOrder" name="display_order" min="0" max="999"
+                                    inputmode="numeric" placeholder="0">
+                            </label>
                             <small>Menor número aparece primeiro (ex.: 1 = primeiro). 0 = automático (por popularidade).</small>
-                        </label>
+                            <!-- Referência ao vivo: ordem atual da seção, para a posição não ser um número no escuro -->
+                            <div class="position-preview" id="positionPreview" hidden></div>
+                        </div>
 
                         <!-- Queridinho da semana: curadoria do palco "Queridinhos da semana" da
                              página inicial. Marcar/desmarcar sincroniza com a API weekly-picks. -->

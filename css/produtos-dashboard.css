@@ -1951,3 +1951,79 @@ progress {
 .field-block--position input[type="number"] {
     width: 120px;
 }
+
+
+/* ───────── Referência de ordem (preview dentro do campo de posição) ───────── */
+.position-preview {
+    margin-top: 12px;
+    padding: 12px 14px;
+    background: var(--bg, #faf7fb);
+    border: 1px solid var(--lilas-ghost);
+    border-radius: 10px;
+}
+
+.position-preview-title {
+    margin: 0 0 8px;
+    font-size: .74rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--lilas-deep);
+}
+
+.position-preview-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 190px;
+    overflow-y: auto;
+}
+
+.position-preview-list li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 7px;
+    font-size: .82rem;
+    color: var(--plum);
+}
+
+.position-preview-list li b {
+    flex: none;
+    width: 26px;
+    font-size: .72rem;
+    color: var(--muted);
+}
+
+.position-preview-list li span {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.position-preview-list li small {
+    flex: none;
+    font-size: .72rem;
+    color: var(--muted);
+}
+
+/* o item em edição aparece destacado na lista */
+.position-preview-list li.is-self {
+    background: color-mix(in srgb, var(--lilas-deep) 14%, var(--white));
+    font-weight: 700;
+}
+
+.position-preview-list li.is-self b,
+.position-preview-list li.is-self small {
+    color: var(--lilas-deep);
+}
+
+@supports not (background: color-mix(in srgb, red, white)) {
+    .position-preview-list li.is-self { background: var(--lilas-ghost); }
+}

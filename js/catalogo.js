@@ -93,6 +93,8 @@
       desc: apiProduct.short_description,
       rating: Number(apiProduct.rating),
       pop: apiProduct.popularity,
+      // posição de exibição (menor = primeiro; 0 = automático)
+      pos: apiProduct.display_order || 0,
       stock: apiProduct.stock_quantity
     };
   }
@@ -182,12 +184,15 @@
   }
 
   function sortList(list) {
+    // posição fixada pelo admin (menor = primeiro); 0 = automático cai no desempate
+    const posRank = (p) => (p.pos && p.pos > 0 ? p.pos : Infinity);
     const by = {
       'price-asc': (a, b) => a.price - b.price,
       'price-desc': (a, b) => b.price - a.price,
       name: (a, b) => a.name.localeCompare(b.name),
       rating: (a, b) => b.rating - a.rating,
-      relevance: (a, b) => b.pop - a.pop
+      // relevância (padrão): respeita a posição fixada e, no empate, a popularidade
+      relevance: (a, b) => (posRank(a) - posRank(b)) || (b.pop - a.pop)
     };
     return list.sort(by[state.sort] || by.relevance);
   }
@@ -419,8 +424,6 @@
     else if (sale) selos.push(`<span class="pcard-tag pcard-tag--sale">-${offPct(p)}%</span>`);
     const tag = selos.length ? `<div class="pcard-tags">${selos.join('')}</div>` : '';
 
-    const cartIdAttr = p.dbId != null ? ` data-cart-id="${esc(p.dbId)}"` : '';
-
     return `
       <article class="pcard${sale ? ' pcard--sale' : ''}${out ? ' pcard--out' : ''}" data-id="${esc(p.id)}" data-cat="${esc(p.cat)}">
         <div class="pcard-media">
@@ -434,7 +437,7 @@
           <p class="pcard-desc">${esc(p.desc)}</p>
           <div class="pcard-foot">
             <span class="pcard-price"><span class="now">${BRL(p.price)}</span>${sale ? `<span class="old">${BRL(p.old)}</span>` : ''}</span>
-            <button class="pcard-add" type="button"${cartIdAttr} aria-label="Adicionar ${esc(p.name)} à sacola"${out ? ' disabled' : ''}><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button class="pcard-add" type="button" aria-label="Adicionar ${esc(p.name)} à sacola"${out ? ' disabled' : ''}><svg class="ico" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
           </div>
         </div>
       </article>`;
