@@ -887,6 +887,12 @@
 
     const link = byId('favLink');
     if (link) link.href = prodUrl(p.slug);
+
+    // ►► necessário para a sacola (cart.js): o botão "Comprar agora" lê
+    // data-cart-id para montar o payload de POST /api/cart (product_id
+    // numérico). p.id aqui é o ProductCardOut.id — o id real do banco.
+    const buyBtn = document.querySelector('.fav-cta');
+    if (buyBtn) buyBtn.dataset.cartId = p.id;
   }
 
   /* monta o seletor com a seleção vigente e liga o carrossel */

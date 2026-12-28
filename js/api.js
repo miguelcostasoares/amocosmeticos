@@ -552,6 +552,85 @@
     });
   }
 
+  /* ──────────────── sacola / carrinho (espelha cart_bp de app.py) ──────────────── */
+
+  /**
+   * GET /api/cart  (►► JWT obrigatório)
+   * @param {string} token
+   * @returns {Promise<Array<{id:number, product:object, variant:?object, quantity:number}>>}
+   */
+  function getCart(token) {
+    return request('/cart', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+  }
+
+  /**
+   * POST /api/cart  (►► JWT obrigatório)
+   * Adiciona um item. Se já existir linha para o mesmo produto/variante,
+   * o backend SOMA a quantidade em vez de duplicar.
+   * @param {{product_id:number, variant_id?:number, quantity?:number}} payload
+   * @param {string} token
+   */
+  function addCartItem(payload, token) {
+    return request('/cart', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  /**
+   * PUT /api/cart/<itemId>  (►► JWT obrigatório)
+   * Atualiza a quantidade de uma linha (id da linha, não do produto).
+   * @param {number|string} itemId
+   * @param {number} quantity
+   * @param {string} token
+   */
+  function updateCartItem(itemId, quantity, token) {
+    return request('/cart/' + encodeURIComponent(itemId), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+      body: JSON.stringify({ quantity })
+    });
+  }
+
+  /**
+   * DELETE /api/cart/<itemId>  (►► JWT obrigatório)
+   * @param {number|string} itemId
+   * @param {string} token
+   */
+  function removeCartItem(itemId, token) {
+    return request('/cart/' + encodeURIComponent(itemId), {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + token }
+    });
+  }
+
+  /**
+   * DELETE /api/cart  (►► JWT obrigatório)
+   * Esvazia a sacola inteira (ex.: depois de finalizar a compra).
+   * @param {string} token
+   */
+  function clearCart(token) {
+    return request('/cart', {
+      method: 'DELETE',
+      headers: { Authorization: 'Bearer ' + token }
+    });
+  }
+
+  /**
+   * GET /api/settings/payment  (pública, sem token)
+   * Desconto do Pix e formas de pagamento aceitas, configurados pelo
+   * admin (ainda sem tela própria — ver nota em app.py). Sem nenhuma
+   * configuração cadastrada, devolve pix_discount: null e
+   * payment_methods: [].
+   * @returns {Promise<{pix_discount: ?object, payment_methods: Array}>}
+   */
+  function getPaymentSettings() {
+    return request('/settings/payment');
+  }
+
   /* ──────────────── API pública ──────────────── */
   window.AmoAPI = {
     BASE_URL,          // útil para debug no console
@@ -585,6 +664,12 @@
     listWeeklyPicks,
     setWeeklyPicks,
     removeWeeklyPick,
+    getCart,
+    addCartItem,
+    updateCartItem,
+    removeCartItem,
+    clearCart,
+    getPaymentSettings,
     health,
     getAdminDashboard
   };

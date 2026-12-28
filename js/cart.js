@@ -25,7 +25,7 @@
   const CONFIG = {
     storeName: 'Amo Cosméticos',
     freeShippingFrom: 149,          // frete grátis (PAC) a partir de R$
-    pixDiscount: 0.05,              // 5% no Pix
+    pixDiscount: 0,                 // ►► vem do backend (GET /api/settings/payment), ver loadPaymentSettings()
     maxInstallments: 12,            // parcelas no cartão
     minInstallment: 20,            // valor mínimo da parcela (R$)
      whatsapp: '5584981291807',      // ►► TROQUE pelo número real (DDI+DDD+numero)
@@ -37,20 +37,46 @@
     }
   };
 
-  const STORAGE_KEY = 'amo_cart_v1';
+  /**
+   * Busca o desconto do Pix configurado no backend (store_settings via
+   * GET /api/settings/payment). Sem nenhuma configuração cadastrada
+   * ainda (admin não criou a tela de Configurações), a API devolve
+   * pix_discount: null e CONFIG.pixDiscount fica 0 — nada de mock.
+   * Espera-se { type: 'percent', value: <0-100> } quando configurado.
+   */
+  async function loadPaymentSettings() {
+    if (!window.AmoAPI) return;
+    try {
+      const data = await window.AmoAPI.getPaymentSettings();
+      const pix = data && data.pix_discount;
+      CONFIG.pixDiscount = (pix && pix.type === 'percent' && typeof pix.value === 'number')
+        ? pix.value / 100
+        : 0;
+    } catch (err) {
+      console.error('[cart] Falha ao buscar configurações de pagamento:', err);
+      CONFIG.pixDiscount = 0;
+    }
+    render();
+  }
+
+  const STORAGE_KEY = 'amo_cart_v1'; // ►► mantido só para cep/shipping/coupon locais — itens agora vêm do backend (ver load())
   const BRL = (n) => 'R$' + (Math.round(n * 100) / 100).toFixed(2).replace('.', ',');
   const $ = (s, c) => (c || document).querySelector(s);
   const $$ = (s, c) => Array.from((c || document).querySelectorAll(s));
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   /* ──────────────── ESTADO ──────────────── */
+  // `items` agora é só um espelho em memória do que está no backend
+  // (GET/POST/PUT/DELETE /api/cart) — nunca persiste no localStorage.
+  // cep/shipping/coupon continuam locais (frete e cupom não mudam nesta etapa).
   let state = load();
+  let cartLoaded = false;   // true depois do primeiro fetchCart() bem-sucedido
 
   function load() {
     try {
       const raw = JSON.parse(localStorage.getItem(STORAGE_KEY));
       return {
-        items: Array.isArray(raw && raw.items) ? raw.items : [],
+        items: [],
         coupon: (raw && raw.coupon) || null,
         cep: (raw && raw.cep) || '',
         shipping: (raw && raw.shipping) || null,   // opção escolhida
@@ -60,7 +86,54 @@
       return { items: [], coupon: null, cep: '', shipping: null, payment: 'pix' };
     }
   }
-  function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+  function save() {
+    // só persiste cep/shipping/coupon/payment — itens vivem no backend
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      coupon: state.coupon, cep: state.cep, shipping: state.shipping, payment: state.payment
+    }));
+  }
+
+  function getAuthToken() { return (window.AmoAuth && window.AmoAuth.getToken()) || null; }
+  function isAuthed() { return !!(window.AmoAuth && window.AmoAuth.isAuthed()); }
+
+  /** Converte um item cru de GET/POST/PUT /api/cart para o shape local {id, name, brand, price, old, img, qty}. */
+  function adaptCartItem(apiItem) {
+    const p = apiItem.product;
+    const v = apiItem.variant;
+    return {
+      cartItemId: apiItem.id,          // id da LINHA (cart_items.id) — usado em PUT/DELETE
+      productId: p.id,                 // id numérico do produto (para re-adicionar/montar payload)
+      variantId: v ? v.id : null,
+      id: p.slug,                      // mantém compat com o resto do front (links, etc.)
+      name: p.name + (v ? ' — ' + v.name : ''),
+      brand: p.brand,
+      price: Number(v ? v.price : p.price),
+      old: Number(v ? (v.old_price || 0) : (p.old_price || 0)),
+      img: p.main_image_url,
+      qty: apiItem.quantity
+    };
+  }
+
+  /** Busca a sacola do backend e substitui state.items. Sem login, zera a sacola local. */
+  async function fetchCart() {
+    if (!isAuthed() || !window.AmoAPI) { state.items = []; cartLoaded = true; render(); return; }
+    const token = getAuthToken();
+    try {
+      const rows = await window.AmoAPI.getCart(token);
+      state.items = (Array.isArray(rows) ? rows : []).map(adaptCartItem);
+    } catch (err) {
+      console.error('[cart] Falha ao buscar a sacola da API:', err);
+      state.items = [];
+    } finally {
+      cartLoaded = true;
+      render();
+    }
+  }
+
+  // login/logout: recarrega a sacola do backend (ou zera, se deslogou)
+  if (window.AmoAuth && typeof window.AmoAuth.onChange === 'function') {
+    window.AmoAuth.onChange(() => { fetchCart(); });
+  }
 
   /* ──────────────── CÁLCULOS ──────────────── */
   const parsePrice = (txt) => {
@@ -136,39 +209,81 @@
   }
 
   /* ──────────────── AÇÕES ──────────────── */
+  /**
+   * Adiciona um item à sacola. Exige login (regra 1): sem sessão,
+   * guarda a intenção e abre o modal de login (auth.js) — a adição
+   * de verdade só acontece depois do login, com os mesmos argumentos.
+   * `prod.productId` é o id NUMÉRICO do produto no banco (obrigatório
+   * — vem de data-cart-id nos cards; ver wireAddButtons).
+   */
   function addItem(prod, fromEl) {
-    const id = prod.id || slug(prod.name);
-    const found = state.items.find((i) => i.id === id);
-    if (found) found.qty += 1;
-    else state.items.push({
-      id, name: prod.name, brand: prod.brand || '',
-      price: parsePrice(prod.price), old: parsePrice(prod.old) || 0,
-      img: prod.img || '', qty: 1
-    });
-    save();
-    render();
-    bumpBag();
-    if (fromEl && !prefersReduced) flyToBag(fromEl);
-    toast(prod.name);
+    if (!prod || prod.productId == null) {
+      console.error('[cart] addItem chamado sem productId numérico — produto não será adicionado.', prod);
+      return;
+    }
+
+    if (!isAuthed()) {
+      if (window.AmoAuth) {
+        window.AmoAuth.requireAuth(() => addItem(prod, fromEl), {
+          key: 'cart-add-' + prod.productId + (prod.variantId ? '-' + prod.variantId : ''),
+          reason: 'Entre na sua conta para adicionar produtos à sacola.'
+        });
+      }
+      return;
+    }
+
+    const token = getAuthToken();
+    window.AmoAPI.addCartItem({ product_id: prod.productId, variant_id: prod.variantId || null, quantity: 1 }, token)
+      .then(() => fetchCart())
+      .then(() => {
+        bumpBag();
+        if (fromEl && !prefersReduced) flyToBag(fromEl);
+        toast(prod.name);
+      })
+      .catch((err) => {
+        console.error('[cart] Falha ao adicionar item na sacola:', err);
+        if (err && err.status === 401 && window.AmoAuth) {
+          window.AmoAuth.logout();
+          window.AmoAuth.openLogin({ reason: 'Sua sessão expirou. Entre novamente.' });
+        }
+      });
   }
-  function setQty(id, qty) {
-    const it = state.items.find((i) => i.id === id);
+
+  function setQty(cartItemId, qty) {
+    const it = state.items.find((i) => i.cartItemId === cartItemId);
     if (!it) return;
+    if (qty <= 0) return removeItem(cartItemId);
+
+    const token = getAuthToken();
+    if (!token) return;
+    // otimista: atualiza a UI na hora, sincroniza com o backend depois
     it.qty = qty;
-    if (it.qty <= 0) return removeItem(id);
-    save(); render(); bumpBag();
+    render(); bumpBag();
+    window.AmoAPI.updateCartItem(cartItemId, qty, token)
+      .catch((err) => {
+        console.error('[cart] Falha ao atualizar quantidade:', err);
+        fetchCart(); // desfaz o otimismo, volta ao estado real do backend
+      });
   }
-  function removeItem(id) {
-    const row = $(`.cart-item[data-id="${cssEsc(id)}"]`);
+
+  function removeItem(cartItemId) {
+    const row = $(`.cart-item[data-cart-item-id="${cssEsc(cartItemId)}"]`);
     if (row && !prefersReduced) {
       row.classList.add('is-leaving');
-      setTimeout(() => commitRemove(id), 300);
-    } else commitRemove(id);
+      setTimeout(() => commitRemove(cartItemId), 300);
+    } else commitRemove(cartItemId);
   }
-  function commitRemove(id) {
-    state.items = state.items.filter((i) => i.id !== id);
-    if (!state.items.length) { state.shipping = null; }
-    save(); render(); bumpBag();
+
+  function commitRemove(cartItemId) {
+    const token = getAuthToken();
+    if (!token) return;
+    window.AmoAPI.removeCartItem(cartItemId, token)
+      .then(() => {
+        state.items = state.items.filter((i) => i.cartItemId !== cartItemId);
+        if (!state.items.length) { state.shipping = null; }
+        render(); bumpBag();
+      })
+      .catch((err) => console.error('[cart] Falha ao remover item da sacola:', err));
   }
   function applyCoupon(code) {
     const key = String(code).trim().toUpperCase();
@@ -249,7 +364,7 @@
     const list = $('#cartItems');
     if (list) {
       list.innerHTML = state.items.map((i) => `
-        <div class="cart-item" data-id="${escAttr(i.id)}">
+        <div class="cart-item" data-cart-item-id="${escAttr(i.cartItemId)}">
           <div class="cart-item-media"><img src="${escAttr(i.img)}" alt="${escAttr(i.name)}"></div>
           <div class="cart-item-info">
             ${i.brand ? `<span class="cart-item-brand">${escHtml(i.brand)}</span>` : ''}
@@ -257,13 +372,13 @@
             <span class="cart-item-price">${BRL(i.price)}${i.old && i.old > i.price ? `<s>${BRL(i.old)}</s>` : ''}</span>
           </div>
           <div class="cart-item-right">
-            <button class="cart-item-remove" data-remove="${escAttr(i.id)}" aria-label="Remover ${escAttr(i.name)}">
+            <button class="cart-item-remove" data-remove="${escAttr(i.cartItemId)}" aria-label="Remover ${escAttr(i.name)}">
               <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
             </button>
             <div class="cart-qty">
-              <button data-dec="${escAttr(i.id)}" aria-label="Diminuir">−</button>
+              <button data-dec="${escAttr(i.cartItemId)}" aria-label="Diminuir">−</button>
               <span>${i.qty}</span>
-              <button data-inc="${escAttr(i.id)}" aria-label="Aumentar">+</button>
+              <button data-inc="${escAttr(i.cartItemId)}" aria-label="Aumentar">+</button>
             </div>
           </div>
         </div>`).join('');
@@ -521,9 +636,9 @@
       const inc = e.target.closest('[data-inc]');
       const dec = e.target.closest('[data-dec]');
       const rm  = e.target.closest('[data-remove]');
-      if (inc) { const it = state.items.find((i) => i.id === inc.dataset.inc); if (it) setQty(it.id, it.qty + 1); }
-      if (dec) { const it = state.items.find((i) => i.id === dec.dataset.dec); if (it) setQty(it.id, it.qty - 1); }
-      if (rm)  removeItem(rm.dataset.remove);
+      if (inc) { const id = Number(inc.dataset.inc); const it = state.items.find((i) => i.cartItemId === id); if (it) setQty(it.cartItemId, it.qty + 1); }
+      if (dec) { const id = Number(dec.dataset.dec); const it = state.items.find((i) => i.cartItemId === id); if (it) setQty(it.cartItemId, it.qty - 1); }
+      if (rm)  removeItem(Number(rm.dataset.remove));
     });
 
     // frete
@@ -580,7 +695,11 @@
     wireAddButtons();
   }
 
-  /* liga TODOS os botões de "adicionar à sacola" da página */
+  /* liga TODOS os botões de "adicionar à sacola" da página.
+     Todo caminho agora exige um id NUMÉRICO do produto (productId),
+     lido de data-cart-id (preenchido pelos cards com p.dbId — ver
+     produtos.js/catalogo.js). Sem esse id, o clique não adiciona nada
+     (ver addItem) — nunca inventamos um id a partir do slug/nome. */
   function wireAddButtons() {
     // 1) botões .pcard-add dentro de um .pcard (home + afins)
     $$('.pcard-add').forEach((btn) => {
@@ -590,7 +709,9 @@
         e.preventDefault(); e.stopPropagation();
         const card = btn.closest('.pcard');
         if (!card) return;
+        const productId = btn.dataset.cartId ? Number(btn.dataset.cartId) : null;
         addItem({
+          productId,
           name:  text('.pcard-name', card),
           brand: text('.pcard-brand', card),
           price: text('.pcard-price .now', card),
@@ -607,7 +728,11 @@
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         const root = document;
+        // Queridinhos (favStage, em script.js) precisa expor o id numérico
+        // do produto em destaque — ver ajuste pendente em favLink/favCta.
+        const productId = btn.dataset.cartId ? Number(btn.dataset.cartId) : null;
         addItem({
+          productId,
           name:  text('#favName', root),
           brand: text('#favBrand', root),
           price: text('#favNow', root),
@@ -617,14 +742,15 @@
       });
     });
 
-    // 3) botões manuais [data-cart-add]
+    // 3) botões manuais [data-cart-add] (ex.: .combo-add em produtos.js)
     $$('[data-cart-add]').forEach((btn) => {
       if (btn.dataset.cartBound) return;
       btn.dataset.cartBound = '1';
       btn.addEventListener('click', (e) => {
         e.preventDefault();
+        const productId = btn.dataset.cartId ? Number(btn.dataset.cartId) : null;
         addItem({
-          id: btn.dataset.id, name: btn.dataset.name, brand: btn.dataset.brand,
+          productId, name: btn.dataset.name, brand: btn.dataset.brand,
           price: btn.dataset.price, old: btn.dataset.old, img: btn.dataset.img
         }, btn);
       });
@@ -661,7 +787,9 @@
   function init() {
     buildDOM();
     bindEvents();
-    render();
+    render();          // primeiro desenho: sacola vazia (cartLoaded ainda false)
+    fetchCart();        // busca a sacola real do backend (ou zera, se visitante)
+    loadPaymentSettings(); // busca o desconto do Pix configurado (ou 0, se nada configurado)
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
