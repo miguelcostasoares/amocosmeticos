@@ -26,6 +26,7 @@
     storeName: 'Amo Cosméticos',
     freeShippingFrom: 149,          // frete grátis (PAC) a partir de R$
     pixDiscount: 0,                 // ►► vem do backend (GET /api/settings/payment), ver loadPaymentSettings()
+    paymentMethods: [],             // ►► vem do backend (GET /api/settings/payment); [] até o admin configurar
     maxInstallments: 12,            // parcelas no cartão
     minInstallment: 20,            // valor mínimo da parcela (R$)
      whatsapp: '5584981291807',      // ►► TROQUE pelo número real (DDI+DDD+numero)
@@ -52,9 +53,11 @@
       CONFIG.pixDiscount = (pix && pix.type === 'percent' && typeof pix.value === 'number')
         ? pix.value / 100
         : 0;
+      CONFIG.paymentMethods = Array.isArray(data && data.payment_methods) ? data.payment_methods : [];
     } catch (err) {
       console.error('[cart] Falha ao buscar configurações de pagamento:', err);
       CONFIG.pixDiscount = 0;
+      CONFIG.paymentMethods = [];
     }
     render();
   }
