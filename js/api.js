@@ -305,6 +305,66 @@
   }
 
   /**
+   * PUT /api/lines/<slug>  (►► JWT)  ►► rota ainda não implementada no backend.
+   * Renomeia uma categoria (linha de produto).
+   * @param {string} slug
+   * @param {{name:string}} payload
+   * @param {string} [token]
+   */
+  function updateLine(slug, payload, token) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return request('/lines/' + encodeURIComponent(slug), {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  /**
+   * DELETE /api/lines/<slug>  (►► JWT)  ►► rota ainda não implementada no backend.
+   * Exclui uma categoria (linha). O backend deve recusar (409) se ainda houver
+   * subcategorias ou produtos ligados a ela.
+   * @param {string} slug
+   * @param {string} [token]
+   */
+  function deleteLine(slug, token) {
+    const headers = {};
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return request('/lines/' + encodeURIComponent(slug), { method: 'DELETE', headers });
+  }
+
+  /**
+   * PUT /api/categories/<slug>  (►► JWT)  ►► rota ainda não implementada no backend.
+   * Renomeia uma subcategoria.
+   * @param {string} slug
+   * @param {{name:string}} payload
+   * @param {string} [token]
+   */
+  function updateCategory(slug, payload, token) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return request('/categories/' + encodeURIComponent(slug), {
+      method: 'PUT',
+      headers,
+      body: JSON.stringify(payload || {})
+    });
+  }
+
+  /**
+   * DELETE /api/categories/<slug>  (►► JWT)  ►► rota ainda não implementada no backend.
+   * Exclui uma subcategoria. O backend deve recusar (409) se ainda houver
+   * produtos ligados a ela.
+   * @param {string} slug
+   * @param {string} [token]
+   */
+  function deleteCategory(slug, token) {
+    const headers = {};
+    if (token) headers.Authorization = 'Bearer ' + token;
+    return request('/categories/' + encodeURIComponent(slug), { method: 'DELETE', headers });
+  }
+
+  /**
    * POST /api/needs  (►► JWT)
    * Criação rápida de necessidade pelo formulário de produto. Se o
    * nome já existir, o backend devolve a existente (200) em vez de
@@ -647,6 +707,10 @@
     uploadProductImage,
     createLine,
     createCategory,
+    updateLine,
+    deleteLine,
+    updateCategory,
+    deleteCategory,
     createNeed,
     authRegister,
     authLogin,

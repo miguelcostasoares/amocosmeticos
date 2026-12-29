@@ -46,7 +46,11 @@
         variants: [],         // [{ id?, variant_group_label, name, price, old_price, stock_quantity, display_order }]
         benefits: [],         // [string]
         comboItems: [],       // [{ slug, name, main_image_url }]
-        pendingNeeds: []      // [{ tempSlug, name }] — criadas no botão "+", mas só viram reais no POST/PUT do produto
+        pendingNeeds: [],     // [{ tempSlug, name }] — criadas no botão "+", mas só viram reais no POST/PUT do produto
+        // Prateleiras da home escolhidas no menu em cascata (só produtos avulsos):
+        // subconjunto de ['mais-vendidos', 'ofertas']. Combo é sempre ['combos'].
+        // Vai no payload como home_shelves; a persistência fica para o backend.
+        homeShelves: []
     };
 
     /* ════════════════════ Resumo (cards do topo) ════════════════════ */
@@ -488,13 +492,69 @@
 
     function openDeleteConfirm(product) {
         productPendingDelete = product;
+        cancelHold(); // garante o botão "zerado" ao (re)abrir
         $('#confirmDeleteText').textContent = 'Tem certeza que deseja excluir "' + product.name + '"? Esta ação não pode ser desfeita.';
         $('#confirmDeleteOverlay').hidden = false;
     }
 
     function closeDeleteConfirm() {
         productPendingDelete = null;
+        cancelHold();
         $('#confirmDeleteOverlay').hidden = true;
+    }
+
+    /* ── Exclusão por "segurar o botão" ──
+       Em vez de um clique, o admin segura o botão por HOLD_MS. O preenchimento
+       (.hold-fill) mostra o progresso; soltar/sair antes de completar cancela.
+       Protege contra exclusão acidental com um clique. */
+    const HOLD_MS = 1500;
+    const holdState = { timer: null, active: false };
+
+    function startHold() {
+        if (holdState.active || !productPendingDelete) return;
+        holdState.active = true;
+        const btn = $('#btnConfirmDelete');
+        const fill = $('.hold-fill', btn);
+        if (fill) fill.style.transitionDuration = HOLD_MS + 'ms';
+        btn.classList.add('is-holding');
+        // o segundo frame garante que a transição de width (0 → 100%) dispare
+        requestAnimationFrame(() => {
+            if (holdState.active) btn.classList.add('is-filling');
+        });
+        holdState.timer = setTimeout(() => {
+            cancelHold();
+            confirmDelete();
+        }, HOLD_MS);
+    }
+
+    function cancelHold() {
+        holdState.active = false;
+        clearTimeout(holdState.timer);
+        holdState.timer = null;
+        const btn = $('#btnConfirmDelete');
+        if (!btn) return;
+        btn.classList.remove('is-holding', 'is-filling');
+        // volta o preenchimento rápido (sem a duração longa do hold)
+        const fill = $('.hold-fill', btn);
+        if (fill) fill.style.transitionDuration = '';
+    }
+
+    function initHoldToDelete() {
+        const btn = $('#btnConfirmDelete');
+        if (!btn) return;
+        // Ponteiro (mouse/touch/caneta): segura para preencher, solta para cancelar
+        btn.addEventListener('pointerdown', (e) => { e.preventDefault(); startHold(); });
+        ['pointerup', 'pointerleave', 'pointercancel'].forEach((evt) => {
+            btn.addEventListener(evt, cancelHold);
+        });
+        // Teclado: Espaço/Enter mantidos pressionados contam como "segurar"
+        btn.addEventListener('keydown', (e) => {
+            if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); startHold(); }
+        });
+        btn.addEventListener('keyup', (e) => {
+            if (e.key === ' ' || e.key === 'Enter') cancelHold();
+        });
+        btn.addEventListener('blur', cancelHold);
     }
 
     async function confirmDelete() {
@@ -541,6 +601,11 @@
         $('#productForm').classList.toggle('is-combo', on);
         // em combo, a posição ordena a seção de combos da home
         $('#fDisplayOrderLabel').textContent = on ? 'Posição na seção de combos' : 'Posição na vitrine';
+        // o combo tem um fluxo de etapas próprio (enxuto) — reconstrói o stepper
+        // e reinicia na primeira etapa, pois a sequência mudou.
+        buildStepper();
+        showStep(1, true);
+        renderShelfTrigger();
         renderPositionPreview();
     }
 
@@ -652,18 +717,66 @@
     }
 
     /* ════════════════════ Wizard: etapas do modal ════════════════════ */
-    const STEP_COUNT = 7;
     const STEP_ANIMATION_MS = 380;
+
+    /* A sequência de etapas muda conforme o modo. Cada etapa referencia um ou
+       mais painéis (data-pane) exibidos juntos.
+       - Produto: 7 etapas, uma por painel.
+       - Combo: 5 etapas enxutas. Começa pelos PRODUTOS DO COMBO (o mais
+         importante), junta "nome + fotos" e "estoque + categoria/destaque", e
+         deixa de fora variantes e necessidades (não fazem sentido em combo). */
+    const PRODUCT_FLOW = [
+        { label: 'Nome e descrição', panes: ['info'] },
+        { label: 'Fotos', panes: ['photos'] },
+        { label: 'Preço', panes: ['price'] },
+        { label: 'Peso e dimensões', panes: ['shipping'] },
+        { label: 'Inventário', panes: ['stock'] },
+        { label: 'Categoria e destaque', panes: ['publish'] },
+        { label: 'Necessidades e benefícios', panes: ['needs'] }
+    ];
+    const COMBO_FLOW = [
+        { label: 'Produtos do combo', panes: ['combo'] },
+        { label: 'Nome e fotos', panes: ['info', 'photos'] },
+        { label: 'Preço', panes: ['price'] },
+        { label: 'Peso e dimensões', panes: ['shipping'] },
+        { label: 'Publicação', panes: ['stock', 'publish'] }
+    ];
+
     const wizard = { current: 1, cleanupTimer: null };
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     const ANIMATION_CLASSES = ['is-leaving', 'slide-in-next', 'slide-in-prev', 'slide-out-next', 'slide-out-prev'];
 
-    function paneOf(step) {
-        return $('.form-pane[data-pane="' + step + '"]');
+    function activeFlow() {
+        return formState.comboMode ? COMBO_FLOW : PRODUCT_FLOW;
+    }
+    function stepCount() {
+        return activeFlow().length;
+    }
+    /** Elementos de painel de uma etapa (1-based) do fluxo atual. */
+    function panesOfStep(step) {
+        const def = activeFlow()[step - 1];
+        if (!def) return [];
+        return def.panes.map((key) => $('.form-pane[data-pane="' + key + '"]')).filter(Boolean);
+    }
+
+    /** Desenha o stepper conforme o fluxo atual (produto ou combo) e religa os cliques. */
+    function buildStepper() {
+        const ol = $('#stepper');
+        ol.innerHTML = activeFlow().map((def, i) =>
+            '<li data-step="' + (i + 1) + '">' +
+            '<button type="button" class="step">' +
+            '<span class="step-num">' + (i + 1) + '</span>' +
+            '<span class="step-label">' + escapeHtml(def.label) + '</span>' +
+            '</button></li>'
+        ).join('');
+        $$('.step', ol).forEach((btn) => {
+            btn.addEventListener('click', () => goToStep(Number(btn.closest('li').dataset.step)));
+        });
     }
 
     function updateWizardUi() {
         const step = wizard.current;
+        const total = stepCount();
         $$('.stepper li').forEach((li) => {
             const n = Number(li.dataset.step);
             li.classList.toggle('is-active', n === step);
@@ -672,19 +785,21 @@
             if (n === step) btn.setAttribute('aria-current', 'step');
             else btn.removeAttribute('aria-current');
         });
-        const label = $('.stepper li[data-step="' + step + '"] .step-label').textContent;
-        $('#stepCaption').textContent = 'Etapa ' + step + ' de ' + STEP_COUNT + ' — ' + label;
+        const def = activeFlow()[step - 1];
+        $('#stepCaption').textContent = 'Etapa ' + step + ' de ' + total + (def ? ' — ' + def.label : '');
         $('#btnPrevStep').hidden = step === 1;
-        $('#btnNextStep').hidden = step === STEP_COUNT;
-        $('#btnSaveProduct').hidden = step !== STEP_COUNT;
+        $('#btnNextStep').hidden = step === total;
+        $('#btnSaveProduct').hidden = step !== total;
     }
 
     /* Só troca o painel na tela (não valida). Avançar = painel novo entra pela
        direita; voltar = entra pela esquerda. `instant` pula a animação (abrir o modal). */
     function showStep(target, instant) {
+        const total = stepCount();
+        target = Math.max(1, Math.min(total, target));
         const from = wizard.current;
-        const fromPane = paneOf(from);
-        const toPane = paneOf(target);
+        const fromPanes = panesOfStep(from);
+        const toPanes = panesOfStep(target);
 
         // encerra qualquer animação anterior que ainda esteja rodando
         clearTimeout(wizard.cleanupTimer);
@@ -693,15 +808,23 @@
         const animate = !instant && !reducedMotion.matches && from !== target;
         const dir = target > from ? 'next' : 'prev';
 
-        $$('.form-pane').forEach((p) => p.classList.toggle('is-active', p === toPane));
-        toPane.scrollTop = 0;
+        // mostra só os painéis da etapa-alvo (pode ser mais de um)
+        $$('.form-pane').forEach((p) => p.classList.toggle('is-active', toPanes.includes(p)));
+        // etapa com mais de um painel: o viewport rola como um todo (modo "is-multi")
+        $('#stepsViewport').classList.toggle('is-multi', toPanes.length > 1);
+        toPanes.forEach((p) => { p.scrollTop = 0; });
 
         if (animate) {
-            fromPane.classList.add('is-leaving', 'slide-out-' + dir);
-            toPane.classList.add('slide-in-' + dir);
+            toPanes.forEach((p) => p.classList.add('slide-in-' + dir));
+            // a saída animada (painel absoluto por cima) só vale quando sai de UM
+            // painel para OUTRO painel único — com vários painéis eles se
+            // sobreporiam. Nesse caso o painel que entra desliza e o anterior
+            // some sem animação de saída.
+            if (fromPanes.length === 1 && toPanes.length === 1 && !toPanes.includes(fromPanes[0])) {
+                fromPanes[0].classList.add('is-leaving', 'slide-out-' + dir);
+            }
             wizard.cleanupTimer = setTimeout(() => {
-                fromPane.classList.remove(...ANIMATION_CLASSES);
-                toPane.classList.remove(...ANIMATION_CLASSES);
+                $$('.form-pane').forEach((p) => p.classList.remove(...ANIMATION_CLASSES));
             }, STEP_ANIMATION_MS);
         }
 
@@ -711,51 +834,82 @@
 
     /* Valida os campos da etapa usando as regras do próprio HTML (required, min, max, pattern)
        e mais algumas regras que o HTML não cobre. */
-    function validateStep(step) {
-        const pane = paneOf(step);
-        const fields = $$('input, select, textarea', pane).filter((f) => f.type !== 'file' && f.type !== 'hidden');
-
-        for (const field of fields) {
-            if (!field.checkValidity()) {
-                const block = field.closest('.field-block');
-                const span = block && block.querySelector('span');
-                const name = (span ? span.textContent : field.placeholder || 'Campo').replace('*', '').trim();
-                return { ok: false, field, message: name + ': ' + field.validationMessage };
+    /* Regras específicas por painel (as que o HTML não cobre). Retornam
+       null quando está tudo certo, ou { field, message } com o problema. */
+    const paneChecks = {
+        photos() {
+            if (!formState.mainImageUrl) {
+                return { field: $('#mainImageDropzone'), message: 'Envie a imagem principal do produto.' };
             }
-        }
-
-        if (step === 2 && !formState.mainImageUrl) {
-            return { ok: false, field: $('#mainImageDropzone'), message: 'Envie a imagem principal do produto.' };
-        }
-
-        if (step === 3) {
+            return null;
+        },
+        price() {
             const vendaValue = moneyValue($('#fOldPrice'));
             const promoValue = moneyValue($('#fPrice'));
-            if (!vendaValue) {
-                return { ok: false, field: $('#fOldPrice'), message: 'Informe o preço de venda.' };
-            }
+            if (!vendaValue) return { field: $('#fOldPrice'), message: 'Informe o preço de venda.' };
             if (promoValue > 0 && promoValue >= vendaValue) {
-                return { ok: false, field: $('#fPrice'), message: 'Preço promocional precisa ser menor que o preço de venda (ou deixe vazio).' };
+                return { field: $('#fPrice'), message: 'Preço promocional precisa ser menor que o preço de venda (ou deixe vazio).' };
             }
-        }
-
-        if (step === 4) {
+            return null;
+        },
+        shipping() {
             const weight = Number($('#fWeight').value);
             if (!weight || weight < 1 || weight > 30000) {
-                return { ok: false, field: $('#fWeight'), message: 'Peso embalado: informe um valor entre 1 e 30000 g.' };
+                return { field: $('#fWeight'), message: 'Peso embalado: informe um valor entre 1 e 30000 g.' };
             }
             if (shippingDimsSum() > 200) {
-                return {
-                    ok: false,
-                    field: $('#fLength'),
-                    message: 'A soma de comprimento + largura + altura não pode passar de 200 cm (hoje: ' + shippingDimsSum() + ' cm).'
-                };
+                return { field: $('#fLength'), message: 'A soma de comprimento + largura + altura não pode passar de 200 cm (hoje: ' + shippingDimsSum() + ' cm).' };
+            }
+            return null;
+        },
+        publish() {
+            // a categoria vem de um campo hidden (seletor customizado), checagem manual
+            if (!$('#fCategory').value) {
+                return { field: $('#catTrigger'), message: 'Categoria: selecione ou crie uma.' };
+            }
+            return null;
+        },
+        combo() {
+            if (formState.comboItems.length < 2) {
+                return { field: $('#comboSearchInput'), message: 'Um combo precisa de pelo menos 2 produtos. Adicione os itens do combo.' };
+            }
+            return null;
+        }
+    };
+
+    /* Ignora, na validação genérica do HTML, campos que pertencem a blocos
+       escondidos pelo modo atual (seção só-combo fora do combo, ou seção que o
+       combo esconde) — eles não devem bloquear o avanço. */
+    function fieldAppliesToMode(field) {
+        if (!formState.comboMode && field.closest('[data-combo-only]')) return false;
+        if (formState.comboMode && field.closest('[data-combo-hide]')) return false;
+        return true;
+    }
+
+    /* Valida uma etapa: regras do HTML (required/pattern/min/max) em todos os
+       painéis da etapa + as regras específicas de cada painel. */
+    function validateStep(step) {
+        const panes = panesOfStep(step);
+
+        for (const pane of panes) {
+            const fields = $$('input, select, textarea', pane)
+                .filter((f) => f.type !== 'file' && f.type !== 'hidden' && fieldAppliesToMode(f));
+            for (const field of fields) {
+                if (!field.checkValidity()) {
+                    const block = field.closest('.field-block');
+                    const span = block && block.querySelector('span');
+                    const name = (span ? span.textContent : field.placeholder || 'Campo').replace('*', '').trim();
+                    return { ok: false, field, message: name + ': ' + field.validationMessage };
+                }
             }
         }
 
-        // a categoria vem de um campo hidden (seletor customizado), então a checagem é manual
-        if (step === 6 && !$('#fCategory').value) {
-            return { ok: false, field: $('#catTrigger'), message: 'Categoria: selecione ou crie uma.' };
+        for (const pane of panes) {
+            const check = paneChecks[pane.dataset.pane];
+            if (check) {
+                const problem = check();
+                if (problem) return { ok: false, field: problem.field, message: problem.message };
+            }
         }
 
         return { ok: true };
@@ -771,7 +925,8 @@
     }
 
     function validateAllSteps() {
-        for (let s = 1; s <= STEP_COUNT; s++) {
+        const total = stepCount();
+        for (let s = 1; s <= total; s++) {
             const result = validateStep(s);
             if (!result.ok) {
                 if (s !== wizard.current) showStep(s);
@@ -785,7 +940,7 @@
     /* Navegação com trava: para frente, só passa se as etapas intermediárias forem válidas.
        Para trás é livre. */
     function goToStep(target) {
-        target = Math.max(1, Math.min(STEP_COUNT, target));
+        target = Math.max(1, Math.min(stepCount(), target));
         if (target === wizard.current) return;
         clearFormError();
 
@@ -800,6 +955,14 @@
             }
         }
         showStep(target);
+    }
+
+    /* Navega até a etapa que contém determinado painel (data-pane), seja qual
+       for o fluxo atual. Útil para levar a pessoa ao campo com erro vindo da API. */
+    function goToPane(key) {
+        const flow = activeFlow();
+        const idx = flow.findIndex((def) => def.panes.includes(key));
+        if (idx !== -1) showStep(idx + 1);
     }
 
     /* ── Resumo de frete (soma das medidas e peso cúbico) ── */
@@ -952,8 +1115,17 @@
         formState.benefits = [];
         formState.comboItems = [];
         formState.pendingNeeds = [];
+        formState.homeShelves = [];
 
         $('#productForm').reset();
+        // fecha e zera o menu em cascata de prateleiras
+        const shelfCascade = $('#shelfCascade');
+        if (shelfCascade) {
+            shelfCascade.hidden = true;
+            $('#shelfLeaves').hidden = true;
+            $('#shelfTrigger').setAttribute('aria-expanded', 'false');
+            $('#shelfBranch').setAttribute('aria-expanded', 'false');
+        }
         setComboMode(false);
         $('#fProductId').value = '';
         $('#fOriginalSlug').value = '';
@@ -1057,6 +1229,14 @@
             slug: i.slug, name: i.name, main_image_url: i.main_image_url
         }));
         renderComboItemsList();
+
+        // Prateleiras: como o backend ainda não guarda a escolha, deduzimos a
+        // partir do comportamento atual da home — avulso aparece em "Mais
+        // vendidos" e, se tiver preço promocional, também em "Em oferta".
+        const prodOnSale = product.old_price && Number(product.old_price) > Number(product.price);
+        const prodIsCombo = Array.isArray(product.items) && product.items.length > 0;
+        formState.homeShelves = prodIsCombo ? [] : ['mais-vendidos'].concat(prodOnSale ? ['ofertas'] : []);
+        renderShelfTrigger();
     }
 
     function findCategoryId(categoryName, lineSlug) {
@@ -1206,6 +1386,64 @@
         renderVariantsList();
     }
 
+    /* ════════════════════ Prateleiras da home (menu em cascata) ════════════════════
+       Nível 1: "Vitrines da home" › Nível 2: Mais vendidos / Em oferta.
+       A escolha fica em formState.homeShelves e vai no payload (home_shelves).
+       Combo não usa o seletor: a seção mostra uma trava (data-combo-only) e o
+       payload manda ['combos']. ►► A persistência e o uso pela home são backend. */
+    const SHELF_LABELS = { 'mais-vendidos': 'Mais vendidos', 'ofertas': 'Em oferta' };
+
+    function toggleShelfCascade(open) {
+        $('#shelfCascade').hidden = !open;
+        $('#shelfTrigger').setAttribute('aria-expanded', String(open));
+        // ao abrir a cascata, já revela o nível 2 (um clique a menos)
+        setShelfBranchOpen(open);
+    }
+
+    function setShelfBranchOpen(open) {
+        $('#shelfLeaves').hidden = !open;
+        $('#shelfBranch').setAttribute('aria-expanded', String(open));
+        $('#shelfBranch').classList.toggle('is-open', open);
+    }
+
+    /** Atualiza o texto do gatilho e marca os checkboxes conforme formState.homeShelves. */
+    function renderShelfTrigger() {
+        const text = $('#shelfTriggerText');
+        if (!text) return;
+        const names = formState.homeShelves.map((s) => SHELF_LABELS[s]).filter(Boolean);
+        text.textContent = names.length ? names.join(', ') : 'Nenhuma vitrine selecionada';
+        text.classList.toggle('is-placeholder', !names.length);
+        $$('#shelfLeaves input[data-shelf]').forEach((cb) => {
+            cb.checked = formState.homeShelves.includes(cb.value);
+            cb.closest('.shelf-leaf').classList.toggle('is-checked', cb.checked);
+        });
+    }
+
+    function initShelfPicker() {
+        const picker = $('#shelfPicker');
+        if (!picker) return;
+
+        $('#shelfTrigger').addEventListener('click', (e) => {
+            e.stopPropagation();
+            toggleShelfCascade($('#shelfCascade').hidden);
+        });
+        $('#shelfBranch').addEventListener('click', () => setShelfBranchOpen($('#shelfLeaves').hidden));
+
+        $$('#shelfLeaves input[data-shelf]').forEach((cb) => {
+            cb.addEventListener('change', () => {
+                const set = new Set(formState.homeShelves);
+                if (cb.checked) set.add(cb.value); else set.delete(cb.value);
+                formState.homeShelves = Array.from(set);
+                renderShelfTrigger();
+            });
+        });
+
+        // clique fora fecha a cascata
+        document.addEventListener('click', (e) => {
+            if (!$('#shelfCascade').hidden && !e.composedPath().includes(picker)) toggleShelfCascade(false);
+        });
+    }
+
     /* ════════════════════ Benefícios (lista dinâmica) ════════════════════ */
     function renderBenefitsList() {
         const list = $('#benefitsList');
@@ -1289,6 +1527,8 @@
     function renderComboItemsList() {
         const list = $('#comboItemsList');
         if (!list) return;
+        const hint = $('#comboEmptyHint');
+        if (hint) hint.hidden = formState.comboItems.length > 0;
         list.innerHTML = '';
         formState.comboItems.forEach((item, index) => {
             const li = document.createElement('li');
@@ -1340,20 +1580,14 @@
         clearFormError();
 
         // submissão implícita (Enter) antes da última etapa só avança
-        if (wizard.current < STEP_COUNT) {
+        if (wizard.current < stepCount()) {
             goToStep(wizard.current + 1);
             return;
         }
 
-        // na última etapa revalida tudo; se algo estiver errado, volta para a etapa com problema
+        // na última etapa revalida tudo; se algo estiver errado, volta para a etapa
+        // com problema (inclui o mínimo de 2 produtos do combo, via paneChecks.combo)
         if (!validateAllSteps()) return;
-
-        // Um combo só faz sentido com pelo menos 2 produtos compondo-o.
-        if (formState.comboMode && formState.comboItems.length < 2) {
-            showStep(6);
-            showFormError('Um combo precisa de pelo menos 2 produtos. Adicione os itens do combo.');
-            return;
-        }
 
         // garante o token uma única vez para toda a submissão (needs pendentes
         // + salvar o produto), em vez de um popup por chamada se expirar no meio
@@ -1383,7 +1617,7 @@
                 console.error('Falha ao criar necessidade pendente', err);
                 saveBtnEarly.disabled = false;
                 saveBtnEarly.textContent = 'Salvar produto';
-                showStep(STEP_COUNT);
+                showStep(stepCount());
                 showFormError('Não foi possível criar uma das novas necessidades. Tente novamente.');
                 return;
             }
@@ -1435,7 +1669,12 @@
                     stock_quantity: v.stock_quantity,
                     display_order: v.display_order || 0
                 })),
-            combo_item_slugs: formState.comboItems.map((i) => i.slug)
+            combo_item_slugs: formState.comboItems.map((i) => i.slug),
+            // Prateleiras da home escolhidas no menu em cascata. Combo é sempre
+            // ['combos'] (só aparece na seção de combos); produto avulso manda o
+            // que o admin marcou. ►► O backend ainda não persiste este campo —
+            // hoje as vitrines da home são automáticas (ver js/produtos.js).
+            home_shelves: formState.comboMode ? ['combos'] : formState.homeShelves.slice()
         };
 
         const saveBtn = $('#btnSaveProduct');
@@ -1461,10 +1700,10 @@
             const details = err.message || 'Não foi possível salvar o produto.';
             const code = err.data && err.data.error;
             if (code === 'product_sku_already_exists') {
-                showStep(2);
+                goToPane('shipping'); // o SKU fica no painel de peso e dimensões
                 showFormError('Já existe um produto com esse SKU. Use outro código.');
             } else if (err.status === 409) {
-                showStep(1);
+                goToPane('info'); // o slug fica no painel de nome e descrição
                 showFormError('Já existe um produto com esse slug. Ajuste o slug e tente novamente.');
             } else if (err.status === 400) {
                 showFormError('Dados inválidos. Confira os campos obrigatórios em cada aba.');
@@ -1578,8 +1817,19 @@
             .reduce((total, c) => total + (c.product_count || 0), 0);
     }
 
-    /** Desenha a árvore categoria › subcategoria (com busca). */
+    /** Botões de editar/excluir de um nó da árvore (categoria ou subcategoria). */
+    function treeActionsHtml() {
+        return '<span class="tree-actions">' +
+            '<button type="button" class="icon-btn tree-edit" aria-label="Renomear" title="Renomear">' +
+            '<svg viewBox="0 0 24 24"><path d="M4 20h4L18 10l-4-4L4 16v4z"/><path d="M14 6l4 4"/></svg></button>' +
+            '<button type="button" class="icon-btn icon-btn--remove tree-del" aria-label="Excluir" title="Excluir">' +
+            '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M7 7l1 13a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-13"/></svg></button>' +
+            '</span>';
+    }
+
+    /** Desenha a árvore categoria › subcategoria (com busca) e os botões de ação. */
     function renderCatTree() {
+        hideCatMgrTreeError();
         const term = $('#catMgrSearch').value.trim().toLowerCase();
         const tree = $('#catMgrTree');
         tree.innerHTML = '';
@@ -1594,10 +1844,12 @@
             const node = document.createElement('div');
             node.className = 'tree-cat';
             node.innerHTML =
-                '<div class="tree-node tree-node--cat">' +
+                '<div class="tree-node tree-node--cat" data-type="line" data-slug="' + escapeAttr(line.slug) +
+                '" data-name="' + escapeAttr(line.name) + '">' +
                 '<svg class="tree-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' +
                 '<span class="tree-name">' + escapeHtml(line.name) + '</span>' +
-                '<small>' + lineProductCount(line.slug) + '</small></div>';
+                '<small>' + lineProductCount(line.slug) + '</small>' +
+                treeActionsHtml() + '</div>';
 
             if (subs.length) {
                 const ul = document.createElement('ul');
@@ -1605,10 +1857,14 @@
                 subs.forEach((c) => {
                     const li = document.createElement('li');
                     li.className = 'tree-node tree-node--sub';
+                    li.dataset.type = 'sub';
+                    li.dataset.slug = c.slug;
+                    li.dataset.name = c.name;
                     li.innerHTML =
                         '<span class="tree-guide" aria-hidden="true"></span>' +
                         '<span class="tree-name">' + escapeHtml(c.name) + '</span>' +
-                        '<small>' + (c.product_count || 0) + '</small>';
+                        '<small>' + (c.product_count || 0) + '</small>' +
+                        treeActionsHtml();
                     ul.append(li);
                 });
                 node.append(ul);
@@ -1619,6 +1875,112 @@
         });
         if (!any) {
             tree.innerHTML = '<p class="cat-empty">Nenhuma categoria ou subcategoria encontrada.</p>';
+        }
+    }
+
+    /* ── Erro da tela de árvore (editar/excluir categoria) ── */
+    function showCatMgrTreeError(message) {
+        const el = $('#catMgrTreeError');
+        if (el) { el.textContent = message; el.hidden = false; }
+    }
+    function hideCatMgrTreeError() {
+        const el = $('#catMgrTreeError');
+        if (el) el.hidden = true;
+    }
+
+    /* ── Editar (renomear) categoria ou subcategoria, inline na árvore ── */
+    function beginCatEdit(btn) {
+        const node = btn.closest('.tree-node');
+        if (!node || node.classList.contains('is-editing')) return;
+        hideCatMgrTreeError();
+        node.classList.add('is-editing');
+        const type = node.dataset.type;
+        const slug = node.dataset.slug;
+        const original = node.dataset.name;
+        const nameEl = $('.tree-name', node);
+        nameEl.innerHTML = '<input type="text" class="tree-edit-input" maxlength="80" value="' + escapeAttr(original) + '">';
+        const input = $('.tree-edit-input', nameEl);
+        input.focus();
+        input.select();
+
+        let settled = false;
+        const finish = (commit) => {
+            if (settled) return;
+            settled = true;
+            const newName = input.value.trim();
+            if (!commit || !newName || newName === original) { renderCatTree(); return; }
+            saveCatRename(type, slug, newName);
+        };
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+            else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+        });
+        input.addEventListener('blur', () => finish(true));
+    }
+
+    async function saveCatRename(type, slug, newName) {
+        try {
+            const token = await getToken(type === 'line'
+                ? 'Entre para renomear a categoria.'
+                : 'Entre para renomear a subcategoria.');
+            if (!token) { renderCatTree(); return; }
+            if (type === 'line') await window.AmoAPI.updateLine(slug, { name: newName }, token);
+            else await window.AmoAPI.updateCategory(slug, { name: newName }, token);
+            await refreshCategoryData();
+            rebuildLineFilterOptions();
+            renderCatTree();
+        } catch (err) {
+            console.error(err);
+            renderCatTree();
+            showCatMgrTreeError(err.status === 409
+                ? 'Já existe um item com esse nome.'
+                : 'Não foi possível renomear agora. Verifique se a rota existe no servidor e tente novamente.');
+        }
+    }
+
+    /* ── Excluir categoria ou subcategoria, com confirmação inline na linha ── */
+    function beginCatDelete(btn) {
+        const node = btn.closest('.tree-node');
+        if (!node || $('.tree-confirm', node)) return;
+        hideCatMgrTreeError();
+        const type = node.dataset.type;
+        const slug = node.dataset.slug;
+        const actions = $('.tree-actions', node);
+        if (actions) actions.hidden = true;
+
+        const confirm = document.createElement('span');
+        confirm.className = 'tree-confirm';
+        confirm.innerHTML =
+            '<span class="tree-confirm-q">Excluir?</span>' +
+            '<button type="button" class="tree-confirm-yes">Sim</button>' +
+            '<button type="button" class="tree-confirm-no">Não</button>';
+        node.appendChild(confirm);
+
+        $('.tree-confirm-no', confirm).addEventListener('click', (e) => { e.stopPropagation(); renderCatTree(); });
+        $('.tree-confirm-yes', confirm).addEventListener('click', (e) => { e.stopPropagation(); saveCatDelete(type, slug); });
+    }
+
+    async function saveCatDelete(type, slug) {
+        try {
+            const token = await getToken(type === 'line'
+                ? 'Entre para excluir a categoria.'
+                : 'Entre para excluir a subcategoria.');
+            if (!token) { renderCatTree(); return; }
+            if (type === 'line') await window.AmoAPI.deleteLine(slug, token);
+            else await window.AmoAPI.deleteCategory(slug, token);
+            await refreshCategoryData();
+            rebuildLineFilterOptions();
+            renderCatTree();
+        } catch (err) {
+            console.error(err);
+            renderCatTree();
+            if (err.status === 409) {
+                showCatMgrTreeError(type === 'line'
+                    ? 'Não dá para excluir: esta categoria ainda tem subcategorias ou produtos.'
+                    : 'Não dá para excluir: esta subcategoria ainda tem produtos.');
+            } else {
+                showCatMgrTreeError('Não foi possível excluir agora. Verifique se a rota existe no servidor e tente novamente.');
+            }
         }
     }
 
@@ -1732,6 +2094,14 @@
         $('#catMgrSearch').addEventListener('input', renderCatTree);
         $('#btnCatMgrNew').addEventListener('click', openCatMgrCreate);
 
+        // Editar/excluir categoria e subcategoria (delegação na árvore)
+        $('#catMgrTree').addEventListener('click', (e) => {
+            const editBtn = e.target.closest('.tree-edit');
+            const delBtn = e.target.closest('.tree-del');
+            if (editBtn) { e.stopPropagation(); beginCatEdit(editBtn); }
+            else if (delBtn) { e.stopPropagation(); beginCatDelete(delBtn); }
+        });
+
         // Tela 2 (criação): voltar/cancelar, alternar tipo e criar
         $('#btnCatMgrBack').addEventListener('click', () => showCatMgrView('tree'));
         $('#btnCatMgrCancel').addEventListener('click', () => showCatMgrView('tree'));
@@ -1762,6 +2132,7 @@
     function initEvents() {
         initCategoryPicker();
         initCategoryManager();
+        initShelfPicker();
         $('#btnNovoProduto').addEventListener('click', openCreateModal);
         $('#btnNovoCombo').addEventListener('click', openCreateComboModal);
         $('#btnCloseModal').addEventListener('click', closeModal);
@@ -1769,13 +2140,11 @@
         $('#productModalOverlay').addEventListener('click', (e) => { if (e.target.id === 'productModalOverlay') closeModal(); });
 
         $('#btnCancelDelete').addEventListener('click', closeDeleteConfirm);
-        $('#btnConfirmDelete').addEventListener('click', confirmDelete);
+        initHoldToDelete(); // exclusão por "segurar o botão" (substitui o clique simples)
         $('#confirmDeleteOverlay').addEventListener('click', (e) => { if (e.target.id === 'confirmDeleteOverlay') closeDeleteConfirm(); });
 
-        // Etapas do modal
-        $$('.stepper .step').forEach((btn) => {
-            btn.addEventListener('click', () => goToStep(Number(btn.closest('li').dataset.step)));
-        });
+        // Etapas do modal: os botões do stepper são gerados em buildStepper(),
+        // que já religa o clique de cada etapa ao desenhar.
         $('#btnNextStep').addEventListener('click', () => goToStep(wizard.current + 1));
         $('#btnPrevStep').addEventListener('click', () => goToStep(wizard.current - 1));
 
@@ -1787,7 +2156,7 @@
             const t = e.target;
             if (e.key !== 'Enter' || t.tagName !== 'INPUT' || t.type === 'checkbox') return;
             e.preventDefault();
-            if (!t.closest('.variant-row, .benefit-row') && wizard.current < STEP_COUNT) {
+            if (!t.closest('.variant-row, .benefit-row') && wizard.current < stepCount()) {
                 goToStep(wizard.current + 1);
             }
         });

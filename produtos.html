@@ -103,6 +103,7 @@
                                 <input type="search" id="catMgrSearch" placeholder="Buscar categoria ou subcategoria…" autocomplete="off">
                             </div>
                             <div class="cat-tree" id="catMgrTree"></div>
+                            <p class="form-error cat-manager-error" id="catMgrTreeError" hidden></p>
                             <div class="cat-footer">
                                 <button type="button" class="cat-add cat-add--new" id="btnCatMgrNew">
                                     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -278,21 +279,15 @@
                 <input type="hidden" id="fProductId" name="id">
                 <input type="hidden" id="fOriginalSlug" name="original_slug">
 
-                <ol class="stepper" id="stepper" aria-label="Etapas do cadastro">
-                    <li class="is-active" data-step="1"><button type="button" class="step"><span class="step-num">1</span><span class="step-label">Nome e descrição</span></button></li>
-                    <li data-step="2"><button type="button" class="step"><span class="step-num">2</span><span class="step-label">Fotos</span></button></li>
-                    <li data-step="3"><button type="button" class="step"><span class="step-num">3</span><span class="step-label">Preço</span></button></li>
-                    <li data-step="4"><button type="button" class="step"><span class="step-num">4</span><span class="step-label">Peso e dimensões</span></button></li>
-                    <li data-step="5"><button type="button" class="step"><span class="step-num">5</span><span class="step-label">Inventário</span></button></li>
-                    <li data-step="6"><button type="button" class="step"><span class="step-num">6</span><span class="step-label">Categoria, variantes e destaque</span></button></li>
-                    <li data-step="7"><button type="button" class="step"><span class="step-num">7</span><span class="step-label">Necessidades e benefícios</span></button></li>
-                </ol>
+                <!-- As etapas são geradas por JS (buildStepper), pois a sequência muda
+                     conforme o modo: produto (7 etapas) ou combo (5 etapas enxutas). -->
+                <ol class="stepper" id="stepper" aria-label="Etapas do cadastro"></ol>
                 <p class="step-caption" id="stepCaption"></p>
 
                 <div class="steps-viewport" id="stepsViewport">
 
-                <!-- Etapa 1: Nome e descrição (inclui SEO, tags e marca) -->
-                <div class="form-pane is-active" data-pane="1">
+                <!-- Painel: Nome e descrição (inclui SEO, tags e marca) -->
+                <div class="form-pane is-active" data-pane="info">
                     <section class="pane-section">
                         <h3 class="pane-title">Identificação</h3>
                         <div class="form-grid">
@@ -342,8 +337,8 @@
                     </section>
                 </div>
 
-                <!-- Etapa 3: Preço e preço promocional -->
-                <div class="form-pane" data-pane="3">
+                <!-- Painel: Preço e preço promocional -->
+                <div class="form-pane" data-pane="price">
                     <div class="form-grid">
                         <label class="field-block">
                             <span>Preço de venda *</span>
@@ -365,8 +360,8 @@
                     </div>
                 </div>
 
-                <!-- Etapa 4: Peso e dimensões (Correios) -->
-                <div class="form-pane" data-pane="4">
+                <!-- Painel: Peso e dimensões (Correios) -->
+                <div class="form-pane" data-pane="shipping">
                     <p class="pane-hint">Informe o produto <strong>já embalado, pronto para postar</strong>. Esses dados
                         alimentam o cálculo de frete dos Correios.</p>
                     <div class="form-grid">
@@ -420,8 +415,8 @@
                     </div>
                 </div>
 
-                <!-- Etapa 5: Inventário -->
-                <div class="form-pane" data-pane="5">
+                <!-- Painel: Inventário -->
+                <div class="form-pane" data-pane="stock">
                     <div class="form-grid">
                         <label class="field-block">
                             <span>Estoque *</span>
@@ -435,8 +430,8 @@
                     </div>
                 </div>
 
-                <!-- Etapa 2: Fotos -->
-                <div class="form-pane" data-pane="2">
+                <!-- Painel: Fotos -->
+                <div class="form-pane" data-pane="photos">
                     <div class="field-block">
                         <span>Imagem principal *</span>
                         <div class="dropzone" id="mainImageDropzone" tabindex="0" role="button"
@@ -479,15 +474,15 @@
                     </div>
                 </div>
 
-                <!-- Etapa 6: Categoria, variantes e destaque -->
-                <div class="form-pane" data-pane="6">
-                    <!-- Composição do combo: só aparece quando o formulário está em modo combo
-                         (form.is-combo). Um combo é um produto normal que também lista os produtos
-                         que o compõem — eles aparecem no card do combo na página inicial. -->
-                    <section class="pane-section pane-section--combo" data-combo-only>
+                <!-- Painel: Produtos do combo (primeira etapa do fluxo de combo).
+                     É a parte mais importante de um combo, por isso abre o cadastro.
+                     Fica num painel próprio para o combo começar por aqui. -->
+                <div class="form-pane" data-pane="combo">
+                    <section class="pane-section pane-section--combo">
                         <h3 class="pane-title">Produtos do combo</h3>
-                        <p class="pane-hint">Escolha os produtos que vêm juntos neste combo. Eles
-                            formam o card do combo na vitrine da página inicial.</p>
+                        <p class="pane-hint">Monte o combo escolhendo os produtos que vêm juntos.
+                            Eles formam o card do combo na vitrine da página inicial.
+                            <strong>Mínimo de 2 produtos.</strong></p>
                         <div class="combo-search">
                             <label class="field-block">
                                 <span>Adicionar produto ao combo</span>
@@ -497,8 +492,12 @@
                             <ul class="combo-suggestions" id="comboSuggestions" role="listbox" hidden></ul>
                         </div>
                         <ul class="combo-items-list" id="comboItemsList"></ul>
+                        <p class="combo-empty-hint" id="comboEmptyHint">Nenhum produto adicionado ainda.</p>
                     </section>
+                </div>
 
+                <!-- Painel: Categoria, variantes e destaque -->
+                <div class="form-pane" data-pane="publish">
                     <section class="pane-section">
                         <h3 class="pane-title">Categoria</h3>
                         <div class="field-block cat-picker" id="catPicker">
@@ -516,6 +515,47 @@
                                 <div class="cat-list" id="catPanelList" role="listbox"></div>
                                 <div class="cat-footer" id="catPanelFooter"></div>
                             </div>
+                        </div>
+                    </section>
+
+                    <!-- Prateleiras da home: menu em cascata para escolher onde o produto
+                         aparece na página inicial. Em modo combo, fica travado em "Combos".
+                         A escolha vai no payload (home_shelves); a persistência no backend
+                         e a leitura pela home ficam para uma etapa posterior. -->
+                    <section class="pane-section" data-shelf-section>
+                        <h3 class="pane-title">Prateleiras da página inicial</h3>
+                        <p class="pane-hint">Escolha em quais vitrines da home este produto aparece.</p>
+
+                        <!-- Produto: cascata com as vitrines disponíveis -->
+                        <div class="shelf-picker" id="shelfPicker" data-combo-hide>
+                            <button type="button" class="shelf-trigger" id="shelfTrigger"
+                                aria-haspopup="true" aria-expanded="false" aria-controls="shelfCascade">
+                                <span class="shelf-trigger-text is-placeholder" id="shelfTriggerText">Nenhuma vitrine selecionada</span>
+                                <svg class="shelf-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                            </button>
+                            <div class="shelf-cascade" id="shelfCascade" hidden>
+                                <button type="button" class="shelf-branch" id="shelfBranch" aria-expanded="false" aria-controls="shelfLeaves">
+                                    <svg class="shelf-branch-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+                                    <span>Vitrines da home</span>
+                                    <svg class="shelf-branch-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                                </button>
+                                <div class="shelf-leaves" id="shelfLeaves" hidden role="group" aria-label="Vitrines da home">
+                                    <label class="shelf-leaf">
+                                        <input type="checkbox" value="mais-vendidos" data-shelf>
+                                        <span class="shelf-leaf-text"><strong>Mais vendidos</strong><small>Faixa em destaque, ordenada por popularidade</small></span>
+                                    </label>
+                                    <label class="shelf-leaf">
+                                        <input type="checkbox" value="ofertas" data-shelf>
+                                        <span class="shelf-leaf-text"><strong>Em oferta</strong><small>Precisa de preço promocional preenchido</small></span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Combo: prateleira travada em Combos -->
+                        <div class="shelf-locked" data-combo-only>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 11V8a5 5 0 0 1 10 0v3"/><rect x="5" y="11" width="14" height="10" rx="2"/></svg>
+                            <span>Combos aparecem <strong>somente na prateleira de combos</strong> da home.</span>
                         </div>
                     </section>
 
@@ -572,8 +612,8 @@
                     </section>
                 </div>
 
-                <!-- Etapa 7: Necessidades e benefícios -->
-                <div class="form-pane" data-pane="7">
+                <!-- Painel: Necessidades e benefícios -->
+                <div class="form-pane" data-pane="needs">
                     <section class="pane-section">
                         <div class="pane-title-row">
                             <h3 class="pane-title">Necessidades atendidas</h3>
@@ -628,10 +668,17 @@
                 <h2 id="confirmDeleteTitle">Excluir produto?</h2>
             </header>
             <p class="confirm-text" id="confirmDeleteText">Esta ação não pode ser desfeita.</p>
+            <p class="hold-hint" id="confirmDeleteHint">Segure o botão por alguns segundos para confirmar.</p>
             <footer class="modal-foot">
                 <div class="modal-foot-actions">
                     <button type="button" class="btn btn--ghost" id="btnCancelDelete">Cancelar</button>
-                    <button type="button" class="btn btn--danger" id="btnConfirmDelete">Excluir</button>
+                    <!-- Exclusão por "segurar": evita apagar produto por clique acidental.
+                         O preenchimento (.hold-fill) mostra o progresso; soltar antes cancela. -->
+                    <button type="button" class="btn btn--danger btn--hold" id="btnConfirmDelete"
+                        aria-label="Segurar para excluir o produto">
+                        <span class="hold-fill" aria-hidden="true"></span>
+                        <span class="hold-label">Segure para excluir</span>
+                    </button>
                 </div>
             </footer>
         </div>

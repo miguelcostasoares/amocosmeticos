@@ -2027,3 +2027,372 @@ progress {
 @supports not (background: color-mix(in srgb, red, white)) {
     .position-preview-list li.is-self { background: var(--lilas-ghost); }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════
+   (1) Wizard: etapa com mais de um painel (modo combo "enxuto")
+   Quando a etapa junta dois painéis (ex.: Nome + Fotos), o viewport
+   rola como um todo e cada painel ocupa sua altura natural.
+   ═══════════════════════════════════════════════════════════════ */
+.steps-viewport.is-multi {
+    overflow-y: auto;
+}
+
+.steps-viewport.is-multi .form-pane.is-active {
+    flex: 0 0 auto;
+    overflow: visible;
+}
+
+/* separador suave entre os painéis empilhados na mesma etapa */
+.steps-viewport.is-multi .form-pane.is-active + .form-pane.is-active {
+    border-top: 1px solid var(--lilas-ghost);
+}
+
+/* dica de combo vazio, no painel "Produtos do combo" */
+.combo-empty-hint {
+    margin-top: 12px;
+    padding: 14px 16px;
+    border: 1px dashed var(--border);
+    border-radius: var(--r-md);
+    background: var(--bg);
+    color: var(--muted);
+    font-size: .82rem;
+    text-align: center;
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   (2) Prateleiras da home — menu em cascata
+   ═══════════════════════════════════════════════════════════════ */
+.shelf-picker {
+    position: relative;
+}
+
+.shelf-trigger {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 11px 14px;
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    font-family: 'Inter', sans-serif;
+    font-size: .9rem;
+    color: var(--plum);
+    cursor: pointer;
+    transition: border-color .15s, box-shadow .15s;
+}
+
+.shelf-trigger:hover {
+    border-color: var(--lilas);
+}
+
+.shelf-trigger:focus-visible {
+    outline: none;
+    border-color: var(--lilas-deep);
+    box-shadow: 0 0 0 3px var(--lilas-ghost);
+}
+
+.shelf-trigger-text {
+    flex: 1;
+    text-align: left;
+}
+
+.shelf-trigger-text.is-placeholder {
+    color: var(--muted-soft);
+}
+
+.shelf-chev {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    transition: transform .2s;
+}
+
+.shelf-trigger[aria-expanded="true"] .shelf-chev {
+    transform: rotate(180deg);
+}
+
+.shelf-cascade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    margin-top: 6px;
+    z-index: 6;
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+}
+
+/* nível 1 da cascata */
+.shelf-branch {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 14px;
+    background: var(--white);
+    border: none;
+    font-family: 'Inter', sans-serif;
+    font-size: .88rem;
+    font-weight: 600;
+    color: var(--plum);
+    cursor: pointer;
+}
+
+.shelf-branch:hover {
+    background: var(--lilas-ghost);
+}
+
+.shelf-branch-ico {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: var(--lilas-deep);
+    stroke-width: 2;
+}
+
+.shelf-branch span {
+    flex: 1;
+    text-align: left;
+}
+
+.shelf-branch-chev {
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2;
+    transition: transform .2s;
+}
+
+.shelf-branch.is-open .shelf-branch-chev {
+    transform: rotate(90deg);
+}
+
+/* nível 2 da cascata (vitrines) */
+.shelf-leaves {
+    border-top: 1px solid var(--lilas-ghost);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.shelf-leaf {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px 10px 24px;
+    border-radius: var(--r-sm);
+    cursor: pointer;
+    transition: background .15s;
+}
+
+.shelf-leaf:hover {
+    background: var(--lilas-whisper);
+}
+
+.shelf-leaf.is-checked {
+    background: var(--lilas-ghost);
+}
+
+.shelf-leaf input[type="checkbox"] {
+    margin-top: 3px;
+    accent-color: var(--lilas-deep);
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+
+.shelf-leaf-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.shelf-leaf-text strong {
+    font-size: .88rem;
+    color: var(--plum);
+}
+
+.shelf-leaf-text small {
+    font-size: .74rem;
+    color: var(--muted);
+}
+
+/* combo: prateleira travada */
+.shelf-locked {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    background: var(--lilas-whisper);
+    border: 1px solid var(--lilas-ghost);
+    border-radius: var(--r-md);
+    color: var(--muted);
+    font-size: .84rem;
+}
+
+.shelf-locked svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: var(--lilas-deep);
+    stroke-width: 1.8;
+}
+
+.shelf-locked strong {
+    color: var(--plum);
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   (3) Exclusão de produto por "segurar o botão"
+   ═══════════════════════════════════════════════════════════════ */
+.hold-hint {
+    margin: -6px 0 0;
+    font-size: .78rem;
+    color: var(--muted-soft);
+}
+
+.btn--hold {
+    position: relative;
+    overflow: hidden;
+    touch-action: none;           /* evita o scroll do touch cancelar o "segurar" */
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* preenchimento que avança enquanto segura (largura 0 → 100%) */
+.btn--hold .hold-fill {
+    position: absolute;
+    inset: 0;
+    width: 0;
+    background: rgba(255, 255, 255, .28);
+    pointer-events: none;
+    /* reset rápido ao soltar; ao segurar o JS injeta a duração do hold (HOLD_MS) */
+    transition: width .18s linear;
+}
+
+.btn--hold.is-filling .hold-fill {
+    width: 100%;
+    /* a duração é definida inline pelo JS (HOLD_MS) para ficar sincronizada */
+}
+
+.btn--hold .hold-label {
+    position: relative;
+    z-index: 1;
+}
+
+.btn--hold.is-holding {
+    background: #8a3540;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    /* sem animação de largura: o preenchimento é só um realce estático */
+    .btn--hold .hold-fill { transition: none !important; }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   (4) Editar / excluir categoria e subcategoria (árvore do gerenciador)
+   ═══════════════════════════════════════════════════════════════ */
+.tree-node {
+    position: relative;
+}
+
+/* os botões de ação só aparecem no hover/foco da linha, para não poluir */
+.tree-actions {
+    display: inline-flex;
+    gap: 2px;
+    margin-left: 6px;
+    opacity: 0;
+    transition: opacity .15s;
+}
+
+.tree-node:hover .tree-actions,
+.tree-node:focus-within .tree-actions {
+    opacity: 1;
+}
+
+.tree-actions .icon-btn {
+    width: 28px;
+    height: 28px;
+}
+
+.tree-actions .icon-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+/* input de renomear inline */
+.tree-edit-input {
+    width: 100%;
+    padding: 4px 8px;
+    border: 1px solid var(--lilas-deep);
+    border-radius: var(--r-sm);
+    font-family: 'Inter', sans-serif;
+    font-size: .86rem;
+    color: var(--plum);
+}
+
+.tree-edit-input:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--lilas-ghost);
+}
+
+.tree-node.is-editing .tree-name {
+    flex: 1;
+}
+
+/* confirmação inline de exclusão */
+.tree-confirm {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+
+.tree-confirm-q {
+    font-size: .78rem;
+    color: var(--danger);
+    font-weight: 600;
+}
+
+.tree-confirm-yes,
+.tree-confirm-no {
+    padding: 3px 10px;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--border);
+    background: var(--white);
+    font-family: 'Inter', sans-serif;
+    font-size: .76rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.tree-confirm-yes {
+    background: var(--danger);
+    border-color: var(--danger);
+    color: var(--white);
+}
+
+.tree-confirm-yes:hover {
+    background: #8a3540;
+}
+
+.tree-confirm-no:hover {
+    background: var(--lilas-ghost);
+}
+
+/* nas telas de toque não há hover: deixa as ações sempre visíveis */
+@media (hover: none) {
+    .tree-actions { opacity: 1; }
+}
