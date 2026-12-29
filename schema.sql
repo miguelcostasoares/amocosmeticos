@@ -1,39 +1,36 @@
 -- ══════════════════════════════════════════════════════════════
--- AMO COSMÉTICOS — SCHEMA DO CATÁLOGO (MySQL 8+) — v2
--- Rode este script inteiro no MySQL Workbench, em um schema vazio
--- (ou já existente: o script começa dando DROP em tudo, então é
--- seguro rodar de novo do zero).
+-- AMO COSMÉTICOS — SCHEMA DO BANCO (MySQL 8+) — v3
+-- Espelha a estrutura ATUAL do banco de desenvolvimento na VPS
+-- (amo_cosmeticos_dev), obtida via `mysqldump --no-data`.
+-- Rode este script inteiro em um schema vazio (ou já existente: o
+-- script começa dando DROP em tudo, então é seguro rodar de novo).
 --
--- NOVIDADES NESTA VERSÃO (em relação ao schema anterior):
---   1) product_lines      — nível acima de categoria (capilar, corporal,
---                            acessórios, combos), confirmado pela
---                            estrutura LINES do frontend (produtos.js).
---   2) categories.line_id — toda categoria agora pertence a uma linha.
---   3) needs               — catálogo de "necessidades" (cabelos
---                            ressecados, frizz, etc.), confirmado pela
---                            estrutura NEEDS do frontend.
---   4) product_needs       — associação N:N entre produto e necessidade
---                            (um produto atende várias necessidades, e
---                            uma necessidade é atendida por vários
---                            produtos — confirmado pelo array `needs`
---                            em cada produto do frontend).
---   5) product_combo_items — um combo é um PRODUCT normal que também
---                            aparece aqui como "pai", listando os
---                            produtos que o compõem (campo `items` no
---                            frontend). Auto-relacionamento em products.
+-- MUDANÇAS EM RELAÇÃO À v2 (sincronização com a VPS):
+--   + addresses      — endereços de entrega do cliente.
+--   + favorites      — produtos favoritados por usuário.
+--   + weekly_picks   — curadoria "Queridinhos da semana".
+--   + cart_items     — sacola (carrinho) persistida por usuário logado.
+--   + store_settings — configurações da loja (desconto do Pix e formas
+--                      de pagamento) em chave/valor JSON.
+--   + products.tags / products.is_featured / products.display_order.
+--   - customers / orders / order_items — NÃO existem na VPS hoje; foram
+--     removidos do schema para refletir o banco real. (Há models para
+--     eles em app.py, mas as tabelas ainda não foram criadas no dev.)
 --
--- Decisões de modelagem mantidas da v1 (documentadas lá, repetidas
--- aqui em resumo): products.slug é a chave legível da URL; old_price
--- é NULL (não 0) quando não há promoção; variantes têm preço/estoque
--- próprios e independentes do produto pai.
+-- Decisões de modelagem: products.slug é a chave legível da URL;
+-- old_price é NULL (não 0) quando não há promoção; variantes têm
+-- preço/estoque próprios; um combo é um products normal que lista os
+-- itens que o compõem em product_combo_items.
 -- ══════════════════════════════════════════════════════════════
 
 SET NAMES utf8mb4;
 SET FOREIGN_KEY_CHECKS = 0;
 
-DROP TABLE IF EXISTS order_items;
-DROP TABLE IF EXISTS orders;
-DROP TABLE IF EXISTS customers;
+DROP TABLE IF EXISTS weekly_picks;
+DROP TABLE IF EXISTS store_settings;
+DROP TABLE IF EXISTS cart_items;
+DROP TABLE IF EXISTS addresses;
+DROP TABLE IF EXISTS favorites;
 DROP TABLE IF EXISTS product_combo_items;
 DROP TABLE IF EXISTS product_needs;
 DROP TABLE IF EXISTS product_variants;
@@ -47,339 +44,338 @@ DROP TABLE IF EXISTS users;
 
 -- ──────────────────────────────────────────────────────────────
 -- Tabela: users
--- Usuários administrativos do painel (autenticação via JWT).
--- password_hash nunca guarda a senha em texto puro — sempre o hash
--- gerado por security.py (bcrypt).
+-- Usuários do site e do painel (role 'admin' ou 'customer').
+-- password_hash guarda sempre o hash (bcrypt, via security.py).
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE users (
-    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    username      VARCHAR(80)   NOT NULL,
-    email         VARCHAR(160)  NOT NULL,
-    password_hash VARCHAR(255)  NOT NULL,
-    role          ENUM('admin','customer') NOT NULL DEFAULT 'customer',
-    is_active     TINYINT(1)    NOT NULL DEFAULT 1,
-    created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    username       VARCHAR(80)  NOT NULL,
+    full_name      VARCHAR(160) DEFAULT NULL,
+    email          VARCHAR(160) NOT NULL,
+    phone          VARCHAR(40)  DEFAULT NULL,
+    cpf            VARCHAR(14)  DEFAULT NULL,
+    password_hash  VARCHAR(255) NOT NULL,
+    role           ENUM('admin','customer') NOT NULL DEFAULT 'customer',
+    is_active      TINYINT(1)   NOT NULL DEFAULT 1,
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     UNIQUE KEY uq_users_username (username),
-    UNIQUE KEY uq_users_email (email)
+    UNIQUE KEY uq_users_email (email),
+    UNIQUE KEY uq_users_cpf (cpf)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
 -- Tabela: product_lines
--- Nível acima de categoria. Ex.: 'Linha capilar', 'Linha corporal',
--- 'Acessórios', 'Combos'. Confirmado por LINES em produtos.js —
--- cada linha tem um `blurb` (frase de efeito) além do nome.
+-- Linha de produto (capilar, corporal, acessórios, combos) — nível
+-- acima de categoria, confirmado pela estrutura LINES do frontend.
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE product_lines (
-    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    slug          VARCHAR(40)  NOT NULL,              -- ex: 'capilar' (é o `id` usado no front: LINES[].id)
-    name          VARCHAR(80)  NOT NULL,              -- ex: 'Linha capilar'
-    blurb         VARCHAR(160) NULL,                  -- ex: 'Do banho à finalização'
-    display_order SMALLINT     NOT NULL DEFAULT 0,
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    slug           VARCHAR(40)  NOT NULL,
+    name           VARCHAR(80)  NOT NULL,
+    blurb          VARCHAR(160) DEFAULT NULL,
+    display_order  SMALLINT     NOT NULL DEFAULT 0,
 
     UNIQUE KEY uq_product_lines_slug (slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
 -- Tabela: categories
--- Agora é a SUBCATEGORIA dentro de uma linha (ex.: 'Shampoos' dentro
--- de 'Linha capilar'). line_id é obrigatório: toda categoria pertence
--- a exatamente uma linha, conforme LINES[].subs no frontend.
+-- Subcategoria dentro de uma linha (ex.: 'Shampoos' na linha capilar).
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE categories (
-    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    line_id       INT UNSIGNED NOT NULL,
-    name          VARCHAR(80)  NOT NULL,                 -- ex: 'Óleos'
-    slug          VARCHAR(80)  NOT NULL,                 -- ex: 'oleos'
-    display_order SMALLINT     NOT NULL DEFAULT 0,
-    created_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at    DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    line_id        INT UNSIGNED NOT NULL,
+    name           VARCHAR(80)  NOT NULL,
+    slug           VARCHAR(80)  NOT NULL,
+    display_order  SMALLINT     NOT NULL DEFAULT 0,
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     UNIQUE KEY uq_categories_name (name),
     UNIQUE KEY uq_categories_slug (slug),
     KEY idx_categories_line (line_id),
 
     CONSTRAINT fk_categories_line
-        FOREIGN KEY (line_id) REFERENCES product_lines(id)
-        ON UPDATE CASCADE
-        ON DELETE RESTRICT          -- impede apagar linha que ainda tem categoria
+        FOREIGN KEY (line_id) REFERENCES product_lines (id)
+        ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
 -- Tabela: needs
--- Catálogo de "necessidades" do cabelo/corpo (ex.: 'Cabelos
--- ressecados', 'Controle de frizz'). Confirmado por NEEDS no
--- frontend — cada necessidade tem um `tone` (cor do cronograma
--- capilar na home: h=hidratação, n=nutrição, r=reconstrução) e um
--- `hint` (texto de apoio exibido no catálogo).
+-- Catálogo de "necessidades" (ressecados, frizz, etc.). tone é o
+-- acento visual no frontend (h = hidratação, n = nutrição, r = reconstrução).
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE needs (
-    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    slug          VARCHAR(40)  NOT NULL,              -- ex: 'ressecados' (é o `id` usado no front: NEEDS[].id)
-    name          VARCHAR(80)  NOT NULL,              -- ex: 'Cabelos ressecados'
-    tone          ENUM('h','n','r') NOT NULL,         -- hidratação | nutrição | reconstrução
-    hint          VARCHAR(160) NULL,                  -- ex: 'Fios ásperos, pontas secas e sem maciez'
-    display_order SMALLINT     NOT NULL DEFAULT 0,
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    slug           VARCHAR(40)  NOT NULL,
+    name           VARCHAR(80)  NOT NULL,
+    tone           ENUM('h','n','r') NOT NULL,
+    hint           VARCHAR(160) DEFAULT NULL,
+    display_order  SMALLINT     NOT NULL DEFAULT 0,
 
     UNIQUE KEY uq_needs_slug (slug)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
 -- Tabela: products
--- Mesma estrutura da v1. Um combo é um PRODUCT normal (is_active=1,
--- com seu próprio price/old_price "de vitrine") cujos componentes
--- são listados em product_combo_items — não há coluna extra aqui
--- para marcar "é combo": a presença de linhas em
--- product_combo_items é o que define isso (mesma regra do frontend:
--- isCombo(p) = Array.isArray(p.items) && p.items.length > 0).
+-- Produto do catálogo. Um combo é um products normal cujos itens
+-- componentes vivem em product_combo_items. display_order controla a
+-- posição na vitrine (menor = primeiro; 0 = automático). is_featured
+-- marca destaque na loja.
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE products (
-    id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    slug            VARCHAR(140)   NOT NULL,
-    name            VARCHAR(160)   NOT NULL,
-    brand           VARCHAR(100)   NOT NULL,
-    category_id     INT UNSIGNED   NOT NULL,
-
-    price           DECIMAL(10,2)  NOT NULL,
-    old_price       DECIMAL(10,2)  NULL,
-
-    short_description    VARCHAR(255) NOT NULL,
-    full_description     TEXT        NULL,
-    how_to_use           TEXT        NULL,
-    content_size         VARCHAR(120) NULL,
-
-    -- Identificação e logística (envio pelos Correios)
-    sku             VARCHAR(60)       NULL,
-    barcode         VARCHAR(20)       NULL,
-    weight_grams    INT UNSIGNED      NULL,             -- peso do produto já embalado, em gramas
-    length_cm       DECIMAL(5,1)      NULL,
-    width_cm        DECIMAL(5,1)      NULL,
-    height_cm       DECIMAL(5,1)      NULL,
-    handling_days   SMALLINT UNSIGNED NOT NULL DEFAULT 1, -- dias úteis para postar
-
-    main_image_url  VARCHAR(255)   NOT NULL,
-
-    rating          DECIMAL(2,1)   NOT NULL DEFAULT 0.0,
-    popularity      INT UNSIGNED   NOT NULL DEFAULT 0,
-    stock_quantity  INT UNSIGNED   NOT NULL DEFAULT 0,
-
-    is_active       TINYINT(1)     NOT NULL DEFAULT 1,
-    -- Posição de exibição na vitrine/seções da home (menor = primeiro;
-    -- 0 = automático, cai no critério natural da prateleira: popularidade etc.)
-    display_order   SMALLINT       NOT NULL DEFAULT 0,
-    created_at      DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at      DATETIME       NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    id                 INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    slug               VARCHAR(140)  NOT NULL,
+    name               VARCHAR(160)  NOT NULL,
+    brand              VARCHAR(100)  NOT NULL,
+    category_id        INT UNSIGNED  NOT NULL,
+    price              DECIMAL(10,2) NOT NULL,
+    old_price          DECIMAL(10,2) DEFAULT NULL,
+    short_description  VARCHAR(255)  NOT NULL,
+    full_description   TEXT,
+    how_to_use         TEXT,
+    content_size       VARCHAR(120)  DEFAULT NULL,
+    tags               VARCHAR(500)  DEFAULT NULL,
+    sku                VARCHAR(60)   DEFAULT NULL,
+    barcode            VARCHAR(20)   DEFAULT NULL,
+    weight_grams       INT UNSIGNED  DEFAULT NULL,
+    length_cm          DECIMAL(5,1)  DEFAULT NULL,
+    width_cm           DECIMAL(5,1)  DEFAULT NULL,
+    height_cm          DECIMAL(5,1)  DEFAULT NULL,
+    handling_days      SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+    main_image_url     VARCHAR(255)  NOT NULL,
+    rating             DECIMAL(2,1)  NOT NULL DEFAULT 0.0,
+    popularity         INT UNSIGNED  NOT NULL DEFAULT 0,
+    stock_quantity     INT UNSIGNED  NOT NULL DEFAULT 0,
+    is_active          TINYINT(1)    NOT NULL DEFAULT 1,
+    display_order      SMALLINT      NOT NULL DEFAULT 0,
+    is_featured        TINYINT(1)    NOT NULL DEFAULT 0,
+    created_at         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at         DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
     UNIQUE KEY uq_products_slug (slug),
     UNIQUE KEY uq_products_sku (sku),
     KEY idx_products_category (category_id),
     KEY idx_products_price (price),
     KEY idx_products_popularity (popularity),
-    KEY idx_products_display_order (display_order),
     KEY idx_products_active (is_active),
     KEY idx_products_name (name),
     KEY idx_products_brand (brand),
+    KEY idx_products_display_order (display_order),
 
     CONSTRAINT fk_products_category
-        FOREIGN KEY (category_id) REFERENCES categories(id)
-        ON UPDATE CASCADE
-        ON DELETE RESTRICT
+        FOREIGN KEY (category_id) REFERENCES categories (id)
+        ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
--- Tabela: product_images  (sem mudanças em relação à v1)
+-- Tabela: product_images  (galeria extra, além da main_image_url)
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE product_images (
-    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    product_id    INT UNSIGNED  NOT NULL,
-    image_url     VARCHAR(255)  NOT NULL,
-    display_order SMALLINT      NOT NULL DEFAULT 0,
-    created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    product_id     INT UNSIGNED NOT NULL,
+    image_url      VARCHAR(255) NOT NULL,
+    display_order  SMALLINT     NOT NULL DEFAULT 0,
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    KEY idx_product_images_product (product_id),
 
     CONSTRAINT fk_product_images_product
-        FOREIGN KEY (product_id) REFERENCES products(id)
-        ON UPDATE CASCADE
-        ON DELETE CASCADE,
-
-    KEY idx_product_images_product (product_id)
+        FOREIGN KEY (product_id) REFERENCES products (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
--- Tabela: product_benefits  (sem mudanças em relação à v1)
+-- Tabela: product_benefits  (bullets de benefício do produto)
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE product_benefits (
-    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    product_id    INT UNSIGNED  NOT NULL,
-    description   VARCHAR(255)  NOT NULL,
-    display_order SMALLINT      NOT NULL DEFAULT 0,
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    product_id     INT UNSIGNED NOT NULL,
+    description    VARCHAR(255) NOT NULL,
+    display_order  SMALLINT     NOT NULL DEFAULT 0,
+
+    KEY idx_product_benefits_product (product_id),
 
     CONSTRAINT fk_product_benefits_product
-        FOREIGN KEY (product_id) REFERENCES products(id)
-        ON UPDATE CASCADE
-        ON DELETE CASCADE,
-
-    KEY idx_product_benefits_product (product_id)
+        FOREIGN KEY (product_id) REFERENCES products (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
--- Tabela: product_variants  (sem mudanças em relação à v1)
+-- Tabela: product_variants  (opções com preço/estoque próprios)
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE product_variants (
-    id                    INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    product_id            INT UNSIGNED  NOT NULL,
-    variant_group_label   VARCHAR(60)   NOT NULL,
-    name                  VARCHAR(80)   NOT NULL,
-    price                 DECIMAL(10,2) NOT NULL,
-    old_price             DECIMAL(10,2) NULL,
-    stock_quantity        INT UNSIGNED  NOT NULL DEFAULT 0,
-    display_order         SMALLINT      NOT NULL DEFAULT 0,
+    id                   INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    product_id           INT UNSIGNED  NOT NULL,
+    variant_group_label  VARCHAR(60)   NOT NULL,
+    name                 VARCHAR(80)   NOT NULL,
+    price                DECIMAL(10,2) NOT NULL,
+    old_price            DECIMAL(10,2) DEFAULT NULL,
+    stock_quantity       INT UNSIGNED  NOT NULL DEFAULT 0,
+    display_order        SMALLINT      NOT NULL DEFAULT 0,
+
+    KEY idx_product_variants_product (product_id),
 
     CONSTRAINT fk_product_variants_product
-        FOREIGN KEY (product_id) REFERENCES products(id)
-        ON UPDATE CASCADE
-        ON DELETE CASCADE,
-
-    KEY idx_product_variants_product (product_id)
+        FOREIGN KEY (product_id) REFERENCES products (id)
+        ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
--- Tabela: product_needs
--- Associação N:N entre produto e necessidade. Ex.: o
--- 'Óleo Reparador Noturno' atende 'ressecados' E 'frizz' ao mesmo
--- tempo — por isso é tabela de associação, não coluna.
+-- Tabela: product_needs  (N:N produto ↔ necessidade)
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE product_needs (
-    product_id INT UNSIGNED NOT NULL,
-    need_id    INT UNSIGNED NOT NULL,
+    product_id  INT UNSIGNED NOT NULL,
+    need_id     INT UNSIGNED NOT NULL,
 
-    PRIMARY KEY (product_id, need_id),   -- evita duplicar a mesma associação
+    PRIMARY KEY (product_id, need_id),
+    KEY idx_product_needs_need (need_id),
 
     CONSTRAINT fk_product_needs_product
-        FOREIGN KEY (product_id) REFERENCES products(id)
-        ON UPDATE CASCADE
-        ON DELETE CASCADE,
-
+        FOREIGN KEY (product_id) REFERENCES products (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT fk_product_needs_need
-        FOREIGN KEY (need_id) REFERENCES needs(id)
-        ON UPDATE CASCADE
-        ON DELETE RESTRICT,          -- impede apagar necessidade ainda associada a produtos
-
-    KEY idx_product_needs_need (need_id)
+        FOREIGN KEY (need_id) REFERENCES needs (id)
+        ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
 -- Tabela: product_combo_items
--- Auto-relacionamento em products: combo_product_id é o combo
--- (ex.: 'Combo Hidratação Essencial'), item_product_id é cada
--- produto avulso que o compõe (ex.: 'Shampoo Hidratação Intensa').
--- Confirmado pelo campo `items` no frontend (array de ids de
--- produtos). display_order controla a ordem da "tira" de fotos
--- no card do combo (comboStripHTML em produtos.js).
+-- Auto-relacionamento em products: combo_product_id é o combo e
+-- item_product_id cada produto que o compõe. Apagar o combo apaga só
+-- a composição; não dá para apagar um produto que ainda compõe combo.
 -- ──────────────────────────────────────────────────────────────
 CREATE TABLE product_combo_items (
-    combo_product_id INT UNSIGNED NOT NULL,
-    item_product_id  INT UNSIGNED NOT NULL,
-    display_order    SMALLINT     NOT NULL DEFAULT 0,
+    combo_product_id  INT UNSIGNED NOT NULL,
+    item_product_id   INT UNSIGNED NOT NULL,
+    display_order     INT          NOT NULL DEFAULT 0,
 
     PRIMARY KEY (combo_product_id, item_product_id),
+    KEY idx_product_combo_items_item (item_product_id),
 
-    CONSTRAINT fk_combo_items_combo
-        FOREIGN KEY (combo_product_id) REFERENCES products(id)
-        ON UPDATE CASCADE
-        ON DELETE CASCADE,           -- apagou o combo, apaga só a composição (não os produtos componentes)
-
-    CONSTRAINT fk_combo_items_item
-        FOREIGN KEY (item_product_id) REFERENCES products(id)
-        ON UPDATE CASCADE
-        ON DELETE RESTRICT,          -- impede apagar um produto que ainda compõe algum combo
-
-    KEY idx_combo_items_item (item_product_id),
-
-    -- um produto não pode compor a si mesmo
-    CONSTRAINT chk_combo_items_no_self_reference
-        CHECK (combo_product_id <> item_product_id)
+    CONSTRAINT fk_product_combo_items_combo
+        FOREIGN KEY (combo_product_id) REFERENCES products (id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_product_combo_items_item
+        FOREIGN KEY (item_product_id) REFERENCES products (id)
+        ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
--- Tabela: customers
--- Clientes da loja (quem compra). Separada de `users`, que guarda só
--- o time administrativo do painel. created_at é a base do indicador
--- "clientes novos no mês" exibido no dashboard.
+-- Tabela: favorites  (produtos favoritados por usuário)
 -- ──────────────────────────────────────────────────────────────
-CREATE TABLE customers (
-    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    name          VARCHAR(160)  NOT NULL,
-    email         VARCHAR(160)  NULL,
-    phone         VARCHAR(40)   NULL,
-    city          VARCHAR(120)  NULL,
-    state         CHAR(2)       NULL,                 -- UF (ex.: 'SC')
-    created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+CREATE TABLE favorites (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id     INT UNSIGNED NOT NULL,
+    product_id  INT UNSIGNED NOT NULL,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    UNIQUE KEY uq_customers_email (email),
-    KEY idx_customers_created (created_at)
+    UNIQUE KEY uq_favorite_user_product (user_id, product_id),
+    KEY ix_favorites_user_id (user_id),
+    KEY fk_favorites_product (product_id),
+
+    CONSTRAINT fk_favorites_user
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_favorites_product
+        FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ──────────────────────────────────────────────────────────────
+-- Tabela: addresses  (endereços de entrega do cliente)
+-- ──────────────────────────────────────────────────────────────
+CREATE TABLE addresses (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id     INT UNSIGNED NOT NULL,
+    label       VARCHAR(40)  NOT NULL DEFAULT 'Endereço',
+    cep         VARCHAR(9)   NOT NULL,
+    street      VARCHAR(160) NOT NULL,
+    number      VARCHAR(20)  NOT NULL,
+    complement  VARCHAR(80)  DEFAULT NULL,
+    district    VARCHAR(80)  NOT NULL,
+    city        VARCHAR(120) NOT NULL,
+    uf          CHAR(2)      NOT NULL,
+    is_default  TINYINT(1)   NOT NULL DEFAULT 0,
+    created_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    KEY idx_addresses_user (user_id),
+
+    CONSTRAINT fk_addresses_user
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+-- ──────────────────────────────────────────────────────────────
+-- Tabela: cart_items
+-- Sacola (carrinho) persistida por usuário logado. variant_id fica
+-- NULL quando o produto não tem variante; a deduplicação por
+-- (usuário, produto, variante) sem variante é feita na aplicação
+-- (_find_cart_item), pois NULL nunca colide numa UNIQUE KEY no MySQL.
+-- ──────────────────────────────────────────────────────────────
+CREATE TABLE cart_items (
+    id          INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id     INT UNSIGNED NOT NULL,
+    product_id  INT UNSIGNED NOT NULL,
+    variant_id  INT UNSIGNED DEFAULT NULL,
+    quantity    INT          NOT NULL DEFAULT 1,
+    created_at  DATETIME     DEFAULT CURRENT_TIMESTAMP,
+    updated_at  DATETIME     DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+    UNIQUE KEY uq_cart_items_user_product_variant (user_id, product_id, variant_id),
+    KEY fk_cart_items_product (product_id),
+    KEY fk_cart_items_variant (variant_id),
+    KEY idx_cart_items_user (user_id),
+
+    CONSTRAINT fk_cart_items_user
+        FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    CONSTRAINT fk_cart_items_product
+        FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE,
+    CONSTRAINT fk_cart_items_variant
+        FOREIGN KEY (variant_id) REFERENCES product_variants (id) ON DELETE CASCADE,
+    CONSTRAINT chk_cart_items_quantity CHECK (quantity > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
--- Tabela: orders
--- Pedido de um cliente. `total` fica materializado (soma dos itens no
--- fechamento) para o painel não recalcular a cada leitura. `status`
--- acompanha o ciclo de vida e alimenta o KPI de pedidos pendentes;
--- 'canceled' é o único status que NÃO entra no faturamento.
+-- Tabela: store_settings
+-- Configurações da loja em chave/valor (JSON). Hoje guarda o desconto
+-- do Pix (setting_key = 'pix_discount') e as formas de pagamento
+-- aceitas (setting_key = 'payment_methods'). Nasce vazia: sem linha,
+-- GET /api/settings/payment devolve null/[], nunca mock.
 -- ──────────────────────────────────────────────────────────────
-CREATE TABLE orders (
-    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    code          VARCHAR(20)   NOT NULL,             -- ex.: '#1042'
-    customer_id   INT UNSIGNED  NOT NULL,
-    total         DECIMAL(10,2) NOT NULL DEFAULT 0,
-    status        ENUM('pending','paid','shipped','delivered','canceled')
-                      NOT NULL DEFAULT 'pending',
-    created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+CREATE TABLE store_settings (
+    id           INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    setting_key  VARCHAR(60) NOT NULL,
+    value        JSON        NOT NULL,
+    updated_at   DATETIME    DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
-    UNIQUE KEY uq_orders_code (code),
-    KEY idx_orders_customer (customer_id),
-    KEY idx_orders_status (status),
-    KEY idx_orders_created (created_at),
-
-    CONSTRAINT fk_orders_customer
-        FOREIGN KEY (customer_id) REFERENCES customers(id)
-        ON UPDATE CASCADE
-        ON DELETE RESTRICT
+    UNIQUE KEY setting_key (setting_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ──────────────────────────────────────────────────────────────
--- Tabela: order_items
--- Linha de um pedido: produto, quantidade e preço unitário CONGELADO
--- no momento da compra (o preço do produto pode mudar depois, mas o
--- histórico do pedido não). É a base do ranking de mais vendidos.
+-- Tabela: weekly_picks
+-- Curadoria "Queridinhos da semana" da home. A seleção vigente é a do
+-- week_start mais recente; display_order define a ordem (rank) no palco.
 -- ──────────────────────────────────────────────────────────────
-CREATE TABLE order_items (
-    id            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    order_id      INT UNSIGNED  NOT NULL,
-    product_id    INT UNSIGNED  NOT NULL,
-    quantity      INT UNSIGNED  NOT NULL DEFAULT 1,
-    unit_price    DECIMAL(10,2) NOT NULL,
+CREATE TABLE weekly_picks (
+    id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    product_id     INT UNSIGNED NOT NULL,
+    week_start     DATE         NOT NULL,
+    display_order  SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    KEY idx_order_items_order (order_id),
-    KEY idx_order_items_product (product_id),
+    UNIQUE KEY uq_weekly_pick_week_product (week_start, product_id),
+    KEY ix_weekly_picks_week_start (week_start),
+    KEY fk_weekly_picks_product (product_id),
 
-    CONSTRAINT fk_order_items_order
-        FOREIGN KEY (order_id) REFERENCES orders(id)
-        ON UPDATE CASCADE
-        ON DELETE CASCADE,
-
-    CONSTRAINT fk_order_items_product
-        FOREIGN KEY (product_id) REFERENCES products(id)
-        ON UPDATE CASCADE
-        ON DELETE RESTRICT
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    CONSTRAINT fk_weekly_picks_product
+        FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ══════════════════════════════════════════════════════════════
--- SEEDS
+-- SEEDS (dados de referência para uma instalação nova)
 -- ══════════════════════════════════════════════════════════════
 
 -- Linhas (LINES do frontend)
@@ -417,8 +413,5 @@ INSERT INTO needs (slug, name, tone, hint, display_order) VALUES
     ('perfume',     'Fios perfumados',           'n', 'Perfume que dura o dia todo',                  8);
 
 -- ►► Produtos, variantes, needs e combos de exemplo NÃO estão neste
--- seed — como a estrutura mudou bastante (categorias reorganizadas em
--- linhas), o ideal é recadastrar os produtos de teste depois que o
--- time validar este schema, para já nascerem com line/categoria e
--- needs corretos. Posso gerar esse INSERT de produtos de exemplo
--- assim que este schema for aprovado.
+-- seed. Recadastrar pelo painel admin para já nascerem com linha,
+-- categoria e necessidades corretas.
