@@ -617,7 +617,7 @@
     async function loadPositionPreview() {
         if (!state.positionList) {
             try {
-                const res = await window.AmoAPI.listProducts({ page_size: 60 });
+                const res = await window.AmoAPI.listProducts({ page_size: 100 });
                 state.positionList = res.items || [];
             } catch (err) {
                 console.error('Falha ao carregar a ordem da seção', err);
@@ -1133,7 +1133,6 @@
         $('#fPrice').dataset.rawValue = '';
         $('#fOldPrice').dataset.rawValue = '';
         $('#fIsActive').checked = true;
-        $('#fIsFeatured').checked = false;
         $('#fDisplayOrder').value = '';
         state.positionList = null; // recarrega a referência de ordem a cada abertura
         const posPreview = $('#positionPreview');
@@ -1189,7 +1188,6 @@
         $('#fHeight').value = product.height_cm || '';
         $('#fHandlingDays').value = product.handling_days ?? 1;
         $('#fIsActive').checked = product.is_active !== false;
-        $('#fIsFeatured').checked = product.is_featured === true;
         $('#fDisplayOrder').value = product.display_order ? product.display_order : '';
         $('#fTags').value = product.tags || '';
         updateShippingSummary();
@@ -1652,7 +1650,6 @@
             height_cm: Number($('#fHeight').value),
             handling_days: Number($('#fHandlingDays').value || 0),
             is_active: $('#fIsActive').checked,
-            is_featured: $('#fIsFeatured').checked,
             display_order: Number($('#fDisplayOrder').value) || 0,
             tags: $('#fTags').value.trim() || null,
             need_slugs: selectedNeeds,

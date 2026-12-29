@@ -118,7 +118,13 @@
       stock: apiProduct.stock_quantity,
       // o catálogo público nunca recebe inativo do backend (filtro já cuida disso),
       // mas o admin (produtos-dashboard.js) reaproveita esta mesma função e precisa do campo
-      active: apiProduct.is_active !== false
+      active: apiProduct.is_active !== false,
+      // combos: a LISTAGEM agora traz os slugs dos componentes (combo_item_slugs).
+      // Reduzimos a esse array de ids (slugs) — mesmo shape que isCombo/comboItems
+      // esperam — para o produto ser reconhecido como combo já na home.
+      items: Array.isArray(apiProduct.combo_item_slugs) && apiProduct.combo_item_slugs.length
+        ? apiProduct.combo_item_slugs
+        : undefined
     };
   }
 

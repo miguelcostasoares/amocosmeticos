@@ -3,6 +3,15 @@
    (--plum, --lilas, .kpi-card, .panel, .btn de base, etc.). Este
    arquivo só acrescenta o que é específico desta tela. */
 
+/* Alias de cor que faltava: várias regras usam var(--alert) (botão de
+   excluir, mensagens de erro, borda de campo inválido), mas o :root só
+   define --alert como --danger/--warn. Sem este alias, var(--alert) fica
+   indefinido e o fundo some (o botão "Excluir" ficava invisível). */
+:root {
+    --alert: var(--danger);
+    --alert-soft: var(--danger-soft);
+}
+
 .topbar {
     position: relative;
 }
@@ -2116,16 +2125,14 @@ progress {
     transform: rotate(180deg);
 }
 
+/* Em-fluxo (não absoluto): ao abrir, empurra o conteúdo abaixo em vez de
+   ficar por cima — assim nada some atrás do menu. */
 .shelf-cascade {
-    position: absolute;
-    left: 0;
-    right: 0;
-    margin-top: 6px;
-    z-index: 6;
+    margin-top: 8px;
     background: var(--white);
     border: 1px solid var(--border);
     border-radius: var(--r-md);
-    box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-sm);
     overflow: hidden;
 }
 
@@ -2226,17 +2233,24 @@ progress {
     color: var(--muted);
 }
 
-/* combo: prateleira travada */
+/* combo: prateleira travada.
+   NÃO declara `display` no estado base: assim [data-combo-only]{display:none}
+   continua escondendo o card em modo produto. Ele só vira flex em modo combo
+   (.is-combo abaixo), evitando que apareça junto com o seletor. */
 .shelf-locked {
-    display: flex;
     align-items: center;
     gap: 10px;
+    margin-top: 8px;
     padding: 14px 16px;
     background: var(--lilas-whisper);
     border: 1px solid var(--lilas-ghost);
     border-radius: var(--r-md);
     color: var(--muted);
     font-size: .84rem;
+}
+
+.is-combo .shelf-locked {
+    display: flex;
 }
 
 .shelf-locked svg {
