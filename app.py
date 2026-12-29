@@ -86,7 +86,7 @@ class Config:
     )
     UPLOAD_URL_PREFIX = os.environ.get("UPLOAD_URL_PREFIX", "/static/uploads/products")
     ALLOWED_UPLOAD_EXTENSIONS = {"png", "jpg", "jpeg", "webp", "gif"}
-    MAX_CONTENT_LENGTH = 8 * 1024 * 1024  # 8 MB por arquivo
+    MAX_CONTENT_LENGTH = 15 * 1024 * 1024  # 15 MB por arquivo
 
     # ►► JWT: configs futuras do token ficam aqui quando implementarmos
     # (ex.: JWT_SECRET_KEY, JWT_ACCESS_TOKEN_EXPIRES). Ver security.py.

@@ -617,7 +617,7 @@
     async function loadPositionPreview() {
         if (!state.positionList) {
             try {
-                const res = await window.AmoAPI.listProducts({ page_size: 100 });
+                const res = await window.AmoAPI.listProducts({ page_size: 60 });
                 state.positionList = res.items || [];
             } catch (err) {
                 console.error('Falha ao carregar a ordem da seção', err);
