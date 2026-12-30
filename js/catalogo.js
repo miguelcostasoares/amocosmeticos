@@ -443,46 +443,12 @@
       </article>`;
   }
 
-  /** Favoritar: igual produtos.js/script.js — delega no document, persiste
-      de verdade via AmoAPI.add/removeFavorite. Ligado uma única vez. */
-  function wireFavDelegation() {
-    document.addEventListener('click', (e) => {
-      const btn = e.target.closest('.pcard-fav');
-      if (!btn) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const productId = btn.dataset.favId;
-      if (!productId) return;
-
-      if (!window.AmoAuth || !window.AmoAuth.isAuthed()) {
-        if (window.AmoAuth) window.AmoAuth.openLogin({ reason: 'Entre para favoritar produtos.' });
-        return;
-      }
-      const token = window.AmoAuth.getToken();
-      if (!token) return;
-
-      const vaiFavoritar = !btn.classList.contains('is-fav');
-      btn.disabled = true;
-      btn.classList.toggle('is-fav', vaiFavoritar);
-      btn.setAttribute('aria-pressed', String(vaiFavoritar));
-
-      const chamada = vaiFavoritar
-        ? window.AmoAPI.addFavorite(productId, token)
-        : window.AmoAPI.removeFavorite(productId, token);
-
-      chamada
-        .catch((err) => {
-          if (err && err.status === 401 && window.AmoAuth) {
-            window.AmoAuth.logout();
-            window.AmoAuth.openLogin({ reason: 'Sua sessão expirou. Entre novamente.' });
-          }
-          btn.classList.toggle('is-fav', !vaiFavoritar);
-          btn.setAttribute('aria-pressed', String(!vaiFavoritar));
-        })
-        .finally(() => { btn.disabled = false; });
-    });
-  }
-  wireFavDelegation();
+  /* coração: quem persiste o clique de verdade (POST/DELETE
+     /api/account/favorites/<id>) é script.js (toggleProductFav,
+     delegado em document, cobre qualquer .pcard-fav da página,
+     venha ele daqui ou de qualquer outro lugar). Nada a fazer aqui —
+     mesmo padrão de produtos.js. Um 2º listener aqui duplicava o
+     toggle e era a causa do desfavoritar "voltar sozinho". */
 
   function renderGrid(grid, list) {
     loadFavoriteIds().then((favoriteIds) => {
