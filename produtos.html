@@ -666,26 +666,29 @@
 
     <!-- Confirmação de exclusão -->
     <div class="modal-overlay" id="confirmDeleteOverlay" hidden>
-        <div class="modal modal--small" role="alertdialog" aria-modal="true" aria-labelledby="confirmDeleteTitle">
-            <header class="modal-head">
-                <h2 id="confirmDeleteTitle">Excluir produto?</h2>
-            </header>
+        <div class="modal modal--small modal--confirm" role="alertdialog" aria-modal="true"
+            aria-labelledby="confirmDeleteTitle" aria-describedby="confirmDeleteText">
+            <span class="confirm-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M7 7l1 13a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-13M10 11v6M14 11v6"/></svg>
+            </span>
+            <h2 class="confirm-title" id="confirmDeleteTitle">Excluir produto?</h2>
             <p class="confirm-text" id="confirmDeleteText">Esta ação não pode ser desfeita.</p>
             <p class="hold-hint" id="confirmDeleteHint">Segure o botão por alguns segundos para confirmar.</p>
-            <footer class="modal-foot">
-                <div class="modal-foot-actions">
-                    <button type="button" class="btn btn--ghost" id="btnCancelDelete">Cancelar</button>
-                    <!-- Exclusão por "segurar": evita apagar produto por clique acidental.
-                         O preenchimento (.hold-fill) mostra o progresso; soltar antes cancela. -->
-                    <button type="button" class="btn btn--danger btn--hold" id="btnConfirmDelete"
-                        aria-label="Segurar para excluir o produto">
-                        <span class="hold-fill" aria-hidden="true"></span>
-                        <span class="hold-label">Segure para excluir</span>
-                    </button>
-                </div>
-            </footer>
+            <div class="confirm-actions">
+                <button type="button" class="btn btn--ghost" id="btnCancelDelete">Cancelar</button>
+                <!-- Exclusão por "segurar": evita apagar produto por clique acidental.
+                     O preenchimento (.hold-fill) mostra o progresso; soltar antes cancela. -->
+                <button type="button" class="btn btn--danger btn--hold" id="btnConfirmDelete"
+                    aria-label="Segurar para excluir o produto">
+                    <span class="hold-fill" aria-hidden="true"></span>
+                    <span class="hold-label">Segure para excluir</span>
+                </button>
+            </div>
         </div>
     </div>
+
+    <!-- Host dos avisos (toast) no canto inferior esquerdo — ex.: "desfazer exclusão" -->
+    <div class="toast-host" id="toastHost" aria-live="polite" aria-atomic="true"></div>
 
     <script src="/js/api.js"></script>
     <script src="/js/auth-dashboard.js"></script>

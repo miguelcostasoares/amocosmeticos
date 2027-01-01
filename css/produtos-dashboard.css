@@ -686,11 +686,23 @@
 }
 
 .icon-btn--remove {
-    color: #c0392b;
+    color: var(--danger);
+    transition: background .15s ease, color .15s ease, transform .1s ease;
 }
 
+/* hover claro e inequívoco: o botão de excluir "acende" em vermelho sólido */
 .icon-btn--remove:hover {
-    background: #fdecea;
+    background: var(--danger);
+    color: var(--white);
+}
+
+.icon-btn--remove:active {
+    transform: scale(.94);
+}
+
+.icon-btn--remove:focus-visible {
+    outline: 2px solid var(--danger);
+    outline-offset: 2px;
 }
 
 .icon-btn {
@@ -1406,21 +1418,25 @@ progress {
 /* ───────── KPIs: 4 colunas equilibradas e centralizadas ───────── */
 #summaryCards {
     grid-template-columns: repeat(4, 1fr);
-    gap: 18px;
+    gap: 20px;
 }
 
+/* Conteúdo centralizado: ícone acima, rótulo, número e nota alinhados ao centro */
 #summaryCards .kpi-card {
     display: flex;
     flex-direction: column;
-    gap: 2px;
-    padding: 20px 22px;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+    padding: 26px 22px;
 }
 
 #summaryCards .kpi-top {
     display: flex;
+    flex-direction: column;
     align-items: center;
-    gap: 12px;
-    margin-bottom: 14px;
+    gap: 10px;
+    margin-bottom: 10px;
 }
 
 #summaryCards .kpi-card dt {
@@ -2786,4 +2802,417 @@ progress {
     .tree-grip,
     .product-name-link,
     .pboard-auto { transition: none; }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   (jan/2027) Sugestões ao focar, card de exclusão e toast de desfazer
+   Só visual. Reaproveita os tokens do dashboard.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ───────── Rótulo de seção nas sugestões ("Novos produtos", etc.) ───────── */
+.search-suggestions-head,
+.combo-suggestions-head {
+    padding: 8px 10px 6px;
+    font-size: .74rem;
+    font-weight: 600;
+    color: var(--muted-soft);
+    list-style: none;
+}
+
+/* ───────── Sugestão de MARCA no filtro (ícone + etiqueta) ───────── */
+.search-suggestion-ico {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: var(--lilas-ghost);
+    color: var(--lilas-deep);
+}
+
+.search-suggestion-ico svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+}
+
+.search-suggestion-tag {
+    flex: none;
+    font-size: .64rem;
+    font-weight: 700;
+    letter-spacing: .02em;
+    color: var(--lilas-deep);
+    background: var(--lilas-ghost);
+    padding: 3px 8px;
+    border-radius: var(--r-full);
+}
+
+/* ───────── Sugestões do combo (foto + nome + marca, como a busca) ───────── */
+.combo-suggestions {
+    padding: 6px;
+    max-height: 260px;
+}
+
+/* anula o item "cru" antigo: agora cada linha é um botão próprio */
+.combo-suggestions li {
+    padding: 0;
+    font-size: inherit;
+    cursor: default;
+}
+
+.combo-suggestions li:hover {
+    background: transparent;
+}
+
+.combo-suggestion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    color: var(--plum);
+    cursor: pointer;
+    transition: background .15s ease;
+}
+
+.combo-suggestion:hover,
+.combo-suggestion:focus-visible {
+    background: var(--lilas-ghost);
+    outline: none;
+}
+
+.combo-suggestion img {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: var(--lilas-ghost);
+}
+
+.combo-suggestion-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.combo-suggestion-name {
+    font-weight: 600;
+    font-size: .84rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.combo-suggestion-meta {
+    font-size: .74rem;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.combo-suggestion-add {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: var(--r-full);
+    background: var(--lilas-ghost);
+    color: var(--lilas-deep);
+    transition: background .15s ease, color .15s ease;
+}
+
+.combo-suggestion-add svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+}
+
+.combo-suggestion:hover .combo-suggestion-add {
+    background: var(--lilas-deep);
+    color: var(--white);
+}
+
+.combo-suggestion-empty {
+    padding: 14px 12px;
+    text-align: center;
+    font-size: .82rem;
+    color: var(--muted);
+    list-style: none;
+}
+
+/* ───────── Card de confirmação de exclusão (centralizado, com ícone) ───────── */
+.modal--confirm {
+    align-items: center;
+    text-align: center;
+    gap: 12px;
+    padding: 30px 28px 26px;
+}
+
+.confirm-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: var(--r-full);
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.confirm-icon svg {
+    width: 28px;
+    height: 28px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.confirm-title {
+    margin: 0;
+    font-size: 1.3rem;
+    color: var(--plum);
+}
+
+.modal--confirm .confirm-text {
+    margin: 0;
+    max-width: 36ch;
+    color: var(--muted);
+    font-size: .92rem;
+    line-height: 1.5;
+}
+
+.modal--confirm .confirm-text strong {
+    color: var(--plum);
+    font-weight: 700;
+}
+
+.modal--confirm .hold-hint {
+    margin: 0;
+}
+
+.confirm-actions {
+    display: flex;
+    gap: 10px;
+    width: 100%;
+    margin-top: 6px;
+}
+
+.confirm-actions .btn {
+    flex: 1 1 0;
+    justify-content: center;
+}
+
+/* ───────── Toast (avisos no canto inferior esquerdo) ───────── */
+.toast-host {
+    position: fixed;
+    left: 24px;
+    bottom: 24px;
+    z-index: 1200;                 /* acima do overlay do modal (1100) */
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: min(380px, calc(100vw - 48px));
+    pointer-events: none;          /* o host não intercepta cliques; o toast sim */
+}
+
+.toast {
+    position: relative;
+    overflow: hidden;
+    pointer-events: auto;
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 14px 14px 16px;
+    border-radius: var(--r-md);
+    background: var(--plum);
+    color: #fff;
+    box-shadow: var(--shadow-lg);
+    /* entrada sutil: desliza da esquerda + fade (responde a uma ação do usuário) */
+    opacity: 0;
+    transform: translateX(-16px) scale(.98);
+    transition: opacity .2s ease, transform .2s cubic-bezier(.22, .8, .3, 1);
+}
+
+.toast.is-in {
+    opacity: 1;
+    transform: none;
+}
+
+.toast.is-out {
+    opacity: 0;
+    transform: translateX(-12px);
+}
+
+.toast-ico {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: var(--r-full);
+    background: rgba(255, 255, 255, .14);
+    color: #fff;
+}
+
+.toast-ico svg {
+    width: 19px;
+    height: 19px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.toast--error .toast-ico {
+    color: #ffd9dd;
+}
+
+.toast-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 1px;
+}
+
+.toast-title {
+    font-size: .9rem;
+    font-weight: 700;
+}
+
+.toast-text {
+    font-size: .82rem;
+    color: rgba(255, 255, 255, .82);
+    line-height: 1.4;
+}
+
+.toast-action {
+    flex: none;
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 12px;
+    border: none;
+    border-radius: 9px;
+    background: rgba(255, 255, 255, .16);
+    color: #fff;
+    font: inherit;
+    font-size: .82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s ease;
+}
+
+.toast-action svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.toast-action:hover {
+    background: rgba(255, 255, 255, .3);
+}
+
+.toast-close {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: rgba(255, 255, 255, .7);
+    cursor: pointer;
+    transition: background .15s ease, color .15s ease;
+}
+
+.toast-close svg {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+
+.toast-close:hover {
+    background: rgba(255, 255, 255, .14);
+    color: #fff;
+}
+
+/* barra de progresso: encolhe de 100% a 0 durante a janela de desfazer */
+.toast-progress {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 3px;
+    transform-origin: left center;
+    transform: scaleX(1);
+    background: var(--danger-dot);
+}
+
+.toast-progress.is-running {
+    transform: scaleX(0);
+    transition-property: transform;
+    transition-timing-function: linear;
+}
+
+.toast--error .toast-progress {
+    display: none;
+}
+
+@media (max-width: 540px) {
+    .toast-host {
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+        width: auto;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toast {
+        transition: opacity .15s ease;
+        transform: none;
+    }
+    .toast.is-in,
+    .toast.is-out {
+        transform: none;
+    }
+    /* sem animação da barra: vira só um indicador estático */
+    .toast-progress.is-running {
+        transition: none;
+        transform: scaleX(0);
+    }
 }

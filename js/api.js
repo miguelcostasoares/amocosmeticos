@@ -209,13 +209,14 @@
    * DELETE /api/products/<slug>  (►► JWT)
    * @param {string} slug
    * @param {string} [token]
+   * @param {object} [opts] - { keepalive } para concluir a exclusão mesmo ao
+   *        fechar a página (usado pela janela de "desfazer" do painel).
    */
-  function deleteProduct(slug, token) {
+  function deleteProduct(slug, token, opts) {
     const headers = token ? { Authorization: 'Bearer ' + token } : {};
-    return request('/products/' + encodeURIComponent(slug), {
-      method: 'DELETE',
-      headers
-    });
+    const options = { method: 'DELETE', headers };
+    if (opts && opts.keepalive) options.keepalive = true;
+    return request('/products/' + encodeURIComponent(slug), options);
   }
 
   /**

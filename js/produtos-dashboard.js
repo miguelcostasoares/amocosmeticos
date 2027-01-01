@@ -29,6 +29,8 @@
         needs: [],
         lastListResult: null,
         searchDebounce: null,
+        // slugs ocultados enquanto uma exclusão aguarda a janela de "desfazer"
+        hiddenSlugs: new Set(),
         // Queridinhos da semana (weekly_picks): ids em curadoria no momento.
         // Carregado sob demanda ao abrir o modal (GET /api/weekly-picks, público).
         weeklyPickIds: null   // null = ainda não carregado; Set<number> depois
@@ -381,7 +383,8 @@
             const result = await window.AmoAPI.listProducts(buildListParams(), token);
             state.lastListResult = result;
             const filtered = applyClientSideFilters(result.items || []);
-            renderTable(filtered);
+            // oculta o que está aguardando "desfazer" (exclusão adiada)
+            renderTable(filtered.filter((p) => !state.hiddenSlugs.has(p.slug)));
             renderPagination(result.pagination);
             status.hidden = true;
         } catch (err) {
@@ -524,47 +527,100 @@
         }
     }
 
-    function renderSearchSuggestions(items, term) {
+    /** Monta o HTML de uma linha de sugestão — produto ou marca — como botão navegável. */
+    function buildSuggestionRow(entry, i, term) {
+        if (entry.type === 'brand') {
+            return '<li role="option" id="ss-opt-' + i + '">' +
+                '<button type="button" class="search-suggestion search-suggestion--brand" data-i="' + i + '" tabindex="-1">' +
+                '<span class="search-suggestion-ico" aria-hidden="true">' +
+                    '<svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' +
+                '</span>' +
+                '<span class="search-suggestion-body">' +
+                '<span class="search-suggestion-name">' + highlightTerm(entry.brand, term) + '</span>' +
+                '<span class="search-suggestion-meta">Ver todos dessa marca</span>' +
+                '</span>' +
+                '<span class="search-suggestion-tag">Marca</span>' +
+                '</button></li>';
+        }
+        const p = entry.product;
+        return '<li role="option" id="ss-opt-' + i + '">' +
+            '<button type="button" class="search-suggestion" data-i="' + i + '" tabindex="-1">' +
+            '<img src="' + escapeAttr(p.main_image_url) + '" alt="" loading="lazy">' +
+            '<span class="search-suggestion-body">' +
+            '<span class="search-suggestion-name">' + highlightTerm(p.name, term) + '</span>' +
+            '<span class="search-suggestion-meta">' + escapeHtml(p.brand || '') +
+            (p.category ? ' · ' + escapeHtml(p.category) : '') + '</span>' +
+            '</span>' +
+            '<span class="search-suggestion-price">' + money.format(p.price) + '</span>' +
+            '</button></li>';
+    }
+
+    /* Renderiza a lista de sugestões. `entries` é uma lista unificada de itens
+       { type: 'brand'|'product', ... } para a navegação por teclado funcionar
+       igual para marcas e produtos. `opts.recent` mostra o rótulo "Novos produtos". */
+    function renderSearchSuggestions(entries, term, opts) {
         const box = $('#searchSuggestions');
         const input = $('#filterSearch');
         if (!box) return;
-        searchSuggest.items = items;
+        opts = opts || {};
+        searchSuggest.items = entries;
         searchSuggest.active = -1;
 
-        if (!items.length) {
-            box.innerHTML = '<li class="search-suggestion-empty">Nenhum produto com “' + escapeHtml(term) + '”.</li>';
+        if (!entries.length) {
+            box.innerHTML = '<li class="search-suggestion-empty">' +
+                (opts.recent
+                    ? 'Nenhum produto cadastrado ainda.'
+                    : 'Nenhum produto com “' + escapeHtml(term) + '”.') +
+                '</li>';
         } else {
-            box.innerHTML = items.map((p, i) =>
-                '<li role="option" id="ss-opt-' + i + '">' +
-                '<button type="button" class="search-suggestion" data-i="' + i + '" tabindex="-1">' +
-                '<img src="' + escapeAttr(p.main_image_url) + '" alt="" loading="lazy">' +
-                '<span class="search-suggestion-body">' +
-                '<span class="search-suggestion-name">' + highlightTerm(p.name, term) + '</span>' +
-                '<span class="search-suggestion-meta">' + escapeHtml(p.brand || '') +
-                (p.category ? ' · ' + escapeHtml(p.category) : '') + '</span>' +
-                '</span>' +
-                '<span class="search-suggestion-price">' + money.format(p.price) + '</span>' +
-                '</button></li>'
-            ).join('');
+            let html = '';
+            if (opts.recent) html += '<li class="search-suggestions-head" aria-hidden="true">Novos produtos</li>';
+            // ao mostrar recentes não há termo para realçar
+            html += entries.map((e, i) => buildSuggestionRow(e, i, opts.recent ? '' : term)).join('');
+            box.innerHTML = html;
         }
         box.hidden = false;
         if (input) input.setAttribute('aria-expanded', 'true');
     }
 
+    /* Busca as sugestões do filtro. Com o campo vazio (ao focar), mostra os
+       produtos recém-criados (sort=newest); ao digitar, mostra marcas que casam
+       com o termo (derivadas dos resultados) no topo e os produtos abaixo. */
     function handleSearchSuggest(term) {
         clearTimeout(searchSuggest.debounce);
-        if (!term || term.length < 2) { closeSearchSuggestions(); return; }
+        const query = (term || '').trim();
+        const wantRecent = query.length < 2;
         searchSuggest.debounce = setTimeout(async () => {
             try {
-                const result = await window.AmoAPI.listProducts({ q: term, page_size: 6, sort: 'name' });
+                const params = wantRecent
+                    ? { sort: 'newest', page_size: 6 }
+                    : { q: query, page_size: 6, sort: 'name' };
+                const result = await window.AmoAPI.listProducts(params);
                 // só mostra se o termo ainda é o que está no campo (evita corrida de digitação)
-                if ($('#filterSearch').value.trim() !== term) return;
-                renderSearchSuggestions(result.items || [], term);
+                if (($('#filterSearch').value || '').trim() !== query) return;
+                const products = result.items || [];
+                const entries = [];
+                if (!wantRecent) {
+                    // marcas distintas que casam com o termo, até 3, antes dos produtos
+                    const seen = new Set();
+                    const low = query.toLowerCase();
+                    products.forEach((p) => {
+                        const brand = (p.brand || '').trim();
+                        const key = brand.toLowerCase();
+                        if (brand && key.includes(low) && !seen.has(key)) {
+                            seen.add(key);
+                            entries.push({ type: 'brand', brand: brand });
+                        }
+                    });
+                    entries.splice(3);
+                }
+                products.forEach((p) => entries.push({ type: 'product', product: p }));
+                renderSearchSuggestions(entries, query, { recent: wantRecent });
             } catch (err) {
                 console.error('Falha ao buscar sugestões de produtos', err);
                 closeSearchSuggestions();
             }
-        }, 180);
+        }, wantRecent ? 0 : 180);
     }
 
     /** Move a seleção ativa com as setas do teclado. */
@@ -580,26 +636,34 @@
         if (active) active.scrollIntoView({ block: 'nearest' });
     }
 
-    /** Aplica o filtro com o produto escolhido na sugestão. */
+    /** Aplica o filtro com o item escolhido (produto ou marca) da sugestão. */
     function chooseSuggestion(index) {
-        const product = searchSuggest.items[index];
-        if (!product) return;
+        const entry = searchSuggest.items[index];
+        if (!entry) return;
+        const value = entry.type === 'brand' ? entry.brand : entry.product.name;
         const input = $('#filterSearch');
-        input.value = product.name;
+        input.value = value;
         closeSearchSuggestions();
         clearTimeout(state.searchDebounce);
-        state.filters.q = product.name;
+        state.filters.q = value;
         state.page = 1;
         loadProducts();
     }
 
     /* ════════════════════ Exclusão ════════════════════ */
-    let productPendingDelete = null;
+    let productPendingDelete = null;   // produto aberto no modal de confirmação
+    // Exclusão adiada: após confirmar, a remoção real só acontece depois da
+    // janela de "desfazer" (UNDO_MS). Até lá o produto fica oculto na tabela,
+    // mas continua no banco — desfazer é só cancelar o agendamento.
+    const UNDO_MS = 6000;
+    let pendingDelete = null;          // { product, token, timer } aguardando efetivar
 
     function openDeleteConfirm(product) {
         productPendingDelete = product;
         cancelHold(); // garante o botão "zerado" ao (re)abrir
-        $('#confirmDeleteText').textContent = 'Tem certeza que deseja excluir "' + product.name + '"? Esta ação não pode ser desfeita.';
+        // Nome em destaque; mensagem honesta: há uma janela de "desfazer" depois.
+        $('#confirmDeleteText').innerHTML = 'Quer mesmo excluir <strong>' +
+            escapeHtml(product.name) + '</strong>? Você ainda terá alguns segundos para desfazer.';
         $('#confirmDeleteOverlay').hidden = false;
     }
 
@@ -663,23 +727,150 @@
         btn.addEventListener('blur', cancelHold);
     }
 
+    /* Confirmou a exclusão (segurou o botão). Em vez de apagar na hora, adiamos:
+       escondemos a linha, mostramos um aviso com "Desfazer" e só efetivamos a
+       remoção quando a janela fecha — deixando o engano recuperável. */
     async function confirmDelete() {
-        if (!productPendingDelete) return;
+        const product = productPendingDelete;
+        if (!product) return;
+        // Pegamos o token agora para a exclusão adiada não abrir um popup depois.
+        const token = await getToken('Entre para excluir o produto.');
+        if (!token) return;
+        closeDeleteConfirm();
+        // Se já havia uma exclusão aguardando desfazer, efetiva aquela primeiro.
+        flushPendingDelete();
+        // Remoção otimista: some da tabela e dos cards de resumo na hora.
+        state.hiddenSlugs.add(product.slug);
+        adjustSummary(-1, product.is_active);
+        rerenderTable();
+        // Agenda a remoção real; a janela de "desfazer" mantém tudo reversível.
+        const timer = setTimeout(commitPendingDelete, UNDO_MS);
+        pendingDelete = { product: product, token: token, timer: timer };
+        showUndoToast(product);
+    }
+
+    /* Efetiva a exclusão pendente no backend. Em caso de erro, devolve a linha
+       e os cards ao estado anterior e avisa o motivo. */
+    async function commitPendingDelete() {
+        const pending = pendingDelete;
+        if (!pending) return;
+        pendingDelete = null;           // captura síncrona: evita corrida com nova exclusão
+        clearTimeout(pending.timer);
+        dismissToast();
         try {
-            const token = await getToken('Entre para excluir o produto.');
-            if (!token) return;
-            await window.AmoAPI.deleteProduct(productPendingDelete.slug, token);
-            closeDeleteConfirm();
+            await window.AmoAPI.deleteProduct(pending.product.slug, pending.token);
+            state.hiddenSlugs.delete(pending.product.slug);
+            // resync autoritativo com o servidor
             loadProducts();
             loadSummary();
         } catch (err) {
             console.error(err);
-            if (err.status === 409) {
-                alert('Este produto compõe um combo e não pode ser excluído. Remova-o do combo primeiro.');
-            } else {
-                alert('Não foi possível excluir o produto.');
-            }
+            state.hiddenSlugs.delete(pending.product.slug);
+            adjustSummary(1, pending.product.is_active);
+            rerenderTable();
+            showErrorToast(err.status === 409
+                ? 'Este produto compõe um combo. Remova-o do combo antes de excluir.'
+                : 'Não foi possível excluir o produto. Tente de novo.');
         }
+    }
+
+    /* Desfaz a exclusão pendente: cancela o agendamento e devolve o produto.
+       Como nada foi enviado ao backend, o produto nunca chegou a ser apagado. */
+    function undoPendingDelete() {
+        const pending = pendingDelete;
+        if (!pending) return;
+        pendingDelete = null;
+        clearTimeout(pending.timer);
+        state.hiddenSlugs.delete(pending.product.slug);
+        adjustSummary(1, pending.product.is_active);
+        rerenderTable();
+        dismissToast();
+    }
+
+    /* Efetiva imediatamente uma exclusão pendente (ex.: nova exclusão começou,
+       ou a página vai fechar). Fire-and-forget: não espera a resposta. */
+    function flushPendingDelete() {
+        if (pendingDelete) commitPendingDelete();
+    }
+
+    /* Ajusta os cards de resumo otimistamente (delta -1 ao esconder, +1 ao
+       desfazer/falhar). Não mexe em "estoque baixo" (não dá para inferir aqui). */
+    function adjustSummary(delta, isActive) {
+        const bump = (key) => {
+            const el = $('[data-summary="' + key + '"]');
+            if (!el) return;
+            const n = parseInt(el.textContent, 10);
+            if (!Number.isNaN(n)) el.textContent = Math.max(0, n + delta);
+        };
+        bump('total_products');
+        bump(isActive ? 'active_products' : 'inactive_products');
+    }
+
+    /* Redesenha a tabela a partir da última listagem em cache, respeitando os
+       slugs ocultos — sem ir ao servidor (usado no ocultar/desfazer). */
+    function rerenderTable() {
+        if (!state.lastListResult) return;
+        const filtered = applyClientSideFilters(state.lastListResult.items || []);
+        renderTable(filtered.filter((p) => !state.hiddenSlugs.has(p.slug)));
+    }
+
+    /* ── Aviso (toast) de "desfazer" no canto inferior esquerdo ── */
+    function showUndoToast(product) {
+        const host = $('#toastHost');
+        if (!host) return;
+        host.innerHTML = '';
+        const toast = document.createElement('div');
+        toast.className = 'toast toast--undo';
+        toast.setAttribute('role', 'status');
+        toast.innerHTML =
+            '<span class="toast-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M7 7l1 13a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2l1-13"/></svg></span>' +
+            '<span class="toast-body">' +
+                '<strong class="toast-title">Produto excluído</strong>' +
+                '<span class="toast-text">Excluiu “' + escapeHtml(product.name) + '” sem querer? Ainda dá para desfazer.</span>' +
+            '</span>' +
+            '<button type="button" class="toast-action" id="toastUndoBtn">' +
+                '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>Desfazer</button>' +
+            '<button type="button" class="toast-close" id="toastCloseBtn" aria-label="Dispensar aviso">' +
+                '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+            '<span class="toast-progress" aria-hidden="true"></span>';
+        host.append(toast);
+        const bar = $('.toast-progress', toast);
+        requestAnimationFrame(() => {
+            toast.classList.add('is-in');
+            // barra de progresso sincronizada com a janela de desfazer
+            if (bar) { bar.style.transitionDuration = UNDO_MS + 'ms'; bar.classList.add('is-running'); }
+        });
+        $('#toastUndoBtn', toast).addEventListener('click', undoPendingDelete);
+        // dispensar o aviso = "sim, quis excluir": efetiva agora.
+        $('#toastCloseBtn', toast).addEventListener('click', commitPendingDelete);
+    }
+
+    function showErrorToast(message) {
+        const host = $('#toastHost');
+        if (!host) return;
+        host.innerHTML = '';
+        const toast = document.createElement('div');
+        toast.className = 'toast toast--error';
+        toast.setAttribute('role', 'alert');
+        toast.innerHTML =
+            '<span class="toast-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></span>' +
+            '<span class="toast-body"><span class="toast-text">' + escapeHtml(message) + '</span></span>' +
+            '<button type="button" class="toast-close" aria-label="Fechar aviso">' +
+                '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+        host.append(toast);
+        requestAnimationFrame(() => toast.classList.add('is-in'));
+        $('.toast-close', toast).addEventListener('click', dismissToast);
+        setTimeout(dismissToast, 5000);
+    }
+
+    function dismissToast() {
+        const host = $('#toastHost');
+        if (!host) return;
+        const toast = $('.toast', host);
+        if (!toast) { host.innerHTML = ''; return; }
+        toast.classList.remove('is-in');
+        toast.classList.add('is-out');
+        setTimeout(() => { if (toast.parentNode) toast.remove(); }, 220);
     }
 
     /* ════════════════════ Modal: abrir / fechar / abas ════════════════════ */
@@ -1765,38 +1956,74 @@
         clearTimeout(comboSearchDebounce);
         const suggestions = $('#comboSuggestions');
         if (!suggestions) return;
-        if (!term || term.length < 2) {
-            suggestions.hidden = true;
-            suggestions.innerHTML = '';
-            return;
-        }
+        const query = (term || '').trim();
+        // ao focar/campo vazio, sugerimos os produtos recém-criados (sort=newest)
+        const wantRecent = query.length < 2;
         comboSearchDebounce = setTimeout(async () => {
             try {
-                const result = await window.AmoAPI.listProducts({ q: term, page_size: 8 });
+                const params = wantRecent
+                    ? { sort: 'newest', page_size: 6 }
+                    : { q: query, page_size: 8 };
+                const result = await window.AmoAPI.listProducts(params);
+                const input = $('#comboSearchInput');
+                // evita corrida de digitação
+                if (input && (input.value || '').trim() !== query) return;
                 const existingSlugs = new Set(formState.comboItems.map((i) => i.slug));
                 const options = (result.items || []).filter((p) => p.slug !== formState.editingSlug && !existingSlugs.has(p.slug));
-                suggestions.innerHTML = '';
-                if (!options.length) {
-                    suggestions.hidden = true;
-                    return;
-                }
-                options.forEach((p) => {
-                    const li = document.createElement('li');
-                    li.textContent = p.name + ' — ' + p.brand;
-                    li.addEventListener('click', () => {
-                        formState.comboItems.push({ slug: p.slug, name: p.name, main_image_url: p.main_image_url });
-                        renderComboItemsList();
-                        suggestions.hidden = true;
-                        const comboInput = $('#comboSearchInput');
-                        if (comboInput) comboInput.value = '';
-                    });
-                    suggestions.append(li);
-                });
-                suggestions.hidden = false;
+                renderComboSuggestions(options, wantRecent);
             } catch (err) {
-                console.error(err);
+                console.error('Falha ao buscar produtos para o combo', err);
+                suggestions.hidden = true;
             }
-        }, 300);
+        }, wantRecent ? 0 : 300);
+    }
+
+    /* Desenha as sugestões do combo. Cada linha traz foto, nome e marca, como
+       a busca principal. `recent` mostra o rótulo "Adicionados recentemente". */
+    function renderComboSuggestions(options, recent) {
+        const suggestions = $('#comboSuggestions');
+        if (!suggestions) return;
+        suggestions.innerHTML = '';
+        if (!options.length) {
+            const li = document.createElement('li');
+            li.className = 'combo-suggestion-empty';
+            li.textContent = recent ? 'Nenhum produto disponível para adicionar.' : 'Nenhum produto encontrado.';
+            suggestions.append(li);
+            suggestions.hidden = false;
+            return;
+        }
+        if (recent) {
+            const head = document.createElement('li');
+            head.className = 'combo-suggestions-head';
+            head.setAttribute('aria-hidden', 'true');
+            head.textContent = 'Adicionados recentemente';
+            suggestions.append(head);
+        }
+        options.forEach((p) => {
+            const li = document.createElement('li');
+            li.setAttribute('role', 'option');
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'combo-suggestion';
+            btn.innerHTML =
+                '<img src="' + escapeAttr(p.main_image_url || '') + '" alt="" loading="lazy">' +
+                '<span class="combo-suggestion-body">' +
+                '<span class="combo-suggestion-name">' + escapeHtml(p.name) + '</span>' +
+                '<span class="combo-suggestion-meta">' + escapeHtml(p.brand || '') + '</span>' +
+                '</span>' +
+                '<span class="combo-suggestion-add" aria-hidden="true">' +
+                '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>';
+            btn.addEventListener('click', () => {
+                formState.comboItems.push({ slug: p.slug, name: p.name, main_image_url: p.main_image_url });
+                renderComboItemsList();
+                suggestions.hidden = true;
+                const comboInput = $('#comboSearchInput');
+                if (comboInput) comboInput.value = '';
+            });
+            li.append(btn);
+            suggestions.append(li);
+        });
+        suggestions.hidden = false;
     }
 
     function renderComboItemsList() {
@@ -2653,6 +2880,20 @@
         const comboSearchInput = $('#comboSearchInput');
         if (comboSearchInput) {
             comboSearchInput.addEventListener('input', (e) => handleComboSearch(e.target.value.trim()));
+            // ao focar, já sugere produtos recém-criados (mesmo com o campo vazio)
+            comboSearchInput.addEventListener('focus', (e) => handleComboSearch(e.target.value.trim()));
+            comboSearchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    const box = $('#comboSuggestions');
+                    if (box) box.hidden = true;
+                }
+            });
+            // clique fora da busca do combo fecha as sugestões
+            document.addEventListener('click', (e) => {
+                const field = $('.combo-search');
+                const box = $('#comboSuggestions');
+                if (field && box && !e.composedPath().includes(field)) box.hidden = true;
+            });
         }
 
         $('#btnAddNeed').addEventListener('click', () => {
@@ -2690,10 +2931,10 @@
             else if (e.key === 'Enter' && searchSuggest.active >= 0) { e.preventDefault(); chooseSuggestion(searchSuggest.active); }
             else if (e.key === 'Escape') { closeSearchSuggestions(); }
         });
-        // Reabrir as sugestões ao focar, se já houver texto
+        // Ao focar, já mostra sugestões: com texto, produtos/marcas do termo;
+        // com o campo vazio, os produtos recém-criados ("Novos produtos").
         $('#filterSearch').addEventListener('focus', (e) => {
-            const term = e.target.value.trim();
-            if (term.length >= 2) handleSearchSuggest(term);
+            handleSearchSuggest(e.target.value.trim());
         });
         // Escolher uma sugestão (mousedown para não perder o clique antes do blur)
         $('#searchSuggestions').addEventListener('mousedown', (e) => {
@@ -2747,6 +2988,15 @@
                 if (!$('#confirmDeleteOverlay').hidden) closeDeleteConfirm();
                 if (catMgr.open) openCatManager(false);
             }
+        });
+
+        // Se a página for fechada/trocada com uma exclusão ainda na janela de
+        // "desfazer", efetiva a remoção com keepalive para não ficar pendente.
+        window.addEventListener('pagehide', () => {
+            if (!pendingDelete) return;
+            try {
+                window.AmoAPI.deleteProduct(pendingDelete.product.slug, pendingDelete.token, { keepalive: true });
+            } catch (e) { /* melhor esforço: nada a fazer ao sair */ }
         });
     }
 
