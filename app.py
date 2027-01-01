@@ -601,6 +601,14 @@ class ProductCardOut(BaseModel):
     stock_quantity: int  # já é o effective_stock (considera variantes)
     is_active: bool = True  # ►► necessário para a tela admin de Produtos (lista + toggle) e para o catálogo saber filtrar
     is_featured: bool = False
+    is_combo: bool = False  # ►► usado pelo front para excluir combos de "Mais vendidos" e "Em oferta"
+    # Slugs dos produtos que compõem o combo, na ordem certa (combo_items já
+    # vem ordenado por display_order). produtos.js (adaptApiProduct) lê este
+    # campo para reconhecer o combo (isCombo) e montar a prateleira de
+    # Combos (comboItems) — sem isto a listagem nunca informava quais
+    # produtos eram combo, então a prateleira ficava sempre vazia e os
+    # combos "passavam" disfarçados de produto avulso em Mais vendidos/Ofertas.
+    combo_item_slugs: List[str] = Field(default_factory=list)
 
 
 class ProductComboItemOut(BaseModel):
@@ -670,6 +678,9 @@ class ProductListQuery(BaseModel):
     price_max: Optional[Decimal] = Field(default=None, ge=0)
     sale_only: bool = False
     featured_only: bool = False
+    # Usado por "Mais vendidos" e "Em oferta" na home: essas vitrines devem
+    # mostrar só produtos individuais, nunca combos (product_combo_items).
+    exclude_combos: bool = False
     # ►► só tem efeito se quem chamou a rota for admin autenticado (ver list_products);
     # cliente anônimo que mandar include_inactive=1 continua vendo só produtos ativos.
     include_inactive: bool = False
@@ -972,6 +983,13 @@ def _apply_product_filters(stmt, params: ProductListQuery):
     if params.featured_only:
         stmt = stmt.where(Product.is_featured.is_(True))
 
+    if params.exclude_combos:
+        # "is_combo" é property Python (não coluna) — o equivalente em SQL é
+        # "não aparece como combo_product_id em product_combo_items".
+        stmt = stmt.where(
+            ~Product.id.in_(select(product_combo_items.c.combo_product_id))
+        )
+
     if params.q:
         like = f"%{params.q}%"
         stmt = stmt.where(
@@ -1030,6 +1048,8 @@ def _product_to_card(product: Product) -> ProductCardOut:
         stock_quantity=product.effective_stock,
         is_active=product.is_active,
         is_featured=product.is_featured,
+        is_combo=product.is_combo,
+        combo_item_slugs=[i.slug for i in product.combo_items],
     )
 
 
@@ -1647,6 +1667,7 @@ def list_products():
             price_max=request.args.get("price_max"),
             sale_only=request.args.get("ofertas") == "1" or request.args.get("sale_only") == "true",
             featured_only=request.args.get("destaque") == "1" or request.args.get("featured") == "true",
+            exclude_combos=request.args.get("exclude_combos") == "1",
             include_inactive=is_admin and request.args.get("include_inactive") == "1",
             sort=request.args.get("sort", "relevance"),
             page=request.args.get("page", 1),
@@ -2255,6 +2276,13 @@ def set_weekly_picks():
         return jsonify({"error": "products_not_found", "ids": sorted(missing)}), 404
 
     today = date.today()
+    # Substitui de fato a seleção do dia: sem isto, salvar duas vezes no
+    # mesmo dia apenas ACUMULA linhas (mesmo product_id duas vezes, ou o
+    # "antigo" ficando junto do "novo"), e _current_weekly_picks() devolve
+    # tudo isso junto — é o que fazia parecer que só dava pra ter 1 produto.
+    db.session.execute(
+        db.delete(WeeklyPick).where(WeeklyPick.week_start == today)
+    )
     for order, product_id in enumerate(payload.product_ids):
         db.session.add(WeeklyPick(product_id=product_id, week_start=today, display_order=order))
     db.session.commit()

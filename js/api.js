@@ -111,7 +111,7 @@
 
   /**
    * GET /api/products
-   * @param {object} params  line, cat, need, brand, q, price_max, sale_only, featured_only, sort, page, page_size
+   * @param {object} params  line, cat, need, brand, q, price_max, sale_only, featured_only, exclude_combos, sort, page, page_size
    * @returns {Promise<{items: Array, pagination: object}>}  JSON cru da API
    */
   function listProducts(params, token) {
@@ -131,6 +131,8 @@
     if (params.sale_only) query.ofertas = '1';
     // O backend aceita ?destaque=1 para filtrar só os produtos marcados como destaque.
     if (params.featured_only) query.destaque = '1';
+    // "Mais vendidos" e "Em oferta" da home usam isto para não trazer combos.
+    if (params.exclude_combos) query.exclude_combos = '1';
     // Só faz efeito no backend se o token (abaixo) for de admin de verdade.
     if (params.include_inactive) query.include_inactive = '1';
 
