@@ -79,7 +79,15 @@
 
   /* ──────────────── popup de login (admin) ──────────────── */
   let overlay, modal, lastFocus = null;
-  let pendingResolve = null; // resolve() da Promise de ensureAuth() aguardando login
+  let pendingResolves = []; // resolve() de CADA ensureAuth() aguardando o mesmo login
+  // Promise única compartilhada: se duas telas chamam ensureAuth() ao mesmo
+  // tempo (ex.: loadSummary() e loadProducts() via Promise.all) e o token
+  // precisa de login, as duas esperam o MESMO popup/login em vez de cada
+  // uma abrir o seu — evita a 2ª sobrescrever o resolver da 1ª e deixar
+  // aquela chamada pendurada para sempre (era por isso que os KPIs só
+  // apareciam depois do F5: loadSummary() ficava esperando um resolve que
+  // nunca chegava).
+  let pendingAuthPromise = null;
   let busy = false;
 
   function buildModal() {
@@ -212,7 +220,12 @@
         setToken(token);
         setBusy(false);
         close();
-        if (pendingResolve) { const r = pendingResolve; pendingResolve = null; r(token); }
+        // resolve TODAS as chamadas de ensureAuth() que estavam esperando
+        // este mesmo login (ver pendingAuthPromise), não só a primeira.
+        const resolvers = pendingResolves;
+        pendingResolves = [];
+        pendingAuthPromise = null;
+        resolvers.forEach((r) => r(token));
       })
       .catch((err) => {
         setBusy(false);
@@ -258,10 +271,17 @@
       if (ok) return token;
     }
     clearToken();
-    return new Promise((resolve) => {
-      pendingResolve = resolve;
+    // Já existe um login em andamento (ex.: loadSummary() chegou aqui um
+    // instante depois de loadProducts() já ter aberto o popup) — entra na
+    // fila do MESMO popup em vez de abrir um segundo.
+    if (pendingAuthPromise) {
+      return new Promise((resolve) => { pendingResolves.push(resolve); });
+    }
+    pendingAuthPromise = new Promise((resolve) => {
+      pendingResolves.push(resolve);
       open(reasonText);
     });
+    return pendingAuthPromise;
   }
 
   /* ──────────────── API pública ──────────────── */
