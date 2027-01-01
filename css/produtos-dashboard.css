@@ -2410,3 +2410,380 @@ progress {
 @media (hover: none) {
     .tree-actions { opacity: 1; }
 }
+
+/* ═══════════════════════════════════════════════════════════════
+   Sugestões de busca (autocomplete do filtro de produtos)
+   Aparecem embaixo do campo conforme a pessoa digita, antes de
+   qualquer clique. Movimento sutil (padrão SaaS), some ao escolher.
+   ═══════════════════════════════════════════════════════════════ */
+.search-suggestions {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 0;
+    right: 0;
+    z-index: 40;
+    list-style: none;
+    margin: 0;
+    padding: 6px;
+    background: var(--white);
+    border: 1px solid var(--lilas-ghost);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-md);
+    max-height: 320px;
+    overflow-y: auto;
+    animation: suggestionsIn .16s ease both;
+}
+
+@keyframes suggestionsIn {
+    from { opacity: 0; transform: translateY(-4px); }
+    to   { opacity: 1; transform: none; }
+}
+
+.search-suggestion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px 10px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    color: var(--plum);
+    cursor: pointer;
+}
+
+.search-suggestion:hover,
+.search-suggestion.is-active {
+    background: var(--lilas-ghost);
+}
+
+.search-suggestion img {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    object-fit: cover;
+    background: var(--lilas-ghost);
+}
+
+.search-suggestion-body {
+    flex: 1;
+    min-width: 0;
+}
+
+.search-suggestion-name {
+    display: block;
+    font-weight: 600;
+    font-size: .84rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* destaca o trecho que casou com o que foi digitado */
+.search-suggestion-name mark {
+    background: color-mix(in srgb, var(--gold) 34%, var(--white));
+    color: inherit;
+    border-radius: 3px;
+    padding: 0 1px;
+}
+
+.search-suggestion-meta {
+    display: block;
+    font-size: .74rem;
+    color: var(--muted);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.search-suggestion-price {
+    flex: none;
+    font-size: .8rem;
+    font-weight: 700;
+    color: var(--lilas-deep);
+}
+
+.search-suggestions .search-suggestion-empty {
+    padding: 14px 10px;
+    text-align: center;
+    font-size: .82rem;
+    color: var(--muted);
+}
+
+@supports not (background: color-mix(in srgb, red, white)) {
+    .search-suggestion-name mark { background: #f6ecd7; }
+}
+
+/* ───────── Nome do produto como link (abre o modal de edição) ───────── */
+.product-name-link {
+    display: block;
+    padding: 0;
+    border: none;
+    background: none;
+    font: inherit;
+    font-weight: 700;
+    color: var(--plum);
+    text-align: left;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: color var(--ease);
+}
+
+.product-name-link:hover,
+.product-name-link:focus-visible {
+    color: var(--lilas-deep);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.product-name-link:focus-visible {
+    outline: 2px solid var(--lilas-light);
+    outline-offset: 2px;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Drag and drop — reordenar categorias e subcategorias
+   A alça (grip) inicia o arraste; o nó arrastado fica "levantado"
+   e o destino mostra uma linha-guia. Movimento curto e discreto.
+   ═══════════════════════════════════════════════════════════════ */
+.tree-grip {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-left: -2px;
+    border: none;
+    background: none;
+    color: var(--muted-soft);
+    cursor: grab;
+    touch-action: none;
+    opacity: 0;
+    transition: opacity var(--ease), color var(--ease);
+}
+
+.tree-node:hover .tree-grip,
+.tree-node:focus-within .tree-grip {
+    opacity: 1;
+}
+
+.tree-grip:hover { color: var(--lilas-deep); }
+.tree-grip svg { width: 15px; height: 15px; fill: currentColor; }
+
+.tree-node[draggable="true"] { user-select: none; }
+
+/* nó sendo arrastado */
+.tree-node.is-dragging {
+    opacity: .45;
+}
+
+/* destino do drop: linha-guia acima ou abaixo do nó */
+.tree-node { position: relative; }
+
+.tree-node.drop-before::before,
+.tree-node.drop-after::after {
+    content: "";
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--lilas-deep);
+}
+
+.tree-node.drop-before::before { top: -1px; }
+.tree-node.drop-after::after { bottom: -1px; }
+
+/* categoria que recebe subcategorias destacada durante o arraste de uma sub */
+.tree-cat.is-drop-target > .tree-node--cat {
+    background: var(--lilas-ghost);
+    border-radius: 8px;
+}
+
+@media (hover: none) {
+    .tree-grip { opacity: 1; }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Board da vitrine — escolher a posição arrastando o produto
+   Substitui o antigo campo numérico. O cartão deste produto é
+   arrastável; os demais servem de referência viva da ordem.
+   ═══════════════════════════════════════════════════════════════ */
+.position-board {
+    margin-top: 12px;
+    padding: 12px;
+    background: var(--bg, #faf7fb);
+    border: 1px solid var(--lilas-ghost);
+    border-radius: var(--r-md);
+}
+
+.pboard-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.pboard-title {
+    margin: 0;
+    font-size: .74rem;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: var(--lilas-deep);
+}
+
+.pboard-current {
+    font-size: .74rem;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.pboard-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 260px;
+    overflow-y: auto;
+}
+
+.pboard-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 7px 9px;
+    border-radius: 9px;
+    background: var(--white);
+    border: 1px solid transparent;
+    font-size: .83rem;
+    color: var(--plum);
+}
+
+.pboard-row .pboard-rank {
+    flex: none;
+    width: 30px;
+    font-size: .72rem;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.pboard-row img {
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 7px;
+    object-fit: cover;
+    background: var(--lilas-ghost);
+}
+
+.pboard-row .pboard-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* cartão deste produto: destacado e arrastável */
+.pboard-row.is-self {
+    background: color-mix(in srgb, var(--lilas-deep) 12%, var(--white));
+    border-color: var(--lilas-light);
+    font-weight: 700;
+    cursor: grab;
+}
+
+.pboard-row.is-self .pboard-rank { color: var(--lilas-deep); }
+
+.pboard-row.is-self:active { cursor: grabbing; }
+
+.pboard-row.is-dragging {
+    opacity: .5;
+    box-shadow: var(--shadow-md);
+}
+
+.pboard-grip {
+    flex: none;
+    display: inline-flex;
+    color: var(--lilas-deep);
+    touch-action: none;
+}
+.pboard-grip svg { width: 15px; height: 15px; fill: currentColor; }
+
+/* botões de mover (teclado / toque) no cartão deste produto */
+.pboard-nudge {
+    flex: none;
+    display: inline-flex;
+    gap: 2px;
+}
+.pboard-nudge button {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--lilas-ghost);
+    border-radius: 6px;
+    background: var(--white);
+    color: var(--lilas-deep);
+    cursor: pointer;
+    padding: 0;
+}
+.pboard-nudge button:hover { background: var(--lilas-ghost); }
+.pboard-nudge button:disabled { opacity: .4; cursor: not-allowed; }
+.pboard-nudge svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+
+/* zona "automático" (posição 0 = por popularidade) */
+.pboard-auto {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border: 1px dashed var(--lilas-light);
+    border-radius: 10px;
+    font-size: .8rem;
+    color: var(--muted);
+    transition: background var(--ease), border-color var(--ease);
+}
+
+.pboard-auto.is-drop-target,
+.pboard-list.is-drop-target {
+    border-color: var(--lilas-deep);
+    background: var(--lilas-ghost);
+}
+
+.pboard-auto.holds-self {
+    border-style: solid;
+    border-color: var(--lilas-light);
+    background: color-mix(in srgb, var(--lilas-deep) 10%, var(--white));
+    color: var(--plum);
+}
+
+/* estado vazio: nenhuma outra peça fixada na vitrine */
+.pboard-empty {
+    padding: 16px 12px;
+    text-align: center;
+    font-size: .82rem;
+    color: var(--muted);
+    border: 1px dashed var(--lilas-light);
+    border-radius: 10px;
+}
+
+.pboard-empty strong { display: block; color: var(--plum); margin-bottom: 2px; }
+
+@supports not (background: color-mix(in srgb, red, white)) {
+    .pboard-row.is-self { background: var(--lilas-whisper); }
+    .pboard-auto.holds-self { background: var(--lilas-whisper); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .search-suggestions { animation: none; }
+    .tree-grip,
+    .product-name-link,
+    .pboard-auto { transition: none; }
+}

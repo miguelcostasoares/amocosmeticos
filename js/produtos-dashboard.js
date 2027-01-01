@@ -413,14 +413,22 @@
             const stockLabel = p.stock_quantity === 0 ? 'Esgotado' : p.stock_quantity + ' un.';
 
             tr.innerHTML =
-                '<td class="col-image"><img class="product-thumb" src="' + escapeAttr(p.main_image_url) + '" alt="' + escapeAttr(p.name) + '"></td>' +
-                '<td class="product-name-cell"><strong>' + escapeHtml(p.name) + '</strong><small>' + escapeHtml(p.brand) + '</small></td>' +
+                '<td class="col-image"><img class="product-thumb" src="' + escapeAttr(p.main_image_url) + '" alt="' + escapeAttr(p.name) + '" loading="lazy" width="48" height="48"></td>' +
+                // Nome é um botão-link: abre o mesmo modal de edição (detalhes do produto).
+                '<td class="product-name-cell"><button type="button" class="product-name-link">' + escapeHtml(p.name) + '</button><small>' + escapeHtml(p.brand) + '</small></td>' +
                 '<td>' + escapeHtml(p.category) + '</td>' +
                 '<td class="price-cell">' + money.format(p.price) +
                     (p.old_price ? '<s>' + money.format(p.old_price) + '</s>' : '') + '</td>' +
                 '<td class="stock-cell ' + stockClass + '">' + stockLabel + '</td>' +
                 '<td></td>' +
                 '<td class="row-actions-table"></td>';
+
+            // Nome clicável → abre o modal de edição com os detalhes do produto.
+            const nameLink = tr.querySelector('.product-name-link');
+            if (nameLink) {
+                nameLink.title = 'Ver e editar ' + p.name;
+                nameLink.addEventListener('click', () => openEditModal(p.slug));
+            }
 
             const statusCell = tr.children[5];
             const pill = document.createElement('button');
@@ -485,6 +493,104 @@
             console.error(err);
             alert('Não foi possível alterar o status do produto.');
         }
+    }
+
+    /* ════════════════════ Sugestões de busca (autocomplete) ════════════════════
+       Enquanto a pessoa digita no filtro de busca, mostramos uma lista de
+       produtos sugeridos (foto, nome, marca, preço) logo abaixo do campo —
+       antes mesmo de clicar. Clicar numa sugestão aplica o filtro direto.
+       Usa a rota pública de listagem (sem token) para não abrir login ao digitar. */
+    const searchSuggest = { debounce: null, items: [], active: -1 };
+
+    /** Realça no nome o trecho que casou com o termo digitado. */
+    function highlightTerm(text, term) {
+        const safe = escapeHtml(text);
+        if (!term) return safe;
+        const safeTerm = escapeHtml(term).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        return safe.replace(new RegExp('(' + safeTerm + ')', 'ig'), '<mark>$1</mark>');
+    }
+
+    function closeSearchSuggestions() {
+        const box = $('#searchSuggestions');
+        if (!box) return;
+        box.hidden = true;
+        box.innerHTML = '';
+        searchSuggest.items = [];
+        searchSuggest.active = -1;
+        const input = $('#filterSearch');
+        if (input) {
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+        }
+    }
+
+    function renderSearchSuggestions(items, term) {
+        const box = $('#searchSuggestions');
+        const input = $('#filterSearch');
+        if (!box) return;
+        searchSuggest.items = items;
+        searchSuggest.active = -1;
+
+        if (!items.length) {
+            box.innerHTML = '<li class="search-suggestion-empty">Nenhum produto com “' + escapeHtml(term) + '”.</li>';
+        } else {
+            box.innerHTML = items.map((p, i) =>
+                '<li role="option" id="ss-opt-' + i + '">' +
+                '<button type="button" class="search-suggestion" data-i="' + i + '" tabindex="-1">' +
+                '<img src="' + escapeAttr(p.main_image_url) + '" alt="" loading="lazy">' +
+                '<span class="search-suggestion-body">' +
+                '<span class="search-suggestion-name">' + highlightTerm(p.name, term) + '</span>' +
+                '<span class="search-suggestion-meta">' + escapeHtml(p.brand || '') +
+                (p.category ? ' · ' + escapeHtml(p.category) : '') + '</span>' +
+                '</span>' +
+                '<span class="search-suggestion-price">' + money.format(p.price) + '</span>' +
+                '</button></li>'
+            ).join('');
+        }
+        box.hidden = false;
+        if (input) input.setAttribute('aria-expanded', 'true');
+    }
+
+    function handleSearchSuggest(term) {
+        clearTimeout(searchSuggest.debounce);
+        if (!term || term.length < 2) { closeSearchSuggestions(); return; }
+        searchSuggest.debounce = setTimeout(async () => {
+            try {
+                const result = await window.AmoAPI.listProducts({ q: term, page_size: 6, sort: 'name' });
+                // só mostra se o termo ainda é o que está no campo (evita corrida de digitação)
+                if ($('#filterSearch').value.trim() !== term) return;
+                renderSearchSuggestions(result.items || [], term);
+            } catch (err) {
+                console.error('Falha ao buscar sugestões de produtos', err);
+                closeSearchSuggestions();
+            }
+        }, 180);
+    }
+
+    /** Move a seleção ativa com as setas do teclado. */
+    function moveSuggestion(dir) {
+        const total = searchSuggest.items.length;
+        if (!total) return;
+        searchSuggest.active = (searchSuggest.active + dir + total) % total;
+        const btns = $$('#searchSuggestions .search-suggestion');
+        btns.forEach((b, i) => b.classList.toggle('is-active', i === searchSuggest.active));
+        const input = $('#filterSearch');
+        if (input) input.setAttribute('aria-activedescendant', 'ss-opt-' + searchSuggest.active);
+        const active = btns[searchSuggest.active];
+        if (active) active.scrollIntoView({ block: 'nearest' });
+    }
+
+    /** Aplica o filtro com o produto escolhido na sugestão. */
+    function chooseSuggestion(index) {
+        const product = searchSuggest.items[index];
+        if (!product) return;
+        const input = $('#filterSearch');
+        input.value = product.name;
+        closeSearchSuggestions();
+        clearTimeout(state.searchDebounce);
+        state.filters.q = product.name;
+        state.page = 1;
+        loadProducts();
     }
 
     /* ════════════════════ Exclusão ════════════════════ */
@@ -609,60 +715,231 @@
         renderPositionPreview();
     }
 
-    /* ── Referência de posição dentro do menu de edição ──
-       Para a "Posição" não ser um número no escuro: busca a lista atual (uma vez
-       por abertura do modal) e mostra a ordem da seção, com este item encaixado
-       na posição digitada. Em combo mostra a seção de combos; em produto mostra
-       os que já têm posição fixada. */
+    /* ── Board de posição na vitrine (drag and drop + pré-visualização ao vivo) ──
+       A pessoa escolhe a posição ARRASTANDO o cartão deste produto entre os
+       outros que aparecem na mesma vitrine, em vez de digitar um número.
+       A ordem de referência dos outros produtos é a popularidade — exatamente
+       a ordem que a home usa quando não há posição fixada (ver js/produtos.js,
+       byPos → b.pop - a.pop). O valor escolhido vai para o #fDisplayOrder
+       (campo hidden) e segue no payload como display_order. */
     async function loadPositionPreview() {
         if (!state.positionList) {
             try {
+                // rota pública (sem token): devolve só produtos ativos — que é
+                // justamente o que aparece na vitrine da home.
                 const res = await window.AmoAPI.listProducts({ page_size: 100 });
                 state.positionList = res.items || [];
             } catch (err) {
-                console.error('Falha ao carregar a ordem da seção', err);
+                console.error('Falha ao carregar a ordem da vitrine', err);
                 state.positionList = [];
             }
         }
         renderPositionPreview();
     }
 
-    function rankByPos(a, b) {
-        const ra = a.pos > 0 ? a.pos : Infinity;
-        const rb = b.pos > 0 ? b.pos : Infinity;
-        return (ra - rb) || (b.popularity - a.popularity || 0);
+    /* Produtos que dividem a vitrine com este item, já na ordem de referência.
+       Produto avulso → "Mais vendidos" (todos que não são combo);
+       combo → seção de combos. O próprio item em edição é removido da lista. */
+    function positionBoardMembers() {
+        const list = state.positionList || [];
+        const isCombo = formState.comboMode;
+        return list
+            .filter((p) => (isCombo ? p.line === 'combos' : p.line !== 'combos'))
+            .filter((p) => p.slug !== formState.editingSlug)
+            .sort((a, b) => (b.popularity || 0) - (a.popularity || 0))
+            .map((p) => ({ slug: p.slug, name: p.name, img: p.main_image_url || '' }));
+    }
+
+    /** Grava a posição escolhida no campo hidden e redesenha o board. */
+    function setDisplayOrder(pos) {
+        $('#fDisplayOrder').value = pos > 0 ? String(pos) : '';
+        renderPositionPreview();
+    }
+
+    function positionSelfRowHtml(rank) {
+        const name = $('#fName').value.trim() || 'Este produto';
+        return '<div class="pboard-row is-self" draggable="true" data-self="1" tabindex="0" ' +
+            'aria-label="' + escapeAttr(name) + ' — arraste para escolher a posição">' +
+            '<span class="pboard-grip" aria-hidden="true"><svg viewBox="0 0 24 24">' +
+            '<circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/>' +
+            '<circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/>' +
+            '<circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></span>' +
+            '<span class="pboard-rank">' + (rank ? rank + 'º' : '—') + '</span>' +
+            '<span class="pboard-name">' + escapeHtml(name) + ' <small>(este)</small></span>' +
+            '<span class="pboard-nudge">' +
+            '<button type="button" data-nudge="up" aria-label="Subir uma posição"><svg viewBox="0 0 24 24"><path d="m6 15 6-6 6 6"/></svg></button>' +
+            '<button type="button" data-nudge="down" aria-label="Descer uma posição"><svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button>' +
+            '</span>' +
+            '</div>';
+    }
+
+    function positionMemberRowHtml(p, rank) {
+        return '<div class="pboard-row" data-slug="' + escapeAttr(p.slug) + '">' +
+            '<span class="pboard-rank">' + rank + 'º</span>' +
+            '<img src="' + escapeAttr(p.img) + '" alt="" loading="lazy">' +
+            '<span class="pboard-name">' + escapeHtml(p.name) + '</span>' +
+            '</div>';
     }
 
     function renderPositionPreview() {
-        const box = $('#positionPreview');
-        if (!box || $('#productModalOverlay').hidden || !state.positionList) return;
+        const board = $('#positionBoard');
+        if (!board || $('#productModalOverlay').hidden) return;
+        if (!state.positionList) { board.innerHTML = ''; return; } // ainda carregando a ordem
 
-        // grupo de referência conforme o modo
-        const group = formState.comboMode
-            ? { label: 'Ordem atual da seção de combos', items: state.positionList.filter((p) => p.line === 'combos') }
-            : { label: 'Produtos com posição fixada', items: state.positionList.filter((p) => (p.display_order || 0) > 0) };
-
+        const members = positionBoardMembers();
         const typed = Number($('#fDisplayOrder').value) || 0;
-        if (!group.items.length && !typed) { box.hidden = true; box.innerHTML = ''; return; }
+        const isCombo = formState.comboMode;
+        const shelfLabel = isCombo ? 'Vitrine — Combos' : 'Vitrine — Mais vendidos';
+        const currentTxt = typed > 0 ? ('Posição ' + typed + 'º') : 'Automática';
 
-        // outros itens + este item (na posição digitada), tudo reordenado por posição
-        const rows = group.items
-            .filter((p) => p.slug !== formState.editingSlug)
-            .map((p) => ({ name: p.name, pos: p.display_order || 0, popularity: p.popularity || 0, self: false }));
-        rows.push({ name: $('#fName').value.trim() || 'Este item', pos: typed, popularity: Infinity, self: true });
-        rows.sort(rankByPos);
+        // linhas da lista ranqueada: membros + o próprio item no slot escolhido
+        let rowsHtml = '';
+        const slot = typed > 0 ? Math.min(typed - 1, members.length) : -1; // -1 = item está no "automático"
+        let rank = 0;
+        for (let i = 0; i <= members.length; i++) {
+            if (i === slot) { rank += 1; rowsHtml += positionSelfRowHtml(rank); }
+            if (i < members.length) { rank += 1; rowsHtml += positionMemberRowHtml(members[i], rank); }
+        }
 
-        box.hidden = false;
-        box.innerHTML =
-            '<p class="position-preview-title">' + escapeHtml(group.label) + '</p>' +
-            '<ol class="position-preview-list">' +
-            rows.map((it, i) =>
-                '<li class="' + (it.self ? 'is-self' : '') + '">' +
-                '<b>' + (i + 1) + 'º</b>' +
-                '<span>' + escapeHtml(it.name) + '</span>' +
-                '<small>' + (it.pos > 0 ? 'pos ' + it.pos : 'auto') + '</small></li>'
-            ).join('') +
-            '</ol>';
+        // estado vazio: nenhum outro produto na vitrine e este em automático
+        const listInner = rowsHtml ||
+            '<p class="pboard-empty"><strong>Ainda nenhum produto na vitrine</strong>' +
+            'Arraste este produto para cá para deixá-lo em 1º.</p>';
+
+        const selfInAuto = slot === -1;
+        const autoInner = selfInAuto
+            ? positionSelfRowHtml(0)
+            : '<span>Solte aqui para posição <strong>automática</strong> (por popularidade).</span>';
+
+        board.innerHTML =
+            '<div class="pboard-head">' +
+            '<p class="pboard-title">' + escapeHtml(shelfLabel) + '</p>' +
+            '<span class="pboard-current">' + currentTxt + '</span>' +
+            '</div>' +
+            '<div class="pboard-list" id="pboardList" role="list">' + listInner + '</div>' +
+            '<div class="pboard-auto' + (selfInAuto ? ' holds-self' : '') + '" id="pboardAuto">' + autoInner + '</div>';
+    }
+
+    /* ── Interação do board: arraste + botões de mover (teclado/toque) ── */
+    const boardDrag = { active: false, el: null };
+
+    /** Primeiro membro cujo meio fica abaixo do cursor (define onde inserir). */
+    function boardRowAfter(container, y) {
+        const rows = $$('.pboard-row:not(.is-self)', container);
+        for (const row of rows) {
+            const box = row.getBoundingClientRect();
+            if (y < box.top + box.height / 2) return row;
+        }
+        return null;
+    }
+
+    /** Renumera os "Nº" ao vivo durante o arraste, sem redesenhar tudo. */
+    function relabelBoardRanks() {
+        const list = $('#pboardList');
+        if (list) {
+            $$('.pboard-row', list).forEach((row, i) => {
+                const r = $('.pboard-rank', row);
+                if (r) r.textContent = (i + 1) + 'º';
+            });
+        }
+        const auto = $('#pboardAuto');
+        const selfInAuto = auto && auto.querySelector('.pboard-row.is-self');
+        if (selfInAuto) { const r = $('.pboard-rank', selfInAuto); if (r) r.textContent = '—'; }
+    }
+
+    /** Fim do arraste: calcula a posição pela ordem final no DOM e persiste no campo. */
+    function finishBoardDrag() {
+        const selfEl = boardDrag.el;
+        boardDrag.active = false;
+        boardDrag.el = null;
+        if (!selfEl) return;
+        const auto = $('#pboardAuto');
+        const list = $('#pboardList');
+        let pos;
+        if (auto && auto.contains(selfEl)) {
+            pos = 0; // automático
+        } else if (list) {
+            pos = $$('.pboard-row', list).indexOf(selfEl) + 1; // 1-based
+        } else {
+            pos = 0;
+        }
+        setDisplayOrder(pos); // redesenha o board já normalizado
+    }
+
+    /** Botões de seta: move o item entre as posições (acessível ao teclado/toque). */
+    function nudgeSelf(dir) {
+        const total = positionBoardMembers().length;
+        const typed = Number($('#fDisplayOrder').value) || 0;
+        // paradas: 1 … (total+1) e depois "automático" (0)
+        const stops = [];
+        for (let i = 1; i <= total + 1; i++) stops.push(i);
+        stops.push(0);
+        const curIndex = typed > 0 ? Math.min(typed, total + 1) - 1 : stops.length - 1;
+        const next = Math.max(0, Math.min(stops.length - 1, curIndex + dir));
+        setDisplayOrder(stops[next]);
+    }
+
+    /* Liga o board uma vez: os listeners ficam no container (#positionBoard),
+       que é fixo no DOM, então sobrevivem aos redesenhos do conteúdo. */
+    function initPositionBoard() {
+        const board = $('#positionBoard');
+        if (!board) return;
+
+        board.addEventListener('dragstart', (e) => {
+            const selfEl = e.target.closest('.pboard-row.is-self');
+            if (!selfEl) return;
+            boardDrag.active = true;
+            boardDrag.el = selfEl;
+            selfEl.classList.add('is-dragging');
+            if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', 'self'); // necessário no Firefox
+            }
+        });
+
+        board.addEventListener('dragover', (e) => {
+            if (!boardDrag.active) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            const auto = $('#pboardAuto');
+            const list = $('#pboardList');
+            const selfEl = boardDrag.el;
+            const overAuto = auto && auto.contains(e.target);
+            if (overAuto && auto) {
+                if (list) list.classList.remove('is-drop-target');
+                auto.classList.add('is-drop-target');
+                if (selfEl.parentElement !== auto) auto.appendChild(selfEl);
+            } else if (list) {
+                auto && auto.classList.remove('is-drop-target');
+                const after = boardRowAfter(list, e.clientY);
+                if (after == null) list.appendChild(selfEl);
+                else list.insertBefore(selfEl, after);
+            }
+            relabelBoardRanks();
+        });
+
+        board.addEventListener('drop', (e) => {
+            if (!boardDrag.active) return;
+            e.preventDefault();
+            finishBoardDrag();
+        });
+
+        board.addEventListener('dragend', () => {
+            // rede de segurança: se o drop não disparou (soltou fora), normaliza mesmo assim
+            const auto = $('#pboardAuto');
+            const list = $('#pboardList');
+            if (auto) auto.classList.remove('is-drop-target');
+            if (list) list.classList.remove('is-drop-target');
+            if (boardDrag.active) finishBoardDrag();
+        });
+
+        // botões de mover (teclado/toque) e clicar na zona "automático"
+        board.addEventListener('click', (e) => {
+            const nudge = e.target.closest('[data-nudge]');
+            if (nudge) { nudgeSelf(nudge.dataset.nudge === 'up' ? -1 : 1); return; }
+            const auto = e.target.closest('#pboardAuto');
+            if (auto && !e.target.closest('.pboard-row.is-self')) setDisplayOrder(0);
+        });
     }
 
     function openCreateModal() {
@@ -1135,8 +1412,8 @@
         $('#fIsActive').checked = true;
         $('#fDisplayOrder').value = '';
         state.positionList = null; // recarrega a referência de ordem a cada abertura
-        const posPreview = $('#positionPreview');
-        if (posPreview) { posPreview.hidden = true; posPreview.innerHTML = ''; }
+        const posBoard = $('#positionBoard');
+        if (posBoard) posBoard.innerHTML = '';
         $('#fIsWeeklyPick').checked = false;
         const weeklyNote = $('#weeklyPickNote');
         if (weeklyNote) { weeklyNote.hidden = true; weeklyNote.textContent = ''; }
@@ -1824,12 +2101,176 @@
             '</span>';
     }
 
+    /** Alça de arraste (grip) que inicia o reordenamento de um nó da árvore. */
+    function treeGripHtml() {
+        return '<button type="button" class="tree-grip" tabindex="-1" aria-hidden="true" draggable="false" title="Arrastar para reordenar">' +
+            '<svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.5"/><circle cx="15" cy="6" r="1.5"/>' +
+            '<circle cx="9" cy="12" r="1.5"/><circle cx="15" cy="12" r="1.5"/>' +
+            '<circle cx="9" cy="18" r="1.5"/><circle cx="15" cy="18" r="1.5"/></svg></button>';
+    }
+
+    /* ════════════════════ Drag and drop da árvore de categorias ════════════════════
+       Reordena categorias (linhas) entre si e subcategorias dentro da mesma
+       categoria. A nova ordem vale na hora (memória + redesenho) e é enviada ao
+       backend via display_order. Se o servidor ainda não tiver a rota de
+       reordenação, degrada com elegância: a ordem segue valendo na sessão. */
+    const catDrag = { active: false, type: null, node: null, block: null, lineSlug: null, gripDown: false };
+
+    /** Container onde o item arrastado se move: a árvore (linhas) ou a UL da categoria (subs). */
+    function catDragContainer() {
+        if (catDrag.type === 'line') return $('#catMgrTree');
+        return catDrag.node ? catDrag.node.closest('.tree-children') : null;
+    }
+
+    /** Primeiro irmão cujo meio fica abaixo do cursor (define onde inserir). */
+    function catNodeAfter(container, y, selector) {
+        const movable = catDrag.block;
+        const items = $$(selector, container).filter((el) => el !== movable);
+        for (const el of items) {
+            const box = el.getBoundingClientRect();
+            if (y < box.top + box.height / 2) return el;
+        }
+        return null;
+    }
+
+    /** Fim do arraste: lê a ordem final no DOM, aplica na memória e persiste. */
+    function finishCatDrag() {
+        if (!catDrag.active) return;
+        const type = catDrag.type;
+        const lineSlug = catDrag.lineSlug;
+        const node = catDrag.node;
+
+        let newOrder = [];
+        if (type === 'line') {
+            newOrder = $$('#catMgrTree > .tree-cat > .tree-node--cat').map((n) => n.dataset.slug);
+        } else if (node) {
+            const ul = node.closest('.tree-children');
+            if (ul) newOrder = $$(':scope > .tree-node--sub', ul).map((n) => n.dataset.slug);
+        }
+
+        catDrag.active = false;
+        catDrag.gripDown = false;
+        if (node) node.classList.remove('is-dragging');
+        catDrag.node = null;
+        catDrag.block = null;
+        catDrag.type = null;
+        catDrag.lineSlug = null;
+
+        if (type === 'line') applyLineOrder(newOrder);
+        else if (lineSlug) applyCategoryOrder(lineSlug, newOrder);
+    }
+
+    /** Reordena as categorias (linhas) conforme a nova ordem e renumera display_order. */
+    function applyLineOrder(slugs) {
+        if (!slugs.length) return;
+        const bySlug = new Map(state.lines.map((l) => [l.slug, l]));
+        const reordered = slugs.map((s) => bySlug.get(s)).filter(Boolean);
+        state.lines.forEach((l) => { if (!slugs.includes(l.slug)) reordered.push(l); });
+        reordered.forEach((l, i) => { l.display_order = i + 1; });
+        state.lines = reordered;
+        renderCatTree();
+        rebuildLineFilterOptions();
+        persistTreeOrder('line', reordered.map((l) => ({ slug: l.slug, display_order: l.display_order })));
+    }
+
+    /** Reordena as subcategorias de uma categoria e renumera display_order. */
+    function applyCategoryOrder(lineSlug, slugs) {
+        if (!slugs.length) return;
+        const inLine = state.categories.filter((c) => c.line_slug === lineSlug);
+        const others = state.categories.filter((c) => c.line_slug !== lineSlug);
+        const bySlug = new Map(inLine.map((c) => [c.slug, c]));
+        const reordered = slugs.map((s) => bySlug.get(s)).filter(Boolean);
+        inLine.forEach((c) => { if (!slugs.includes(c.slug)) reordered.push(c); });
+        reordered.forEach((c, i) => { c.display_order = i + 1; });
+        state.categories = others.concat(reordered);
+        renderCatTree();
+        persistTreeOrder('category', reordered.map((c) => ({ slug: c.slug, display_order: c.display_order })));
+    }
+
+    /* Salva a ordem no backend, um item por vez (os grupos são pequenos).
+       Best-effort: se a rota não existir ainda, avisa sem quebrar a tela. */
+    async function persistTreeOrder(kind, items) {
+        if (!items.length) return;
+        let token = null;
+        try { token = await getToken('Entre para salvar a nova ordem.'); } catch (e) { token = null; }
+        if (!token) return;
+        let failed = false;
+        for (const it of items) {
+            try {
+                if (kind === 'line') await window.AmoAPI.updateLine(it.slug, { display_order: it.display_order }, token);
+                else await window.AmoAPI.updateCategory(it.slug, { display_order: it.display_order }, token);
+            } catch (err) {
+                console.warn('Ordem não salva no servidor (' + kind + '):', err && err.status);
+                failed = true;
+            }
+        }
+        if (failed) {
+            showCatMgrTreeError('A nova ordem vale nesta sessão. Para salvá-la de vez, o servidor precisa aceitar display_order em categorias.');
+        }
+    }
+
+    /* Liga o drag-and-drop uma vez, por delegação no container da árvore
+       (que é fixo; o conteúdo é redesenhado por renderCatTree). */
+    function initCatTreeDnd() {
+        const tree = $('#catMgrTree');
+        if (!tree) return;
+
+        // o arraste só começa a partir da alça (grip)
+        tree.addEventListener('pointerdown', (e) => {
+            catDrag.gripDown = !!e.target.closest('.tree-grip');
+        });
+
+        tree.addEventListener('dragstart', (e) => {
+            const node = e.target.closest('.tree-node[draggable="true"]');
+            if (!node || !catDrag.gripDown) { e.preventDefault(); return; }
+            catDrag.active = true;
+            catDrag.type = node.dataset.type === 'line' ? 'line' : 'sub';
+            catDrag.node = node;
+            catDrag.block = catDrag.type === 'line' ? node.closest('.tree-cat') : node;
+            catDrag.lineSlug = node.dataset.lineSlug || null;
+            node.classList.add('is-dragging');
+            if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', node.dataset.slug || 'x');
+            }
+        });
+
+        tree.addEventListener('dragover', (e) => {
+            if (!catDrag.active) return;
+            const container = catDragContainer();
+            if (!container) return;
+            // subcategoria só reordena dentro da própria categoria
+            if (catDrag.type === 'sub' && !container.contains(e.target)) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            const selector = catDrag.type === 'line' ? ':scope > .tree-cat' : ':scope > .tree-node--sub';
+            const after = catNodeAfter(container, e.clientY, selector);
+            if (after == null) container.appendChild(catDrag.block);
+            else container.insertBefore(catDrag.block, after);
+        });
+
+        tree.addEventListener('drop', (e) => {
+            if (!catDrag.active) return;
+            e.preventDefault();
+            finishCatDrag();
+        });
+
+        tree.addEventListener('dragend', () => {
+            if (catDrag.active) finishCatDrag();
+            else if (catDrag.node) catDrag.node.classList.remove('is-dragging');
+        });
+    }
+
     /** Desenha a árvore categoria › subcategoria (com busca) e os botões de ação. */
     function renderCatTree() {
         hideCatMgrTreeError();
         const term = $('#catMgrSearch').value.trim().toLowerCase();
         const tree = $('#catMgrTree');
         tree.innerHTML = '';
+        // Arrastar só faz sentido na lista completa: com busca ativa, some a alça.
+        const dragAttr = term ? '' : ' draggable="true"';
+        const gripHtml = term ? '' : treeGripHtml();
+
         let any = false;
         state.lines.forEach((line) => {
             const subs = state.categories.filter((c) =>
@@ -1842,7 +2283,8 @@
             node.className = 'tree-cat';
             node.innerHTML =
                 '<div class="tree-node tree-node--cat" data-type="line" data-slug="' + escapeAttr(line.slug) +
-                '" data-name="' + escapeAttr(line.name) + '">' +
+                '" data-name="' + escapeAttr(line.name) + '"' + dragAttr + '>' +
+                gripHtml +
                 '<svg class="tree-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' +
                 '<span class="tree-name">' + escapeHtml(line.name) + '</span>' +
                 '<small>' + lineProductCount(line.slug) + '</small>' +
@@ -1857,7 +2299,10 @@
                     li.dataset.type = 'sub';
                     li.dataset.slug = c.slug;
                     li.dataset.name = c.name;
+                    li.dataset.lineSlug = line.slug; // escopo do reordenamento de subcategoria
+                    if (!term) li.draggable = true;
                     li.innerHTML =
+                        gripHtml +
                         '<span class="tree-guide" aria-hidden="true"></span>' +
                         '<span class="tree-name">' + escapeHtml(c.name) + '</span>' +
                         '<small>' + (c.product_count || 0) + '</small>' +
@@ -2091,6 +2536,9 @@
         $('#catMgrSearch').addEventListener('input', renderCatTree);
         $('#btnCatMgrNew').addEventListener('click', openCatMgrCreate);
 
+        // Arrastar e soltar para reordenar categorias e subcategorias
+        initCatTreeDnd();
+
         // Editar/excluir categoria e subcategoria (delegação na árvore)
         $('#catMgrTree').addEventListener('click', (e) => {
             const editBtn = e.target.closest('.tree-edit');
@@ -2130,6 +2578,7 @@
         initCategoryPicker();
         initCategoryManager();
         initShelfPicker();
+        initPositionBoard();
         $('#btnNovoProduto').addEventListener('click', openCreateModal);
         $('#btnNovoCombo').addEventListener('click', openCreateComboModal);
         $('#btnCloseModal').addEventListener('click', closeModal);
@@ -2221,12 +2670,42 @@
 
         // Filtros
         $('#filterSearch').addEventListener('input', (e) => {
+            const term = e.target.value.trim();
+            // sugestões ao vivo (dropdown) — antes mesmo de aplicar o filtro
+            handleSearchSuggest(term);
+            // filtro da tabela (debounce um pouco maior, para não pesar)
             clearTimeout(state.searchDebounce);
             state.searchDebounce = setTimeout(() => {
-                state.filters.q = e.target.value.trim();
+                state.filters.q = term;
                 state.page = 1;
                 loadProducts();
             }, 350);
+        });
+        // Navegação por teclado nas sugestões
+        $('#filterSearch').addEventListener('keydown', (e) => {
+            const box = $('#searchSuggestions');
+            if (box.hidden) return;
+            if (e.key === 'ArrowDown') { e.preventDefault(); moveSuggestion(1); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); moveSuggestion(-1); }
+            else if (e.key === 'Enter' && searchSuggest.active >= 0) { e.preventDefault(); chooseSuggestion(searchSuggest.active); }
+            else if (e.key === 'Escape') { closeSearchSuggestions(); }
+        });
+        // Reabrir as sugestões ao focar, se já houver texto
+        $('#filterSearch').addEventListener('focus', (e) => {
+            const term = e.target.value.trim();
+            if (term.length >= 2) handleSearchSuggest(term);
+        });
+        // Escolher uma sugestão (mousedown para não perder o clique antes do blur)
+        $('#searchSuggestions').addEventListener('mousedown', (e) => {
+            const btn = e.target.closest('.search-suggestion');
+            if (!btn) return;
+            e.preventDefault();
+            chooseSuggestion(Number(btn.dataset.i));
+        });
+        // Clique fora do campo de busca fecha as sugestões
+        document.addEventListener('click', (e) => {
+            const field = $('.field--search');
+            if (field && !e.composedPath().includes(field)) closeSearchSuggestions();
         });
         $('#filterLine').addEventListener('change', (e) => {
             state.filters.line = e.target.value;
