@@ -106,10 +106,11 @@
             });
     }
 
-    /* ── Seletor de categoria ──
+    /* ── Seletor de categoria (dentro do formulário de produto) ──
        No painel, "categoria" = linha (product_lines) e "subcategoria" = categories.
-       creating: null | 'nova-linha' | slug da linha que recebe a nova subcategoria. */
-    const catPicker = { open: false, creating: null };
+       Usa a mesma árvore do gerenciador da página (renderCatTreeInto, modo select).
+       type: tipo escolhido na tela de criação ('line' | 'sub'). */
+    const catPicker = { open: false, type: 'line' };
 
     /** Chamado quando as listas são (re)carregadas: mantém o campo em sincronia. */
     function renderCategorySelectInForm() {
@@ -137,47 +138,29 @@
 
     function toggleCatPanel(open) {
         catPicker.open = open;
-        catPicker.creating = null;
         $('#catPanel').hidden = !open;
         $('#catTrigger').setAttribute('aria-expanded', String(open));
-        if (open) renderCatPanel();
-    }
-
-    /** Linha "+ nova ...": vira um campo de texto quando é a que está sendo criada. */
-    function newRowHtml(target, label, placeholder) {
-        if (catPicker.creating === target) {
-            return '<input type="text" class="cat-new" maxlength="80" placeholder="' + placeholder + '">';
+        if (open) {
+            showCatPickView('tree');
+            renderCatPanel();
+            setTimeout(() => { const s = $('#catSearch'); if (s) s.focus(); }, 50);
         }
-        return '<button type="button" class="cat-add" data-target="' + escapeAttr(target) + '">' + label + '</button>';
     }
 
+    /** Alterna entre a árvore (seleção) e o formulário de criação, dentro do painel. */
+    function showCatPickView(view) {
+        $$('.catmgr-view', $('#catPanel')).forEach((v) => { v.hidden = v.dataset.fview !== view; });
+        hideCatPickError();
+    }
+
+    /* Desenha o seletor do formulário usando a MESMA árvore do gerenciador
+       (modo "select"): categoria › subcategoria, subcategorias clicáveis. */
     function renderCatPanel() {
-        const term = $('#catSearch').value.trim().toLowerCase();
-        const box = $('#catPanelList');
-        box.innerHTML = '';
-        state.lines.forEach((line) => {
-            const subs = state.categories.filter((c) =>
-                c.line_slug === line.slug && (!term || c.name.toLowerCase().includes(term)));
-            if (term && !subs.length) return;
-            box.insertAdjacentHTML('beforeend', '<div class="cat-group">' + escapeHtml(line.name) + '</div>');
-            subs.forEach((c) => {
-                const selected = String(c.id) === $('#fCategory').value ? ' is-selected' : '';
-                box.insertAdjacentHTML('beforeend',
-                    '<button type="button" class="cat-opt' + selected + '" role="option" data-id="' + c.id + '">' +
-                    escapeHtml(c.name) + '<small>' + (c.product_count || 0) + '</small></button>');
-            });
-            box.insertAdjacentHTML('beforeend',
-                newRowHtml(line.slug, '+ Nova subcategoria', 'Nome da subcategoria + Enter'));
+        renderCatTreeInto($('#catPanelList'), {
+            term: $('#catSearch').value,
+            mode: 'select',
+            selectedId: $('#fCategory').value
         });
-        if (term && !box.children.length) {
-            box.innerHTML = '<p class="cat-empty">Nenhuma subcategoria encontrada.</p>';
-        }
-
-        // "+ Nova categoria" fica fixo no rodapé do painel, fora da lista rolável
-        $('#catPanelFooter').innerHTML = newRowHtml('nova-linha', '+ Nova categoria', 'Nome da categoria + Enter');
-
-        const input = $('#catPanel .cat-new');
-        if (input) input.focus();
     }
 
     /** Recarrega só linhas e categorias (os filtros da listagem atualizam ao recarregar a página). */
@@ -190,33 +173,92 @@
         state.categories = categories;
     }
 
-    /** Enter no campo "+ nova ...": cria a categoria ou a subcategoria na hora. */
-    async function submitNewCategory(input) {
-        const name = input.value.trim();
-        if (!name) return;
-        input.disabled = true;
-        clearFormError();
-                try {
-            const token = await getToken('Entre para criar uma nova categoria.');
-            if (!token) { input.disabled = false; return; }
-            if (catPicker.creating === 'nova-linha') {
-                const line = await window.AmoAPI.createLine({ name }, token);
-                await refreshCategoryData();
-                catPicker.creating = line.slug; // já pede a subcategoria dentro da nova categoria
-                renderCatPanel();
-            } else {
-                const cat = await window.AmoAPI.createCategory({ name, line_slug: catPicker.creating }, token);
-                await refreshCategoryData();
-                setCategory(cat.id);
+    /* ── Criação pelo seletor do formulário: o MESMO fluxo do gerenciador da
+       página — escolher o tipo (Categoria/Subcategoria) e, se for subcategoria,
+       a categoria-mãe. Ao criar, sincroniza os dois menus. ── */
+    function showCatPickError(message) {
+        const el = $('#catPickError');
+        if (el) { el.textContent = message; el.hidden = false; }
+    }
+    function hideCatPickError() {
+        const el = $('#catPickError');
+        if (el) el.hidden = true;
+    }
+
+    function openCatPickCreate() {
+        $('#catPickName').value = '';
+        populateCatPickParent();
+        setCatPickType('line');
+        showCatPickView('create');
+        setTimeout(() => $('#catPickName').focus(), 60);
+    }
+
+    function populateCatPickParent() {
+        const select = $('#catPickParent');
+        select.innerHTML = '<option value="">Selecione a categoria…</option>';
+        state.lines.forEach((line) => {
+            const opt = document.createElement('option');
+            opt.value = line.slug;
+            opt.textContent = line.name;
+            select.append(opt);
+        });
+    }
+
+    function setCatPickType(type) {
+        catPicker.type = type;
+        const isSub = type === 'sub';
+        $('#segPickLine').classList.toggle('is-active', !isSub);
+        $('#segPickSub').classList.toggle('is-active', isSub);
+        $('#segPickLine').setAttribute('aria-selected', String(!isSub));
+        $('#segPickSub').setAttribute('aria-selected', String(isSub));
+        $('#catPickParentBlock').hidden = !isSub;
+        $('#catPickNameLabel').textContent = isSub ? 'Nome da subcategoria *' : 'Nome da categoria *';
+        $('#catPickName').placeholder = isSub ? 'Ex: Shampoos' : 'Ex: Capilares';
+        hideCatPickError();
+    }
+
+    async function submitCatPickCreate() {
+        const isSub = catPicker.type === 'sub';
+        const name = $('#catPickName').value.trim();
+        hideCatPickError();
+        if (!name) { showCatPickError('Informe o nome.'); $('#catPickName').focus(); return; }
+        let parentSlug = '';
+        if (isSub) {
+            parentSlug = $('#catPickParent').value;
+            if (!parentSlug) { showCatPickError('Escolha a categoria onde a subcategoria vai entrar.'); $('#catPickParent').focus(); return; }
+        }
+        const btn = $('#btnCatPickCreate');
+        btn.disabled = true;
+        try {
+            const token = await getToken(isSub ? 'Entre para criar uma subcategoria.' : 'Entre para criar uma categoria.');
+            if (!token) { btn.disabled = false; return; }
+            let createdSub = null;
+            if (isSub) createdSub = await window.AmoAPI.createCategory({ name, line_slug: parentSlug }, token);
+            else await window.AmoAPI.createLine({ name }, token);
+            await refreshCategoryData();
+            syncCategoryMenus();
+            if (createdSub) {
+                // a subcategoria nova já entra selecionada no produto
+                setCategory(createdSub.id);
                 toggleCatPanel(false);
+            } else {
+                // categoria nova: volta à árvore para criar/escolher a subcategoria
+                showCatPickView('tree');
+                renderCatPanel();
             }
         } catch (err) {
             console.error(err);
-            input.disabled = false;
-            showFormError(err.status === 409
-                ? 'Já existe uma subcategoria com esse nome em outra categoria.'
-                : 'Não foi possível criar. Tente novamente.');
+            showCatPickError(err.status === 409 ? 'Já existe um item com esse nome.' : 'Não foi possível criar agora. Tente novamente.');
+        } finally {
+            btn.disabled = false;
         }
+    }
+
+    /** Mantém os dois menus de categoria (gerenciador da página + seletor do
+        formulário) sempre iguais depois de criar/renomear/excluir/reordenar. */
+    function syncCategoryMenus() {
+        if ($('#catMgrTree')) renderCatTree();
+        rebuildLineFilterOptions(); // atualiza filtros, o gatilho do form e o painel (se aberto)
     }
 
     function initCategoryPicker() {
@@ -225,22 +267,26 @@
         $('#catTrigger').addEventListener('click', () => toggleCatPanel(!catPicker.open));
         $('#catSearch').addEventListener('input', renderCatPanel);
 
-        picker.addEventListener('click', (e) => {
-            const opt = e.target.closest('.cat-opt');
-            const add = e.target.closest('.cat-add');
-            if (opt) {
-                setCategory(opt.dataset.id);
-                toggleCatPanel(false);
-            } else if (add) {
-                catPicker.creating = add.dataset.target;
-                renderCatPanel();
-            }
+        // Escolher uma subcategoria na árvore seleciona-a para o produto.
+        $('#catPanelList').addEventListener('click', (e) => {
+            const pick = e.target.closest('.tree-node--pick');
+            if (!pick) return;
+            setCategory(pick.dataset.id);
+            toggleCatPanel(false);
         });
 
+        // Fluxo de criação (igual ao gerenciador)
+        $('#btnCatPickNew').addEventListener('click', openCatPickCreate);
+        $('#btnCatPickBack').addEventListener('click', () => showCatPickView('tree'));
+        $('#btnCatPickCancel').addEventListener('click', () => showCatPickView('tree'));
+        $('#segPickLine').addEventListener('click', () => setCatPickType('line'));
+        $('#segPickSub').addEventListener('click', () => setCatPickType('sub'));
+        $('#btnCatPickCreate').addEventListener('click', submitCatPickCreate);
+
         picker.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+            if (e.key === 'Enter' && e.target.id === 'catPickName') {
                 e.preventDefault(); // não deixa o Enter avançar a etapa do formulário
-                if (e.target.classList.contains('cat-new')) submitNewCategory(e.target);
+                submitCatPickCreate();
             }
             if (e.key === 'Escape' && catPicker.open) {
                 e.stopPropagation();
@@ -2411,6 +2457,7 @@
         reordered.forEach((c, i) => { c.display_order = i + 1; });
         state.categories = others.concat(reordered);
         renderCatTree();
+        rebuildLineFilterOptions(); // reflete a nova ordem no filtro e no seletor do form
         persistTreeOrder('category', reordered.map((c) => ({ slug: c.slug, display_order: c.display_order })));
     }
 
@@ -2488,15 +2535,23 @@
         });
     }
 
-    /** Desenha a árvore categoria › subcategoria (com busca) e os botões de ação. */
-    function renderCatTree() {
-        hideCatMgrTreeError();
-        const term = $('#catMgrSearch').value.trim().toLowerCase();
-        const tree = $('#catMgrTree');
+    /* Renderizador de árvore compartilhado pelo gerenciador da página e pelo
+       seletor do formulário — assim os dois menus têm a MESMA aparência.
+       opts.mode:
+         'manage' → com alça (grip), ações (renomear/excluir) e arraste.
+         'select' → subcategorias clicáveis para escolher (com check), sem ações.
+       opts.selectedId → id da subcategoria marcada (modo select). */
+    function renderCatTreeInto(tree, opts) {
+        if (!tree) return;
+        opts = opts || {};
+        const selectable = opts.mode === 'select';
+        const term = (opts.term || '').trim().toLowerCase();
         tree.innerHTML = '';
-        // Arrastar só faz sentido na lista completa: com busca ativa, some a alça.
-        const dragAttr = term ? '' : ' draggable="true"';
-        const gripHtml = term ? '' : treeGripHtml();
+        // Arrastar/ações só no gerenciador e só na lista completa (sem busca).
+        const canDrag = !selectable && !term;
+        const dragAttr = canDrag ? ' draggable="true"' : '';
+        const gripHtml = canDrag ? treeGripHtml() : '';
+        const actionsHtml = selectable ? '' : treeActionsHtml();
 
         let any = false;
         state.lines.forEach((line) => {
@@ -2515,25 +2570,36 @@
                 '<svg class="tree-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>' +
                 '<span class="tree-name">' + escapeHtml(line.name) + '</span>' +
                 '<small>' + lineProductCount(line.slug) + '</small>' +
-                treeActionsHtml() + '</div>';
+                actionsHtml + '</div>';
 
             if (subs.length) {
                 const ul = document.createElement('ul');
                 ul.className = 'tree-children';
                 subs.forEach((c) => {
                     const li = document.createElement('li');
-                    li.className = 'tree-node tree-node--sub';
+                    li.className = 'tree-node tree-node--sub' + (selectable ? ' tree-node--pick' : '');
                     li.dataset.type = 'sub';
                     li.dataset.slug = c.slug;
                     li.dataset.name = c.name;
                     li.dataset.lineSlug = line.slug; // escopo do reordenamento de subcategoria
-                    if (!term) li.draggable = true;
+                    if (selectable) {
+                        li.dataset.id = c.id;
+                        li.setAttribute('role', 'option');
+                        if (String(c.id) === String(opts.selectedId)) {
+                            li.classList.add('is-selected');
+                            li.setAttribute('aria-selected', 'true');
+                        }
+                    } else if (!term) {
+                        li.draggable = true;
+                    }
                     li.innerHTML =
                         gripHtml +
                         '<span class="tree-guide" aria-hidden="true"></span>' +
                         '<span class="tree-name">' + escapeHtml(c.name) + '</span>' +
                         '<small>' + (c.product_count || 0) + '</small>' +
-                        treeActionsHtml();
+                        (selectable
+                            ? '<svg class="tree-check" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l4 4 10-10"/></svg>'
+                            : actionsHtml);
                     ul.append(li);
                 });
                 node.append(ul);
@@ -2545,6 +2611,12 @@
         if (!any) {
             tree.innerHTML = '<p class="cat-empty">Nenhuma categoria ou subcategoria encontrada.</p>';
         }
+    }
+
+    /** Árvore do gerenciador da página (modo gerenciar: grip + ações + arraste). */
+    function renderCatTree() {
+        hideCatMgrTreeError();
+        renderCatTreeInto($('#catMgrTree'), { term: $('#catMgrSearch').value, mode: 'manage' });
     }
 
     /* ── Erro da tela de árvore (editar/excluir categoria) ── */

@@ -514,13 +514,55 @@
                                 <span class="cat-trigger-text" id="catTriggerText">Selecione…</span>
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
                             </button>
+                            <!-- Mesmo menu do gerenciador da página: árvore para escolher e
+                                 o fluxo "Nova categoria ou subcategoria" para criar. -->
                             <div class="cat-panel" id="catPanel" hidden>
-                                <div class="cat-search">
-                                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-                                    <input type="search" id="catSearch" placeholder="Buscar subcategoria…" autocomplete="off">
+                                <!-- Tela 1: árvore categoria › subcategoria (seleção) -->
+                                <div class="catmgr-view" data-fview="tree">
+                                    <div class="cat-search">
+                                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                                        <input type="search" id="catSearch" placeholder="Buscar categoria ou subcategoria…" autocomplete="off">
+                                    </div>
+                                    <div class="cat-tree" id="catPanelList" role="listbox"></div>
+                                    <div class="cat-footer">
+                                        <button type="button" class="cat-add cat-add--new" id="btnCatPickNew">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                                            Nova categoria ou subcategoria
+                                        </button>
+                                    </div>
                                 </div>
-                                <div class="cat-list" id="catPanelList" role="listbox"></div>
-                                <div class="cat-footer" id="catPanelFooter"></div>
+
+                                <!-- Tela 2: criação (tipo e, se subcategoria, a categoria-mãe) -->
+                                <div class="catmgr-view" data-fview="create" hidden>
+                                    <div class="catmgr-create-head">
+                                        <button type="button" class="icon-btn" id="btnCatPickBack" aria-label="Voltar">
+                                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+                                        </button>
+                                        <strong>Nova categoria ou subcategoria</strong>
+                                    </div>
+                                    <div class="catmgr-create-body">
+                                        <div class="seg" role="tablist" aria-label="Tipo de item">
+                                            <button type="button" class="seg-btn is-active" id="segPickLine" data-type="line" role="tab" aria-selected="true">Categoria</button>
+                                            <button type="button" class="seg-btn" id="segPickSub" data-type="sub" role="tab" aria-selected="false">Subcategoria</button>
+                                        </div>
+                                        <label class="field-block" id="catPickParentBlock" hidden>
+                                            <span>Anexar à categoria *</span>
+                                            <select id="catPickParent">
+                                                <option value="">Selecione a categoria…</option>
+                                            </select>
+                                            <small>A subcategoria entra dentro desta categoria.</small>
+                                        </label>
+                                        <label class="field-block">
+                                            <span id="catPickNameLabel">Nome da categoria *</span>
+                                            <input type="text" id="catPickName" maxlength="80" autocomplete="off" placeholder="Ex: Capilares">
+                                        </label>
+                                        <p class="form-error cat-manager-error" id="catPickError" hidden></p>
+                                        <div class="catmgr-create-actions">
+                                            <button type="button" class="btn btn--ghost" id="btnCatPickCancel">Cancelar</button>
+                                            <button type="button" class="btn btn--primary" id="btnCatPickCreate">Criar</button>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                         </div>
                     </section>

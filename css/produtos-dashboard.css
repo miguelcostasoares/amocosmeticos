@@ -74,7 +74,10 @@
 }
 
 .btn--danger:hover {
-    background: #8a3540;
+    /* rosa profundo e limpo (sem o tom "barro" do hover antigo) + leve destaque */
+    background: #912e44;
+    color: var(--white);
+    box-shadow: 0 6px 18px rgba(168, 67, 79, .34);
 }
 
 .btn--add {
@@ -2322,7 +2325,7 @@ progress {
 }
 
 .btn--hold.is-holding {
-    background: #8a3540;
+    background: #912e44;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2415,7 +2418,7 @@ progress {
 }
 
 .tree-confirm-yes:hover {
-    background: #8a3540;
+    background: #912e44;
 }
 
 .tree-confirm-no:hover {
@@ -3215,4 +3218,48 @@ progress {
         transition: none;
         transform: scaleX(0);
     }
+}
+
+
+/* ═══════════════════════════════════════════════════════════════
+   (jan/2027) Seletor de categoria do formulário = menu do gerenciador
+   A mesma árvore categoria › subcategoria, agora em modo "escolher".
+   ═══════════════════════════════════════════════════════════════ */
+
+/* no seletor, a categoria é só um cabeçalho (não é clicável) */
+#catPanelList .tree-node--cat { cursor: default; }
+
+/* subcategoria clicável para escolher */
+.tree-node--pick {
+    border-radius: 8px;
+    padding: 6px 8px 6px 0;
+    cursor: pointer;
+    transition: background .15s ease;
+}
+
+.tree-node--pick:hover {
+    background: var(--lilas-ghost);
+}
+
+.tree-node--pick.is-selected {
+    background: var(--lilas-ghost);
+    font-weight: 700;
+    color: var(--plum);
+}
+
+/* check à direita — reservado no layout e só visível quando selecionado */
+.tree-check {
+    flex: none;
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: var(--lilas-deep);
+    stroke-width: 2.4;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0;
+}
+
+.tree-node--pick.is-selected .tree-check {
+    opacity: 1;
 }
