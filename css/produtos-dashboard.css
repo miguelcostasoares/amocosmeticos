@@ -3092,6 +3092,14 @@ progress {
     color: #ffd9dd;
 }
 
+.toast--success .toast-ico {
+    color: #8fe3b0;
+}
+
+.toast--info .toast-ico {
+    color: var(--lilas-light);
+}
+
 .toast-body {
     flex: 1;
     min-width: 0;

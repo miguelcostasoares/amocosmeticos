@@ -237,6 +237,11 @@
             else await window.AmoAPI.createLine({ name }, token);
             await refreshCategoryData();
             syncCategoryMenus();
+            showToast({
+                type: 'success',
+                title: isSub ? 'Subcategoria criada' : 'Categoria criada',
+                text: '“' + name + '” foi adicionada.'
+            });
             if (createdSub) {
                 // a subcategoria nova já entra selecionada no produto
                 setCategory(createdSub.id);
@@ -535,12 +540,18 @@
         try {
             const token = await getToken('Entre para alterar o status do produto.');
             if (!token) return;
-            await window.AmoAPI.toggleProductStatus(product.slug, !product.is_active, token);
+            const nowActive = !product.is_active;
+            await window.AmoAPI.toggleProductStatus(product.slug, nowActive, token);
             loadProducts();
             loadSummary();
+            showToast({
+                type: 'success',
+                title: nowActive ? 'Produto ativado' : 'Produto desativado',
+                text: '“' + product.name + '” agora está ' + (nowActive ? 'visível na loja.' : 'oculto da loja.')
+            });
         } catch (err) {
             console.error(err);
-            alert('Não foi possível alterar o status do produto.');
+            showErrorToast('Não foi possível alterar o status do produto.');
         }
     }
 
@@ -891,22 +902,42 @@
         $('#toastCloseBtn', toast).addEventListener('click', commitPendingDelete);
     }
 
-    function showErrorToast(message) {
+    /* Toast genérico (sucesso / erro / info) no canto inferior esquerdo — mesmo
+       host e visual da notificação de exclusão. Some sozinho após `duration` ms
+       (0 = não some). Substitui qualquer toast que esteja aparecendo. */
+    const TOAST_ICONS = {
+        success: '<path d="M20 6 9 17l-5-5"/>',
+        error: '<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+        info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
+    };
+    function showToast(opts) {
+        opts = opts || {};
         const host = $('#toastHost');
         if (!host) return;
+        const type = opts.type || 'success';
         host.innerHTML = '';
         const toast = document.createElement('div');
-        toast.className = 'toast toast--error';
-        toast.setAttribute('role', 'alert');
+        toast.className = 'toast toast--' + type;
+        toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
         toast.innerHTML =
-            '<span class="toast-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></span>' +
-            '<span class="toast-body"><span class="toast-text">' + escapeHtml(message) + '</span></span>' +
+            '<span class="toast-ico" aria-hidden="true"><svg viewBox="0 0 24 24">' +
+                (TOAST_ICONS[type] || TOAST_ICONS.success) + '</svg></span>' +
+            '<span class="toast-body">' +
+                (opts.title ? '<strong class="toast-title">' + escapeHtml(opts.title) + '</strong>' : '') +
+                (opts.text ? '<span class="toast-text">' + escapeHtml(opts.text) + '</span>' : '') +
+            '</span>' +
             '<button type="button" class="toast-close" aria-label="Fechar aviso">' +
                 '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
         host.append(toast);
         requestAnimationFrame(() => toast.classList.add('is-in'));
         $('.toast-close', toast).addEventListener('click', dismissToast);
-        setTimeout(dismissToast, 5000);
+        const dur = opts.duration == null ? 4000 : opts.duration;
+        if (dur > 0) setTimeout(() => { if (toast.isConnected) dismissToast(); }, dur);
+    }
+
+    /** Atalho para um toast de erro. */
+    function showErrorToast(message) {
+        showToast({ type: 'error', text: message, duration: 5000 });
     }
 
     function dismissToast() {
@@ -2228,6 +2259,10 @@
         saveBtn.disabled = true;
         saveBtn.textContent = 'Salvando…';
 
+        // guardamos antes de fechar o modal (closeModal zera o formState)
+        const wasEditing = !!formState.editingSlug;
+        const wasCombo = formState.comboMode;
+        const itemName = $('#fName').value.trim();
         try {
             const saved = formState.editingSlug
                 ? await window.AmoAPI.updateProduct(formState.editingSlug, payload, authToken)
@@ -2241,7 +2276,17 @@
             closeModal();
             loadProducts();
             loadSummary();
-            if (weeklyWarn) $('#status').textContent = weeklyWarn;
+            // Notificação de sucesso (canto inferior esquerdo)
+            const tipo = wasCombo ? 'Combo' : 'Produto';
+            if (weeklyWarn) {
+                showToast({ type: 'info', title: tipo + (wasEditing ? ' atualizado' : ' criado'), text: weeklyWarn, duration: 6000 });
+            } else {
+                showToast({
+                    type: 'success',
+                    title: tipo + (wasEditing ? ' atualizado' : ' criado'),
+                    text: itemName ? '“' + itemName + '” foi ' + (wasEditing ? 'salvo' : 'adicionado') + ' com sucesso.' : ''
+                });
+            }
         } catch (err) {
             console.error(err);
             const details = err.message || 'Não foi possível salvar o produto.';
@@ -2670,6 +2715,11 @@
             await refreshCategoryData();
             rebuildLineFilterOptions();
             renderCatTree();
+            showToast({
+                type: 'success',
+                title: type === 'line' ? 'Categoria renomeada' : 'Subcategoria renomeada',
+                text: 'Agora chama-se “' + newName + '”.'
+            });
         } catch (err) {
             console.error(err);
             renderCatTree();
@@ -2702,6 +2752,11 @@
     }
 
     async function saveCatDelete(type, slug) {
+        // nome guardado antes de apagar, para a notificação
+        const item = type === 'line'
+            ? state.lines.find((l) => l.slug === slug)
+            : state.categories.find((c) => c.slug === slug);
+        const itemName = item ? item.name : '';
         try {
             const token = await getToken(type === 'line'
                 ? 'Entre para excluir a categoria.'
@@ -2712,6 +2767,11 @@
             await refreshCategoryData();
             rebuildLineFilterOptions();
             renderCatTree();
+            showToast({
+                type: 'success',
+                title: type === 'line' ? 'Categoria excluída' : 'Subcategoria excluída',
+                text: itemName ? '“' + itemName + '” foi removida.' : ''
+            });
         } catch (err) {
             console.error(err);
             renderCatTree();
@@ -2795,6 +2855,11 @@
             rebuildLineFilterOptions();
             showCatMgrView('tree');
             renderCatTree();
+            showToast({
+                type: 'success',
+                title: isSub ? 'Subcategoria criada' : 'Categoria criada',
+                text: '“' + name + '” foi adicionada.'
+            });
         } catch (err) {
             console.error(err);
             showCatMgrError(err.status === 409
