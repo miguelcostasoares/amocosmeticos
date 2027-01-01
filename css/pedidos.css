@@ -1,0 +1,601 @@
+/* ══════════════════════════════════════════════════════════════
+   AMO COSMÉTICOS — PAINEL ADMIN · página de Pedidos
+   Estilos exclusivos da tela de Pedidos: grupos de KPIs, botão de
+   filtro, drawer de detalhamento, contato com cliente e pedido
+   manual. Reaproveita as variáveis e componentes de dashboard.css;
+   nenhuma cor é fixada fora das variáveis do :root.
+   ══════════════════════════════════════════════════════════════ */
+
+/* ───────────────────── Cabeçalho com ações ───────────────────── */
+.page-head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+/* ───────────────────── Grupos de KPIs ─────────────────────────
+   O resumo foi separado em dois blocos com sentido próprio:
+   "Resumo geral" (4 cartões de destaque) e "Por etapa" (tiles
+   menores e clicáveis, que filtram a tabela). */
+.kpis--pedidos {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+/* Faixa colorida à esquerda de cada cartão de resumo */
+.kpi-card--orders::before { background: var(--lilas-deep); }
+.kpi-card--revenue-total::before { background: var(--gold); }
+.kpi-card--ticket-med::before { background: var(--lilas); }
+.kpi-card--await::before { background: var(--warn); }
+
+.kpi-icon--orders { background: var(--lilas-ghost); color: var(--lilas-deep); }
+.kpi-icon--revenue-total { background: #f6efe0; color: var(--gold); }
+.kpi-icon--ticket-med { background: var(--lilas-ghost); color: var(--lilas-deep); }
+.kpi-icon--await { background: var(--warn-soft); color: var(--warn); }
+
+.kpi-card--await dd { color: var(--warn); }
+
+/* Tira de etapas: tiles menores, em linha, clicáveis para filtrar */
+.ped-steps {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    list-style: none;
+    padding: 0;
+}
+.ped-steps li { display: flex; }
+.ped-step {
+    position: relative;
+    width: 224px;
+    height: 96px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 16px 18px 16px 22px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    box-shadow: var(--shadow-xs);
+    cursor: pointer;
+    overflow: hidden;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    transition: transform var(--ease), box-shadow var(--ease), border-color var(--ease);
+}
+/* Faixa colorida à esquerda separa visualmente cada etapa */
+.ped-step::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--muted-soft);
+}
+.ped-step:hover { transform: translateY(-2px); box-shadow: var(--shadow-sm); border-color: var(--lilas-light); }
+.ped-step.is-active {
+    border-color: var(--lilas-deep);
+    box-shadow: inset 0 0 0 1px var(--lilas-deep), var(--shadow-sm);
+}
+.ped-step__dot {
+    width: 9px; height: 9px; border-radius: var(--r-full);
+    background: var(--muted-soft); flex: none;
+}
+.ped-step__top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ped-step__label { font-size: .78rem; color: var(--muted); font-weight: 600; }
+.ped-step strong {
+    font-size: 1.7rem; font-weight: 700; color: var(--plum);
+    line-height: 1; font-variant-numeric: tabular-nums; flex: none;
+}
+/* Cor do marcador e da faixa por etapa */
+.ped-step--await .ped-step__dot,  .ped-step--await::before  { background: var(--warn-dot); }
+.ped-step--paid  .ped-step__dot,  .ped-step--paid::before   { background: var(--ok-dot); }
+.ped-step--ship  .ped-step__dot,  .ped-step--ship::before   { background: var(--lilas-light); }
+.ped-step--done  .ped-step__dot,  .ped-step--done::before   { background: var(--ok); }
+.ped-step--cancel .ped-step__dot, .ped-step--cancel::before { background: var(--danger-dot); }
+
+/* ───────────────────── Barra de ferramentas / Filtro ─────────── */
+.tbl-toolbar { flex-wrap: wrap; }
+
+.filter-box { position: relative; }
+
+.btn-filter .filter-count {
+    display: inline-grid; place-items: center;
+    min-width: 18px; height: 18px; padding: 0 5px;
+    margin-left: 2px;
+    background: var(--lilas-deep); color: #fff;
+    border-radius: var(--r-full);
+    font-size: .68rem; font-weight: 700;
+}
+
+/* Popover de filtros */
+.filter-pop {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 40;
+    width: min(300px, 86vw);
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-lg);
+    padding: 16px;
+    transform-origin: top right;
+    animation: popIn var(--ease);
+}
+@keyframes popIn {
+    from { opacity: 0; transform: translateY(-6px) scale(.98); }
+    to   { opacity: 1; transform: none; }
+}
+.filter-pop[hidden] { display: none; }
+.filter-group + .filter-group { margin-top: 14px; }
+.filter-group > span {
+    display: block;
+    font-size: .72rem; font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 8px;
+}
+.filter-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.filter-opt {
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-full);
+    background: var(--bg-deep);
+    color: var(--muted);
+    font-size: .78rem; font-weight: 500;
+    cursor: pointer;
+    transition: var(--ease);
+}
+.filter-opt:hover { color: var(--lilas-deep); border-color: var(--lilas-light); }
+.filter-opt.is-active {
+    background: var(--lilas-deep); border-color: var(--lilas-deep); color: #fff;
+}
+.filter-foot {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-top: 16px; padding-top: 14px;
+    border-top: 1px solid var(--border-soft);
+}
+.filter-clear {
+    background: none; border: none; cursor: pointer;
+    font: inherit; font-size: .8rem; color: var(--muted);
+    text-decoration: underline; text-underline-offset: 2px;
+}
+.filter-clear:hover { color: var(--danger); }
+
+/* Pills de filtros ativos, abaixo da barra */
+.active-filters {
+    display: flex; flex-wrap: wrap; gap: 8px;
+    margin: -4px 0 4px;
+}
+.active-filters[hidden] { display: none; }
+.filter-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 6px 4px 12px;
+    background: var(--lilas-ghost); color: var(--lilas-deep);
+    border-radius: var(--r-full);
+    font-size: .76rem; font-weight: 600;
+}
+.filter-pill button {
+    display: grid; place-items: center;
+    width: 18px; height: 18px;
+    border: none; border-radius: var(--r-full);
+    background: transparent; color: inherit; cursor: pointer;
+}
+.filter-pill button:hover { background: var(--lilas-light); color: var(--plum); }
+.filter-pill svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 2.2; }
+
+/* Linha de pedido manual ganha um selo discreto */
+.tag--manual { background: #ece7f5; color: #6b4ea0; }
+.row-flag {
+    display: inline-block; margin-left: 6px;
+    font-size: .64rem; font-weight: 700; letter-spacing: .02em;
+    color: #6b4ea0; background: #ece7f5;
+    padding: 1px 6px; border-radius: var(--r-full);
+    vertical-align: middle;
+}
+
+/* ───────────────────── Drawer de detalhamento ────────────────── */
+.ped-drawer {
+    position: fixed; inset: 0;
+    z-index: 1200;
+    display: flex; justify-content: flex-end;
+}
+.ped-drawer[hidden] { display: none; }
+.ped-drawer__backdrop {
+    position: absolute; inset: 0;
+    background: rgba(45, 33, 48, .38);
+    opacity: 0;
+    transition: opacity var(--ease);
+}
+.ped-drawer.is-open .ped-drawer__backdrop { opacity: 1; }
+.ped-drawer__panel {
+    position: relative;
+    width: min(560px, 100vw);
+    max-width: 100vw;
+    height: 100%;
+    background: var(--bg);
+    box-shadow: var(--shadow-lg);
+    overflow-y: auto;
+    transform: translateX(100%);
+    transition: transform var(--ease-slow);
+    display: flex; flex-direction: column;
+}
+.ped-drawer.is-open .ped-drawer__panel { transform: none; }
+@media (prefers-reduced-motion: reduce) {
+    .ped-drawer__backdrop, .ped-drawer__panel { transition: none; }
+    .ped-drawer__panel { transform: none; }
+    .filter-pop { animation: none; }
+}
+
+.ped-drawer__close {
+    position: absolute; top: 16px; right: 16px;
+    display: grid; place-items: center;
+    width: 36px; height: 36px;
+    border: 1px solid var(--border); border-radius: var(--r-full);
+    background: var(--card); color: var(--muted);
+    cursor: pointer; z-index: 2;
+    transition: var(--ease);
+}
+.ped-drawer__close:hover { border-color: var(--lilas-light); color: var(--lilas-deep); }
+.ped-drawer__close svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* Cabeçalho do drawer */
+.dw-head {
+    padding: 26px 26px 22px;
+    background:
+        radial-gradient(520px 200px at 100% -40%, var(--lilas-whisper), transparent 70%),
+        var(--card);
+    border-bottom: 1px solid var(--border);
+}
+.dw-eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: .74rem; font-weight: 600; color: var(--lilas-deep);
+}
+.dw-head h2 {
+    font-family: var(--serif);
+    font-size: 1.7rem; font-weight: 600; color: var(--plum);
+    line-height: 1.12; margin: 8px 0 4px;
+}
+.dw-head .dw-meta { font-size: .82rem; color: var(--muted); }
+.dw-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+
+/* Corpo com seções */
+.dw-body { padding: 22px 26px 30px; display: flex; flex-direction: column; gap: 26px; }
+.dw-section__title {
+    display: flex; align-items: center; gap: 10px;
+    font-size: .76rem; font-weight: 700; color: var(--muted);
+    margin-bottom: 12px;
+}
+.dw-section__title::after { content: ""; flex: 1; height: 1px; background: var(--border-soft); }
+
+/* Fluxo de etapas dentro do drawer (vertical, mais legível) */
+.dw-flow { display: flex; flex-direction: column; gap: 0; }
+.dw-flow-step {
+    position: relative;
+    display: grid; grid-template-columns: 30px 1fr; gap: 12px;
+    padding-bottom: 16px;
+}
+.dw-flow-step:last-child { padding-bottom: 0; }
+.dw-flow-step::before {
+    content: ""; position: absolute;
+    left: 14px; top: 28px; bottom: -2px;
+    width: 2px; background: var(--border);
+}
+.dw-flow-step:last-child::before { display: none; }
+.dw-flow-step__mark {
+    width: 30px; height: 30px; border-radius: var(--r-full);
+    display: grid; place-items: center;
+    background: var(--bg-deep); color: var(--muted-soft);
+    font-size: .82rem; font-weight: 700;
+    border: 2px solid var(--border);
+    z-index: 1;
+}
+.dw-flow-step__mark svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.4; }
+.dw-flow-step__text { align-self: center; }
+.dw-flow-step__name { font-weight: 600; color: var(--plum); font-size: .92rem; }
+.dw-flow-step__hint { font-size: .74rem; color: var(--muted); }
+.dw-flow-step.is-done .dw-flow-step__mark { background: var(--ok); color: #fff; border-color: var(--ok); }
+.dw-flow-step.is-done::before { background: var(--ok-dot); }
+.dw-flow-step.is-current .dw-flow-step__mark {
+    background: var(--lilas-deep); color: #fff; border-color: var(--lilas-deep);
+    box-shadow: 0 0 0 4px var(--lilas-ghost);
+}
+.dw-flow-step.is-current .dw-flow-step__name { color: var(--lilas-deep); }
+.dw-flow--canceled .dw-flow-step__mark { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-dot); }
+
+/* Controles de etapa manual */
+.dw-flow-controls {
+    display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px;
+    padding: 14px; border-radius: var(--r-md);
+    background: #f6f2fb; border: 1px dashed #c9b8e4;
+}
+.dw-flow-controls p {
+    flex-basis: 100%; font-size: .74rem; color: #6b4ea0; margin: 0 0 2px;
+}
+.dw-flow-controls .btn--danger-ghost {
+    margin-left: auto; color: var(--danger); border-color: var(--danger-soft);
+}
+.dw-flow-controls .btn--danger-ghost:hover { border-color: var(--danger-dot); color: var(--danger); box-shadow: none; }
+
+/* Itens do pedido — cada produto detalhado ao máximo */
+.dw-items { display: flex; flex-direction: column; gap: 12px; }
+.dw-item {
+    display: grid;
+    grid-template-columns: 58px 1fr;
+    gap: 14px;
+    padding: 14px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+}
+.dw-item__thumb {
+    width: 58px; height: 58px; border-radius: var(--r-sm);
+    object-fit: cover; background: var(--lilas-ghost);
+    display: grid; place-items: center;
+    color: var(--lilas-deep); font-family: var(--serif);
+    font-size: 1.1rem; font-weight: 600; overflow: hidden;
+}
+.dw-item__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.dw-item__body { min-width: 0; }
+.dw-item__name { font-weight: 600; color: var(--plum); font-size: .95rem; line-height: 1.25; }
+.dw-item__row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.dw-item__price { font-weight: 700; color: var(--plum); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dw-item__meta { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.dw-chip {
+    font-size: .7rem; font-weight: 600; color: var(--muted);
+    background: var(--bg-deep); border-radius: var(--r-full);
+    padding: 3px 9px;
+}
+.dw-chip--sku { font-family: var(--sans); letter-spacing: .02em; }
+.dw-chip--stock-ok { background: var(--ok-soft); color: var(--ok); }
+.dw-chip--stock-low { background: var(--warn-soft); color: var(--warn); }
+.dw-chip--stock-out { background: var(--danger-soft); color: var(--danger); }
+.dw-item__desc { font-size: .8rem; color: var(--muted); line-height: 1.5; margin: 6px 0 0; }
+.dw-item__calc { font-size: .74rem; color: var(--muted-soft); margin-top: 6px; }
+
+/* Totais financeiros */
+.dw-totais { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.dw-totais li {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 9px 0; border-bottom: 1px solid var(--border-soft);
+    font-size: .88rem; color: var(--muted);
+}
+.dw-totais li strong { color: var(--plum); font-weight: 600; font-variant-numeric: tabular-nums; }
+.dw-totais .is-neg strong { color: var(--ok); }
+.dw-totais .is-coupon strong { color: var(--gold); }
+.dw-totais .is-total {
+    border-bottom: none; border-top: 2px solid var(--border);
+    margin-top: 4px; padding-top: 14px;
+    font-size: 1rem; color: var(--plum); font-weight: 700;
+}
+.dw-totais .is-total strong { font-size: 1.25rem; }
+
+/* Bloco do cliente + contato */
+.dw-customer {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--r-md); padding: 16px;
+}
+.dw-customer__head { display: flex; align-items: center; gap: 12px; }
+.dw-customer__av {
+    width: 44px; height: 44px; border-radius: var(--r-full);
+    display: grid; place-items: center; flex: none;
+    background: var(--lilas-ghost); color: var(--lilas-deep);
+    font-weight: 700; font-size: .95rem;
+}
+.dw-customer__name { font-weight: 600; color: var(--plum); }
+.dw-customer__name small { display: block; font-weight: 400; font-size: .76rem; color: var(--muted); margin-top: 1px; }
+.dw-customer__lines { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+.dw-customer__lines li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--border-soft); font-size: .84rem; }
+.dw-customer__lines li:last-child { border-bottom: none; }
+.dw-customer__lines span { color: var(--muted); }
+.dw-customer__lines strong { color: var(--plum); font-weight: 600; text-align: right; word-break: break-word; }
+.dw-contact { display: flex; gap: 10px; margin-top: 14px; }
+.dw-contact .btn { flex: 1; justify-content: center; }
+.btn--whats { background: #25d366; border-color: #25d366; color: #fff; }
+.btn--whats:hover { background: #1fb457; border-color: #1fb457; color: #fff; box-shadow: var(--shadow-sm); }
+.btn--mail { background: var(--plum); border-color: var(--plum); color: #fff; }
+.btn--mail:hover { background: var(--plum-soft); border-color: var(--plum-soft); color: #fff; box-shadow: var(--shadow-sm); }
+
+/* Observação / aviso de dados ausentes dentro do drawer */
+.dw-note {
+    display: flex; gap: 10px; align-items: flex-start;
+    padding: 12px 14px; border-radius: var(--r-md);
+    background: var(--lilas-whisper); border: 1px solid var(--border-soft);
+    font-size: .8rem; color: var(--muted); line-height: 1.5;
+}
+.dw-note svg { width: 16px; height: 16px; flex: none; margin-top: 2px; fill: none; stroke: var(--lilas-deep); stroke-width: 1.8; }
+
+/* ───────────────────── Formulário de pedido manual ───────────── */
+.mo-form { display: flex; flex-direction: column; gap: 18px; }
+.mo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.mo-field { display: flex; flex-direction: column; gap: 5px; }
+.mo-field.is-full { grid-column: 1 / -1; }
+.mo-field > span { font-size: .78rem; font-weight: 600; color: var(--plum-soft); }
+.mo-field input, .mo-field select, .mo-field textarea {
+    font: inherit; font-size: .86rem;
+    padding: 9px 12px;
+    border: 1px solid var(--border); border-radius: var(--r-sm);
+    background: var(--card); color: var(--plum);
+    width: 100%;
+}
+.mo-field input:focus, .mo-field select:focus, .mo-field textarea:focus {
+    outline: none; border-color: var(--lilas-deep);
+    box-shadow: 0 0 0 3px var(--lilas-ghost);
+}
+.mo-field textarea { resize: vertical; min-height: 60px; }
+
+.mo-lines-title { display: block; font-size: .78rem; font-weight: 600; color: var(--plum-soft); margin-bottom: 8px; }
+.mo-lines { display: flex; flex-direction: column; gap: 10px; }
+.mo-line {
+    display: grid;
+    grid-template-columns: 1fr 78px 96px 32px;
+    gap: 8px; align-items: end;
+}
+.mo-line .mo-field > span { font-size: .7rem; }
+.mo-line-del {
+    display: grid; place-items: center;
+    width: 32px; height: 38px;
+    border: 1px solid var(--border); border-radius: var(--r-sm);
+    background: var(--card); color: var(--muted); cursor: pointer;
+    transition: var(--ease);
+}
+.mo-line-del:hover { border-color: var(--danger-dot); color: var(--danger); }
+.mo-line-del svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+.mo-add {
+    align-self: flex-start;
+    background: none; border: 1px dashed var(--lilas-light);
+    color: var(--lilas-deep); border-radius: var(--r-sm);
+    padding: 9px 14px; font: inherit; font-size: .82rem; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
+    transition: var(--ease);
+}
+.mo-add:hover { background: var(--lilas-whisper); border-color: var(--lilas-deep); }
+.mo-add svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+.mo-summary {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 14px 16px; border-radius: var(--r-md);
+    background: var(--lilas-whisper); border: 1px solid var(--border-soft);
+}
+.mo-summary span { font-size: .82rem; color: var(--muted); }
+.mo-summary strong { font-size: 1.3rem; color: var(--plum); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+.mo-actions { display: flex; justify-content: flex-end; gap: 10px; }
+.mo-error { color: var(--danger); font-size: .8rem; margin: 0; }
+.mo-error[hidden] { display: none; }
+
+/* ───────────────────── Responsividade ────────────────────────── */
+@media (max-width: 1080px) {
+    .kpis--pedidos { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 680px) {
+    .mo-grid { grid-template-columns: 1fr; }
+    .mo-line { grid-template-columns: 1fr 1fr; }
+    .dw-contact { flex-direction: column; }
+}
+@media (max-width: 540px) {
+    .kpis--pedidos { grid-template-columns: 1fr; }
+    .dw-head, .dw-body { padding-left: 18px; padding-right: 18px; }
+    .page-head-actions { width: 100%; justify-content: stretch; }
+    .page-head-actions .page-updated { order: 2; }
+    .page-head-actions .btn { flex: 1 1 auto; justify-content: center; }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   AJUSTES v2 — botões no padrão da página de Produtos, cabeçalho
+   do page-head e refino do menu de filtros.
+   ══════════════════════════════════════════════════════════════ */
+
+/* Botões com o MESMO aspecto do "Novo produto" (retângulo 10px, 42px).
+   Sobrescreve o botão-pílula herdado de dashboard.css, deixando todos
+   os botões da tela com a mesma proporção. */
+.btn {
+    gap: 8px;
+    height: 42px;
+    padding: 0 18px;
+    border-radius: 10px;
+    font-size: .88rem;
+    font-weight: 600;
+}
+.btn svg { width: 16px; height: 16px; stroke-width: 2.1; }
+.btn:active { transform: translateY(1px); }
+.btn--primary { background: var(--lilas-deep); border-color: var(--lilas-deep); color: var(--white); }
+.btn--primary:hover { background: #7f5d84; border-color: #7f5d84; color: var(--white); box-shadow: var(--shadow-sm); }
+
+/* Cabeçalho da página: timestamp e botão alinhados e proporcionais */
+.page-head-actions { justify-content: flex-end; }
+.page-head-actions .page-updated { margin: 0; line-height: 1.3; }
+
+/* Campo de busca na mesma altura dos botões (42px) */
+.tbl-search input { height: 42px; }
+.tbl-toolbar .filter-box { flex: none; }
+
+/* ── Cabeçalho do popover de filtros, com botão X ── */
+.filter-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; margin-bottom: 14px;
+    padding-bottom: 12px; border-bottom: 1px solid var(--border-soft);
+}
+.filter-head h4 {
+    font-family: var(--serif); font-size: 1.15rem; font-weight: 600;
+    color: var(--plum); margin: 0;
+}
+.filter-close {
+    display: grid; place-items: center;
+    width: 30px; height: 30px; flex: none;
+    border: 1px solid var(--border); border-radius: var(--r-full);
+    background: var(--card); color: var(--muted); cursor: pointer;
+    transition: var(--ease);
+}
+.filter-close:hover { border-color: var(--lilas-light); color: var(--lilas-deep); }
+.filter-close svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* Popover um pouco mais largo para respirar */
+.filter-pop { width: min(320px, 88vw); padding: 18px; }
+.filter-foot .btn { height: 38px; }
+.filter-foot .filter-clear { padding: 0; }
+
+/* ── Ritmo vertical entre os segmentos da página ── */
+.main > section { margin-bottom: 26px; }
+.ped-steps { margin-bottom: 26px; }
+
+/* ══════════════════════════════════════════════════════════════
+   AJUSTES v3 — refino do drawer: status maior no topo, etapa manual
+   da loja, seção de pagamento separada e cliente linkável.
+   ══════════════════════════════════════════════════════════════ */
+
+/* Selo de status (processo) maior e em destaque no topo do drawer */
+.dw-badges .status-badge--lg {
+    font-size: .92rem;
+    font-weight: 700;
+    padding: 7px 16px;
+    letter-spacing: .01em;
+}
+
+/* Nota de etapa automática (transportadora / Correios) */
+.dw-flow-auto {
+    display: flex; align-items: flex-start; gap: 8px;
+    flex-basis: 100%;
+    font-size: .76rem; color: var(--muted); line-height: 1.45;
+}
+.dw-flow-auto svg { width: 16px; height: 16px; flex: none; margin-top: 1px; fill: none; stroke: var(--lilas-deep); stroke-width: 1.8; }
+.dw-flow-controls--auto { background: var(--lilas-whisper); border-color: var(--border-soft); border-style: solid; }
+.dw-flow-controls--auto p { color: var(--plum-soft); }
+
+/* Seção de pagamento, separada */
+.dw-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dw-pay__cell {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--r-md); padding: 12px 14px;
+}
+.dw-pay__cell span { display: block; font-size: .72rem; color: var(--muted); margin-bottom: 4px; }
+.dw-pay__cell strong { font-size: 1.02rem; font-weight: 700; color: var(--plum); }
+.dw-pay__status { display: inline-block; }
+.dw-pay__status--ok { color: var(--ok); }
+.dw-pay__status--low { color: var(--warn); }
+.dw-pay__status--out { color: var(--danger); }
+.dw-pay__status--muted { color: var(--muted); }
+
+/* Cupom não utilizado fica discreto */
+.dw-totais .is-muted strong { color: var(--muted-soft); font-weight: 500; }
+
+/* Cliente: nome linkável + botão de abrir no canto superior direito */
+.dw-customer__head { position: relative; }
+.dw-customer__name {
+    flex: 1; min-width: 0;
+    text-decoration: none; color: var(--plum); font-weight: 600;
+    transition: color var(--ease);
+}
+.dw-customer__name:hover { color: var(--lilas-deep); text-decoration: underline; text-underline-offset: 2px; }
+.dw-customer__open {
+    flex: none; align-self: flex-start;
+    display: grid; place-items: center;
+    width: 34px; height: 34px;
+    border: 1px solid var(--border); border-radius: var(--r-sm);
+    background: var(--card); color: var(--muted);
+    transition: var(--ease);
+}
+.dw-customer__open:hover { border-color: var(--lilas-light); color: var(--lilas-deep); box-shadow: var(--shadow-sm); }
+.dw-customer__open svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; }

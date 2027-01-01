@@ -16,6 +16,7 @@
     <link rel="stylesheet" href="/css/tema-escuro.css">
     <link rel="stylesheet" href="/css/auth.css">
     <link rel="stylesheet" href="/css/auth-dashboard.css">
+    <link rel="stylesheet" href="/css/pedidos.css">
     <link rel="shortcut icon" href="/favicon/favicon.ico" type="image/x-icon">
     <!-- Tema aplicado antes da pintura para evitar flash (no-flash). -->
     <script src="/js/tema.js"></script>
@@ -86,91 +87,188 @@
                 <h1>Pedidos</h1>
                 <p class="page-sub">Pedidos dos dois canais, do recebimento à conclusão</p>
             </div>
-            <p class="page-updated">Atualizado<br><strong id="updatedAt">—</strong></p>
+            <div class="page-head-actions">
+                <p class="page-updated">Atualizado<br><strong id="updatedAt">—</strong></p>
+                <button class="btn btn--primary" id="btnNovoPedido" type="button">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    Novo pedido manual
+                </button>
+            </div>
         </div>
         <p class="status" id="status" role="status">Carregando o painel…</p>
-        <section id="pedidos" aria-label="Pedidos">
-            <div class="order-tiles">
-                <div class="stock-tile"><span>Total</span><strong data-ped="total">—</strong></div>
-                <div class="stock-tile"><span>Aguardando pagamento</span><strong data-ped="pending">—</strong></div>
-                <div class="stock-tile"><span>Pagos</span><strong data-ped="paid">—</strong></div>
-                <div class="stock-tile"><span>Enviados</span><strong data-ped="shipped">—</strong></div>
-                <div class="stock-tile"><span>Concluídos</span><strong data-ped="delivered">—</strong></div>
-                <div class="stock-tile"><span>Cancelados</span><strong data-ped="canceled">—</strong></div>
-            </div>
-            <div class="order-tiles order-tiles--4">
-                <div class="stock-tile"><span>Loja física</span><strong data-ped="physical">—</strong></div>
-                <div class="stock-tile"><span>Loja online</span><strong data-ped="online">—</strong></div>
-                <div class="stock-tile"><span>Pagamento pendente</span><strong data-ped="awaiting">—</strong></div>
-                <div class="stock-tile"><span>Valor total</span><strong data-ped="value">—</strong></div>
-            </div>
+        <!-- ░ Grupo 1 — Resumo geral (4 cartões de destaque) ░ -->
+        <div class="section-head">
+            <h2>Resumo geral</h2>
+            <span class="section-rule"></span>
+            <span class="section-tag">Visão rápida dos pedidos</span>
+        </div>
+        <section aria-label="Resumo geral dos pedidos">
+            <dl class="kpis kpis--pedidos">
+                <div class="kpi-card kpi-card--orders">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--orders" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6zM9 10V6a3 3 0 0 1 6 0v4"/></svg>
+                        </span>
+                        <dt>Total de pedidos</dt>
+                    </div>
+                    <dd data-ped="total">—</dd>
+                    <p class="kpi-note" data-ped="canais">—</p>
+                </div>
+                <div class="kpi-card kpi-card--revenue-total">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--revenue-total" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M12 1v22M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                        </span>
+                        <dt>Valor total</dt>
+                    </div>
+                    <dd data-ped="value">—</dd>
+                    <p class="kpi-note">Pedidos não cancelados</p>
+                </div>
+                <div class="kpi-card kpi-card--ticket-med">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--ticket-med" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><path d="M3 9l1-4h16l1 4M3 9v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V9M3 9h18M9 13h6"/></svg>
+                        </span>
+                        <dt>Ticket médio</dt>
+                    </div>
+                    <dd data-ped="ticket">—</dd>
+                    <p class="kpi-note">Por pedido válido</p>
+                </div>
+                <div class="kpi-card kpi-card--await">
+                    <div class="kpi-top">
+                        <span class="kpi-icon kpi-icon--await" aria-hidden="true">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                        </span>
+                        <dt>Aguardando pagamento</dt>
+                    </div>
+                    <dd data-ped="awaiting">—</dd>
+                    <p class="kpi-note"><span data-ped="refused">—</span> recusados</p>
+                </div>
+            </dl>
         </section>
+
+        <!-- ░ Grupo 2 — Por etapa (tiles menores, clicam para filtrar) ░ -->
+        <div class="section-head">
+            <h2>Por etapa do pedido</h2>
+            <span class="section-rule"></span>
+            <span class="section-tag">Clique para filtrar a lista</span>
+        </div>
+        <ul class="ped-steps" aria-label="Pedidos por etapa">
+            <li><button type="button" class="ped-step ped-step--await" data-step-filter="pending" aria-pressed="false">
+                <span class="ped-step__top"><span class="ped-step__dot"></span><span class="ped-step__label">Aguardando pag.</span></span>
+                <strong data-ped="pending">—</strong>
+            </button></li>
+            <li><button type="button" class="ped-step ped-step--paid" data-step-filter="paid" aria-pressed="false">
+                <span class="ped-step__top"><span class="ped-step__dot"></span><span class="ped-step__label">Pagos</span></span>
+                <strong data-ped="paid">—</strong>
+            </button></li>
+            <li><button type="button" class="ped-step ped-step--ship" data-step-filter="shipped" aria-pressed="false">
+                <span class="ped-step__top"><span class="ped-step__dot"></span><span class="ped-step__label">Enviados</span></span>
+                <strong data-ped="shipped">—</strong>
+            </button></li>
+            <li><button type="button" class="ped-step ped-step--done" data-step-filter="delivered" aria-pressed="false">
+                <span class="ped-step__top"><span class="ped-step__dot"></span><span class="ped-step__label">Concluídos</span></span>
+                <strong data-ped="delivered">—</strong>
+            </button></li>
+            <li><button type="button" class="ped-step ped-step--cancel" data-step-filter="canceled" aria-pressed="false">
+                <span class="ped-step__top"><span class="ped-step__dot"></span><span class="ped-step__label">Cancelados</span></span>
+                <strong data-ped="canceled">—</strong>
+            </button></li>
+        </ul>
+
         <div class="section-head">
             <h2>Todos os pedidos</h2>
             <span class="section-rule"></span>
             <span class="section-tag">Loja física e online no mesmo lugar</span>
         </div>
 
-        <div class="grid grid--main">
-            <article class="panel">
-                <div class="panel-head">
-                    <div>
-                        <h2>Pedidos</h2>
-                        <span class="panel-subtitle">Clique em um pedido para ver o fluxo</span>
-                    </div>
-                    <div class="chip-group" id="pedCanal" role="tablist" aria-label="Filtrar por canal">
-                        <button type="button" class="chip is-active" data-order-channel="all" role="tab" aria-selected="true">Todos</button>
-                        <button type="button" class="chip" data-order-channel="physical" role="tab" aria-selected="false">Física</button>
-                        <button type="button" class="chip" data-order-channel="online" role="tab" aria-selected="false">Online</button>
+        <article class="panel">
+            <div class="panel-head">
+                <div>
+                    <h2>Pedidos</h2>
+                    <span class="panel-subtitle">Clique em um pedido para abrir o detalhamento</span>
+                </div>
+            </div>
+
+            <div class="tbl-toolbar">
+                <label class="tbl-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+                    <input type="search" id="pedBusca" placeholder="Buscar por número ou cliente" aria-label="Buscar pedido">
+                </label>
+
+                <!-- Botão de filtro: abre um popover com canal, etapa e pagamento -->
+                <div class="filter-box">
+                    <button type="button" class="btn btn-filter" id="btnFiltro" aria-haspopup="true" aria-expanded="false" aria-controls="filtroPop">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18M6 12h12M10 19h4"/></svg>
+                        Filtros
+                        <span class="filter-count" id="filtroCount" hidden>0</span>
+                    </button>
+                    <div class="filter-pop" id="filtroPop" role="dialog" aria-label="Filtrar pedidos" hidden>
+                        <div class="filter-head">
+                            <h4>Filtrar pedidos</h4>
+                            <button type="button" class="filter-close" id="filtroFechar" aria-label="Fechar filtros">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+                            </button>
+                        </div>
+                        <div class="filter-group">
+                            <span>Canal</span>
+                            <div class="filter-opts" data-filter-field="channel" role="group">
+                                <button type="button" class="filter-opt is-active" data-value="all">Todos</button>
+                                <button type="button" class="filter-opt" data-value="physical">Loja física</button>
+                                <button type="button" class="filter-opt" data-value="online">Loja online</button>
+                            </div>
+                        </div>
+                        <div class="filter-group">
+                            <span>Etapa do pedido</span>
+                            <div class="filter-opts" data-filter-field="status" role="group">
+                                <button type="button" class="filter-opt is-active" data-value="all">Todas</button>
+                                <button type="button" class="filter-opt" data-value="pending">Aguardando pag.</button>
+                                <button type="button" class="filter-opt" data-value="paid">Pagos</button>
+                                <button type="button" class="filter-opt" data-value="shipped">Enviados</button>
+                                <button type="button" class="filter-opt" data-value="delivered">Concluídos</button>
+                                <button type="button" class="filter-opt" data-value="canceled">Cancelados</button>
+                            </div>
+                        </div>
+                        <div class="filter-group">
+                            <span>Pagamento</span>
+                            <div class="filter-opts" data-filter-field="payment" role="group">
+                                <button type="button" class="filter-opt is-active" data-value="all">Todos</button>
+                                <button type="button" class="filter-opt" data-value="paid">Pago</button>
+                                <button type="button" class="filter-opt" data-value="awaiting">Aguardando</button>
+                                <button type="button" class="filter-opt" data-value="refused">Recusado</button>
+                                <button type="button" class="filter-opt" data-value="refunded">Estornado</button>
+                            </div>
+                        </div>
+                        <div class="filter-foot">
+                            <button type="button" class="filter-clear" id="filtroLimpar">Limpar filtros</button>
+                            <button type="button" class="btn btn--primary" id="filtroAplicar">Ver resultados</button>
+                        </div>
                     </div>
                 </div>
 
-                <div class="tbl-toolbar">
-                    <label class="tbl-search">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-                        <input type="search" id="pedBusca" placeholder="Buscar por número ou cliente" aria-label="Buscar pedido">
-                    </label>
-                    <div class="chip-group" id="pedStatus" role="tablist" aria-label="Filtrar por status">
-                        <button type="button" class="chip is-active" data-order-status="all" role="tab" aria-selected="true">Todos</button>
-                        <button type="button" class="chip" data-order-status="pending" role="tab" aria-selected="false">Pendentes</button>
-                        <button type="button" class="chip" data-order-status="paid" role="tab" aria-selected="false">Pagos</button>
-                        <button type="button" class="chip" data-order-status="shipped" role="tab" aria-selected="false">Enviados</button>
-                        <button type="button" class="chip" data-order-status="delivered" role="tab" aria-selected="false">Concluídos</button>
-                        <button type="button" class="chip" data-order-status="canceled" role="tab" aria-selected="false">Cancelados</button>
-                    </div>
-                    <span class="tbl-count" id="pedCount"></span>
-                </div>
+                <span class="tbl-count" id="pedCount"></span>
+            </div>
 
-                <div class="table-wrap">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th scope="col">Pedido</th>
-                                <th scope="col">Data</th>
-                                <th scope="col">Cliente</th>
-                                <th scope="col">Origem</th>
-                                <th scope="col" class="num">Valor</th>
-                                <th scope="col">Pagamento</th>
-                                <th scope="col">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody id="tblPedidosBody"></tbody>
-                    </table>
-                </div>
-            </article>
+            <!-- Pills dos filtros ativos -->
+            <div class="active-filters" id="pedActiveFilters" hidden></div>
 
-            <article class="panel">
-                <div class="panel-head">
-                    <div>
-                        <h2>Detalhe do pedido</h2>
-                        <span class="panel-subtitle">Fluxo e pagamento</span>
-                    </div>
-                </div>
-                <div id="pedDetalhe">
-                    <p class="detail-empty">Selecione um pedido na tabela para acompanhar o fluxo.</p>
-                </div>
-            </article>
-        </div>
+            <div class="table-wrap">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">Pedido</th>
+                            <th scope="col">Data</th>
+                            <th scope="col">Cliente</th>
+                            <th scope="col">Origem</th>
+                            <th scope="col" class="num">Valor</th>
+                            <th scope="col">Pagamento</th>
+                            <th scope="col">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tblPedidosBody"></tbody>
+                </table>
+            </div>
+        </article>
     </main>
 
     <!-- Dados de demonstração (usados só quando o backend não responde). -->
